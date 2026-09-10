@@ -31,7 +31,11 @@ enum AssetIngestError: LocalizedError {
   }
 }
 
-actor AssetIngestPipeline {
+/// Not an actor: mirrors Snapzy's stores, which call GRDB's synchronous
+/// `DatabasePool` API directly (the pool is itself thread-safe). Heavy probe /
+/// copy work runs inline for now — moving ingest onto a bounded background
+/// queue is a follow-up (see docs/MATTER_ARCHITECTURE.md §2.7).
+final class AssetIngestPipeline {
   private let location: BaseLocation
   private let dbPool: DatabasePool
   private let importers: [AssetImporter]
@@ -66,7 +70,7 @@ actor AssetIngestPipeline {
     let staged = try await importer.stage(request, importsDirectory: importsDir)
     defer { try? fileManager.removeItem(at: staged.stagedURL) }
 
-    let probe = try AssetProbe.probe(fileAt: staged.stagedURL, fileManager: fileManager)
+    let probe = try await AssetProbe.probe(fileAt: staged.stagedURL, fileManager: fileManager)
 
     if let existing = try findDuplicate(sha256: probe.sha256) {
       logger.info("Skipping duplicate import (sha match \(existing, privacy: .public))")
@@ -96,10 +100,7 @@ actor AssetIngestPipeline {
     )
 
     do {
-      try dbPool.write { db in
-        try asset.insert(db)
-        try AssetAIMetadata.pending(assetID: assetID).insert(db)
-      }
+      try persist(asset)
     } catch {
       try? fileManager.removeItem(at: destURL)
       throw AssetIngestError.databaseWriteFailed(error)
@@ -108,6 +109,17 @@ actor AssetIngestPipeline {
     logger.info("Ingested \(assetID, privacy: .public) (\(probe.kind.rawValue, privacy: .public))")
     onAssetInserted?(assetID, destURL, probe.kind)
     return .inserted(assetID: assetID)
+  }
+
+  // Synchronous DB helpers. Kept out of the `async` `ingest` body so overload
+  // resolution picks GRDB's synchronous `DatabasePool` API (the pool is
+  // thread-safe on its own).
+
+  private func persist(_ asset: Asset) throws {
+    try dbPool.write { db in
+      try asset.insert(db)
+      try AssetAIMetadata.pending(assetID: asset.id).insert(db)
+    }
   }
 
   private func findDuplicate(sha256: String) throws -> String? {

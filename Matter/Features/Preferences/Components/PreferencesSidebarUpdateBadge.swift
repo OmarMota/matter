@@ -6,7 +6,6 @@
 //
 
 import AppKit
-import Sparkle
 import SwiftUI
 
 struct PreferencesSidebarUpdateBadge: View {

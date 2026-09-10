@@ -42,7 +42,7 @@ enum AssetProbeError: LocalizedError {
 }
 
 enum AssetProbe {
-  static func probe(fileAt url: URL, fileManager: FileManager = .default) throws -> AssetProbeResult {
+  static func probe(fileAt url: URL, fileManager: FileManager = .default) async throws -> AssetProbeResult {
     let attrs = try fileManager.attributesOfItem(atPath: url.path)
     let byteSize = (attrs[.size] as? NSNumber)?.int64Value ?? 0
     let createdAt = attrs[.creationDate] as? Date
@@ -67,12 +67,14 @@ enum AssetProbe {
     )
 
     switch kind {
-    case .image, .gif:
+    case .image:
       probeImage(at: url, into: &result)
-      if kind == .gif { probeMovie(at: url, into: &result) }  // duration/fps for animated GIF
+    case .gif:
+      probeImage(at: url, into: &result)
+      await probeMovie(at: url, into: &result)  // duration/fps for animated GIF
     case .video:
-      probeMovie(at: url, into: &result)
-      probeVideoDimensions(at: url, into: &result)
+      await probeMovie(at: url, into: &result)
+      await probeVideoDimensions(at: url, into: &result)
     }
 
     return result
@@ -120,22 +122,26 @@ enum AssetProbe {
 
   // MARK: - Movie
 
-  private static func probeMovie(at url: URL, into result: inout AssetProbeResult) {
+  private static func probeMovie(at url: URL, into result: inout AssetProbeResult) async {
     let asset = AVURLAsset(url: url)
-    let duration = CMTimeGetSeconds(asset.duration)
-    if duration.isFinite, duration > 0 { result.durationSeconds = duration }
-    if let track = asset.tracks(withMediaType: .video).first {
-      let rate = track.nominalFrameRate
-      if rate > 0 { result.frameRate = Double(rate) }
+    if let duration = try? await asset.load(.duration) {
+      let seconds = CMTimeGetSeconds(duration)
+      if seconds.isFinite, seconds > 0 { result.durationSeconds = seconds }
+    }
+    if let track = try? await asset.loadTracks(withMediaType: .video).first,
+       let rate = try? await track.load(.nominalFrameRate), rate > 0 {
+      result.frameRate = Double(rate)
     }
   }
 
-  private static func probeVideoDimensions(at url: URL, into result: inout AssetProbeResult) {
+  private static func probeVideoDimensions(at url: URL, into result: inout AssetProbeResult) async {
     let asset = AVURLAsset(url: url)
-    guard let track = asset.tracks(withMediaType: .video).first else { return }
-    let size = track.naturalSize.applying(track.preferredTransform)
-    result.pixelWidth = Int(abs(size.width))
-    result.pixelHeight = Int(abs(size.height))
+    guard let track = try? await asset.loadTracks(withMediaType: .video).first,
+          let (size, transform) = try? await track.load(.naturalSize, .preferredTransform)
+    else { return }
+    let oriented = size.applying(transform)
+    result.pixelWidth = Int(abs(oriented.width))
+    result.pixelHeight = Int(abs(oriented.height))
   }
 
   // MARK: - Palette (deterministic, coarse)

@@ -8,7 +8,6 @@
 import AppKit
 import Carbon
 import Combine
-import Sparkle
 import SwiftUI
 
 @MainActor
@@ -32,7 +31,7 @@ final class AppStatusBarController: ObservableObject {
 
   // Dependencies injected after setup
   private var viewModel: ScreenCaptureViewModel?
-  private var updater: SPUUpdater?
+  private var updater: AppUpdater?
 
   var screenCaptureViewModel: ScreenCaptureViewModel? {
     viewModel
@@ -53,7 +52,7 @@ final class AppStatusBarController: ObservableObject {
   // MARK: - Public API
 
   /// Setup the status bar item with required dependencies
-  func setup(viewModel: ScreenCaptureViewModel, updater: SPUUpdater, didCrash: Bool = false) {
+  func setup(viewModel: ScreenCaptureViewModel, updater: AppUpdater, didCrash: Bool = false) {
     self.viewModel = viewModel
     self.updater = updater
     self.didDetectCrash = didCrash
@@ -807,20 +806,9 @@ final class AppStatusBarController: ObservableObject {
   }
 
   @objc private func openCloudUploadsAction() {
-    logMenuAction(
-      "openCloudUploads",
-      context: ["cloudConfigured": CloudManager.shared.isConfigured ? "true" : "false"]
-    )
-    let didShow = CloudUploadHistoryWindowController.shared.toggleWindow()
-    DiagnosticLogger.shared.log(
-      .debug,
-      .cloud,
-      "Cloud uploads window toggled",
-      context: ["shown": didShow ? "true" : "false"]
-    )
-    if didShow {
-      NSApp.activate(ignoringOtherApps: true)
-    }
+    // Cloud uploads removed in Matter (local-first). Menu entry retained inert
+    // until the cloud UI is fully dismantled.
+    logMenuAction("openCloudUploads")
   }
 
   @objc private func openHistoryAction() {

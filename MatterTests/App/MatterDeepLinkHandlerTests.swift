@@ -121,7 +121,6 @@ final class MatterDeepLinkHandlerTests: XCTestCase {
       ("history", .history),
       ("shortcuts", .shortcuts),
       ("permissions", .permissions),
-      ("cloud", .cloud),
       ("advanced", .advanced),
       ("about", .about),
     ]

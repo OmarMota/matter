@@ -43,11 +43,5 @@
 	<string>Matter needs microphone access to record audio with your screen recordings.</string>
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>Matter needs screen recording permission to capture screenshots and record your screen.</string>
-	<key>SUFeedURL</key>
-	<string>https://raw.githubusercontent.com/duongductrong/Matter/master/appcast.xml</string>
-	<key>SUPublicEDKey</key>
-	<string>zcoJ90nh+SEFg6ZEkb9fwQCEK51vSIRwyn6tOsQisL0=</string>
-	<key>SUEnableInstallerLauncherService</key>
-	<true/>
 </dict>
 </plist>

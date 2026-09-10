@@ -87,9 +87,7 @@ struct MatterDeepLinkHandler {
       VideoEditorManager.shared.openEmptyEditor()
       NSApp.activate(ignoringOtherApps: true)
     case .openCloudUploads:
-      if CloudUploadHistoryWindowController.shared.toggleWindow() {
-        NSApp.activate(ignoringOtherApps: true)
-      }
+      break  // Cloud uploads removed in Matter (local-first).
     case .openHistory:
       HistoryFloatingManager.shared.toggle()
     case .showShortcuts:
@@ -243,8 +241,6 @@ enum MatterDeepLinkAction: Equatable {
       return .shortcuts
     case "permissions", "privacy":
       return .permissions
-    case "cloud", "uploads":
-      return .cloud
     case "advanced", "configuration", "config", "toml":
       return .advanced
     case "about":

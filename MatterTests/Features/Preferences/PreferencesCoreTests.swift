@@ -118,13 +118,12 @@ final class PreferencesCoreTests: XCTestCase {
       .history,
       .shortcuts,
       .permissions,
-      .cloud,
       .advanced,
       .about,
     ]
 
-    XCTAssertEqual(tabs.count, 11)
-    XCTAssertEqual(PreferencesTab.allCases.count, 11)
+    XCTAssertEqual(tabs.count, 10)
+    XCTAssertEqual(PreferencesTab.allCases.count, 10)
   }
 
   func testPreferencesTabGroups_coverAllCasesExactlyOnce() {

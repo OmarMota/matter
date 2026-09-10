@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import Sparkle
 
 struct GeneralSettingsView: View {
   @AppStorage(PreferencesKeys.playSounds) private var playSounds = true
@@ -18,7 +17,7 @@ struct GeneralSettingsView: View {
   @State private var startAtLogin = LoginItemManager.isEnabled
   private let fileAccessManager = SandboxFileAccessManager.shared
 
-  private var updater: SPUUpdater {
+  private var updater: AppUpdater {
     UpdaterManager.shared.updater
   }
 

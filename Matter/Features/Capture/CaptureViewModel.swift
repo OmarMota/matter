@@ -385,9 +385,7 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
     case .openVideoEditor:
       VideoEditorManager.shared.openEmptyEditor()
     case .openCloudUploads:
-      if CloudUploadHistoryWindowController.shared.toggleWindow() {
-        NSApp.activate(ignoringOtherApps: true)
-      }
+      break  // Cloud uploads removed in Matter (local-first).
     case .openShortcutList:
       ShortcutOverlayManager.shared.toggle()
     case .openHistory:

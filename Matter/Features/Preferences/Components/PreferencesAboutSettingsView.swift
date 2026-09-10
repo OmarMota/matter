@@ -6,13 +6,12 @@
 //
 
 import AppKit
-import Sparkle
 import SwiftUI
 
 struct AboutSettingsView: View {
   @AppStorage(PreferencesKeys.updateChannel) private var updateChannel: String = UpdateChannel.stable.rawValue
 
-  private var updater: SPUUpdater {
+  private var updater: AppUpdater {
     UpdaterManager.shared.updater
   }
 

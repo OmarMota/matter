@@ -32,12 +32,12 @@ final class BaseLibraryStore: ObservableObject {
 
   init(
     location: BaseLocation? = nil,
-    annotator: AssetAIAnnotator = NoopAIAnnotator()
+    annotator: AssetAIAnnotator? = nil
   ) throws {
     let resolved = try location ?? BaseLocation.current()
     self.location = resolved
     self.database = try BaseDatabase(location: resolved)
-    self.annotator = annotator
+    self.annotator = annotator ?? NoopAIAnnotator()
     self.pipeline = AssetIngestPipeline(location: resolved, dbPool: database.dbPool)
     self.isReady = true
     startObservation()
@@ -89,12 +89,14 @@ final class BaseLibraryStore: ObservableObject {
     """
 
   private func startObservation() {
+    let sql = Self.listSQL
     let observation = ValueObservation.tracking { db in
-      try ListRow.fetchAll(db, sql: Self.listSQL)
+      try ListRow.fetchAll(db, sql: sql)
     }
+    // The @MainActor `start` overload (scheduling: .mainActor) delivers on the
+    // main actor, so the closures can touch published state directly.
     observationCancellable = observation.start(
       in: dbPool,
-      scheduling: .async(onQueue: .main),
       onError: { [weak self] error in
         logger.error("Base observation failed: \(error.localizedDescription, privacy: .public)")
         self?.loadError = error.localizedDescription
