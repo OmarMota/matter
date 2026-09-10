@@ -1,11 +1,11 @@
 <div align="center">
-  <img src="./banner.png" width="200" height="200" alt="Snapzy banner" />
+  <img src="./banner.png" width="200" height="200" alt="Matter banner" />
 
-  <h1>Snapzy</h1>
+  <h1>Matter</h1>
   <p><strong>Native macOS screenshots, recording, annotation, and editing from the menu bar.</strong></p>
 
   <p>
-    <a href="https://trendshift.io/repositories/24550" target="_blank"><img src="https://trendshift.io/api/badge/repositories/24550" alt="duongductrong%2FSnapzy | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
+    <a href="https://trendshift.io/repositories/24550" target="_blank"><img src="https://trendshift.io/api/badge/repositories/24550" alt="duongductrong%2FMatter | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
   </p>
 
   <p>
@@ -38,14 +38,14 @@
   </p>
 
   <p>
-    <a href="https://github.com/duongductrong/Snapzy/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/duongductrong/Snapzy?style=flat&amp;logo=github" /></a>
-    <a href="https://github.com/duongductrong/Snapzy/network/members"><img alt="GitHub Forks" src="https://img.shields.io/github/forks/duongductrong/Snapzy?style=flat&amp;logo=github" /></a>
-    <a href="https://github.com/duongductrong/Snapzy/releases"><img alt="GitHub Downloads" src="https://img.shields.io/github/downloads/duongductrong/Snapzy/total?style=flat&amp;logo=github" /></a>
+    <a href="https://github.com/duongductrong/Matter/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/duongductrong/Matter?style=flat&amp;logo=github" /></a>
+    <a href="https://github.com/duongductrong/Matter/network/members"><img alt="GitHub Forks" src="https://img.shields.io/github/forks/duongductrong/Matter?style=flat&amp;logo=github" /></a>
+    <a href="https://github.com/duongductrong/Matter/releases"><img alt="GitHub Downloads" src="https://img.shields.io/github/downloads/duongductrong/Matter/total?style=flat&amp;logo=github" /></a>
   </p>
   <p>
-    <a href="https://deepwiki.com/duongductrong/Snapzy"><img alt="Ask DeepWiki" src="https://deepwiki.com/badge.svg" /></a>
+    <a href="https://deepwiki.com/duongductrong/Matter"><img alt="Ask DeepWiki" src="https://deepwiki.com/badge.svg" /></a>
     <a href="https://discord.gg/xkWDAuJkZu"><img alt="Join Discord Community" src="https://img.shields.io/badge/Discord-Join%20Community-5865F2?style=flat&amp;logo=discord&amp;logoColor=white" /></a>
-    <a href="https://www.raycast.com/chkzz/snapzy"><img alt="Raycast Extension" src="https://img.shields.io/badge/Raycast-Extension-FF6363?style=flat&amp;logo=raycast&amp;logoColor=white" /></a>
+    <a href="https://www.raycast.com/chkzz/matter"><img alt="Raycast Extension" src="https://img.shields.io/badge/Raycast-Extension-FF6363?style=flat&amp;logo=raycast&amp;logoColor=white" /></a>
     <a href="#featured-on"><img alt="Featured On" src="https://img.shields.io/badge/Featured%20On-Product%20Hunt%20%2B%20Unikorn-111827?style=flat&amp;logo=producthunt&amp;logoColor=white" /></a>
   </p>
   <p>
@@ -67,7 +67,7 @@
 - **Onboarding**: splash screen, first-run language selection, guided permissions setup, and shortcut configuration for first-time users
 - **Localization**: 🇺🇸 English, 🇻🇳 Vietnamese, 🇨🇳 Simplified Chinese, 🇹🇼 Traditional Chinese, 🇪🇸 Spanish, 🇯🇵 Japanese, 🇰🇷 Korean, 🇷🇺 Russian, 🇫🇷 French, and 🇩🇪 German app localization with native macOS per-app language support
 - **Cloud Upload**: privacy-first bring-your-own-storage via AWS S3 or Cloudflare R2 — no third-party servers, manual upload from Quick Access for screenshots, videos, and GIFs, or from Annotate for screenshots, credentials stored in the macOS Keychain with optional password protection, manual encrypted credential import/export for faster setup on another Mac, upload history, configurable auto-expiration (1–90 days or permanent), lifecycle rules, custom domain support
-- **Advanced Settings**: TOML export/import, one-time config folder grant, debounced background sync, safe sync-before-open, and launch-time auto-apply for portable preferences, dotfiles, backup, and machine-to-machine setup via `~/.config/snapzy/config.toml`
+- **Advanced Settings**: TOML export/import, one-time config folder grant, debounced background sync, safe sync-before-open, and launch-time auto-apply for portable preferences, dotfiles, backup, and machine-to-machine setup via `~/.config/matter/config.toml`
 - **Updates & Diagnostics**: in-app updates via Sparkle, problem reporting with diagnostic log bundles, cache management
 - **Platform**: menu-bar app, appearance theming (light/dark/system), Developer ID signed and notarized with the Hardened Runtime enabled, security-scoped bookmarks for user-selected folders
 
@@ -78,34 +78,34 @@
 ### Homebrew
 
 ```bash
-brew install --cask snapzy
+brew install --cask matter
 ```
 
 ### Shell script
 
 ```bash
 # Install a specific version
-curl -fsSL https://raw.githubusercontent.com/duongductrong/Snapzy/v1.31.0/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/duongductrong/Matter/v1.31.0/install.sh | bash
 ```
 
 ### Download a release
 
-1. Go to [Releases](https://github.com/duongductrong/Snapzy/releases)
-2. Download the latest packaged app asset, typically `Snapzy-v<version>.dmg`
-3. Move `Snapzy.app` to `/Applications`
-4. Launch Snapzy
+1. Go to [Releases](https://github.com/duongductrong/Matter/releases)
+2. Download the latest packaged app asset, typically `Matter-v<version>.dmg`
+3. Move `Matter.app` to `/Applications`
+4. Launch Matter
 5. Grant Screen Recording permission when prompted in System Settings
-6. Re-launch Snapzy after granting Screen Recording if macOS asks for it
+6. Re-launch Matter after granting Screen Recording if macOS asks for it
 7. Grant Microphone permission too if you want voice input in recordings
 
-> Snapzy is signed and notarized by Apple. macOS will open it without any extra steps.
+> Matter is signed and notarized by Apple. macOS will open it without any extra steps.
 
 ## Uninstall
 
-To completely remove Snapzy, reset all permissions, and clean up app data:
+To completely remove Matter, reset all permissions, and clean up app data:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/duongductrong/Snapzy/master/uninstall.sh | bash
+curl -fsSL https://raw.githubusercontent.com/duongductrong/Matter/master/uninstall.sh | bash
 ```
 
 Or if you cloned the repo:
@@ -121,7 +121,7 @@ This will remove the app from `/Applications`, delete preferences and caches, an
 If you only want to reset TCC permissions (Screen Recording, Microphone, Accessibility) without uninstalling the app:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/duongductrong/Snapzy/master/reset-permissions.sh | bash
+curl -fsSL https://raw.githubusercontent.com/duongductrong/Matter/master/reset-permissions.sh | bash
 ```
 
 Or if you cloned the repo:
@@ -132,9 +132,9 @@ Or if you cloned the repo:
 
 ## Raycast
 
-Control Snapzy directly from Raycast using the official extension:
+Control Matter directly from Raycast using the official extension:
 
-<a href="https://www.raycast.com/chkzz/snapzy" title="Install snapzy Raycast Extension"><img src="https://www.raycast.com/chkzz/snapzy/install_button@2x.png?v=1.1" height="64" style="height: 64px;" alt="" /></a>
+<a href="https://www.raycast.com/chkzz/matter" title="Install matter Raycast Extension"><img src="https://www.raycast.com/chkzz/matter/install_button@2x.png?v=1.1" height="64" style="height: 64px;" alt="" /></a>
 
 ## Shortcuts
 
@@ -172,37 +172,37 @@ Hover a Quick Access card, then press the key. Active only while the pointer is 
 
 ## Automation
 
-Snapzy registers the `snapzy://` URL scheme so launchers and automation tools (such as the [Raycast Extension](https://www.raycast.com/chkzz/snapzy), Alfred, or custom scripts) can trigger capture actions. This integration can be toggled on or off under **Settings -> Advanced -> URL Scheme integration**.
+Matter registers the `matter://` URL scheme so launchers and automation tools (such as the [Raycast Extension](https://www.raycast.com/chkzz/matter), Alfred, or custom scripts) can trigger capture actions. This integration can be toggled on or off under **Settings -> Advanced -> URL Scheme integration**.
 
 | Action                | URL                               |
 | --------------------- | --------------------------------- |
-| Fullscreen screenshot | `snapzy://capture/fullscreen`     |
-| Area screenshot       | `snapzy://capture/area`           |
-| Repeat area screenshot | `snapzy://capture/repeat-area`   |
-| Application window    | `snapzy://capture/application`    |
-| Active window         | `snapzy://capture/active-window`  |
-| Area annotate         | `snapzy://capture/area-annotate`  |
-| Scrolling screenshot  | `snapzy://capture/scrolling`      |
-| OCR text capture      | `snapzy://capture/ocr`            |
-| Smart element capture | `snapzy://capture/smart-element`  |
-| Object cutout capture | `snapzy://capture/object-cutout`  |
-| Screen recording      | `snapzy://record/screen`          |
-| Application recording | `snapzy://record/application`     |
-| Open Annotate         | `snapzy://open/annotate`          |
-| Combine images        | `snapzy://open/combine`           |
-| Open Video Editor     | `snapzy://open/video-editor`      |
-| Open Cloud Uploads    | `snapzy://open/cloud-uploads`     |
-| Open Capture History  | `snapzy://open/history`           |
-| Show shortcuts list   | `snapzy://show/shortcuts`         |
-| Open Settings         | `snapzy://settings`               |
-| Open Settings tab     | `snapzy://settings?tab=annotate`  |
+| Fullscreen screenshot | `matter://capture/fullscreen`     |
+| Area screenshot       | `matter://capture/area`           |
+| Repeat area screenshot | `matter://capture/repeat-area`   |
+| Application window    | `matter://capture/application`    |
+| Active window         | `matter://capture/active-window`  |
+| Area annotate         | `matter://capture/area-annotate`  |
+| Scrolling screenshot  | `matter://capture/scrolling`      |
+| OCR text capture      | `matter://capture/ocr`            |
+| Smart element capture | `matter://capture/smart-element`  |
+| Object cutout capture | `matter://capture/object-cutout`  |
+| Screen recording      | `matter://record/screen`          |
+| Application recording | `matter://record/application`     |
+| Open Annotate         | `matter://open/annotate`          |
+| Combine images        | `matter://open/combine`           |
+| Open Video Editor     | `matter://open/video-editor`      |
+| Open Cloud Uploads    | `matter://open/cloud-uploads`     |
+| Open Capture History  | `matter://open/history`           |
+| Show shortcuts list   | `matter://show/shortcuts`         |
+| Open Settings         | `matter://settings`               |
+| Open Settings tab     | `matter://settings?tab=annotate`  |
 
-`snapzy://open/combine` opens the image picker. Automation tools can skip the
+`matter://open/combine` opens the image picker. Automation tools can skip the
 picker by passing two or more URL-encoded local paths as repeated `file`
 parameters:
 
 ```bash
-open 'snapzy://open/combine?file=/tmp/first.png&file=/tmp/second.png'
+open 'matter://open/combine?file=/tmp/first.png&file=/tmp/second.png'
 ```
 
 ## Development
@@ -213,7 +213,7 @@ If you need archive, export, or DMG packaging commands, see [docs/BUILD.md](docs
 
 ## Documentation
 
-- [Ask DeepWiki (interactive docs assistant)](https://deepwiki.com/duongductrong/Snapzy)
+- [Ask DeepWiki (interactive docs assistant)](https://deepwiki.com/duongductrong/Matter)
 - [Docs map for humans and agents](docs/README.md)
 - [Project structure and runtime architecture](docs/STRUCTURE.md)
 - [App lifecycle, onboarding, and menu bar](docs/APP_LIFECYCLE.md)
@@ -227,13 +227,13 @@ If you need archive, export, or DMG packaging commands, see [docs/BUILD.md](docs
 
 ## Community
 
-- Join the Snapzy Discord community for support, feedback, and discussion: [https://discord.gg/xkWDAuJkZu](https://discord.gg/xkWDAuJkZu)
+- Join the Matter Discord community for support, feedback, and discussion: [https://discord.gg/xkWDAuJkZu](https://discord.gg/xkWDAuJkZu)
 
 ## Featured On
 
 <p>
-  <a href="https://www.producthunt.com/products/snapzy?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-snapzy" target="_blank" rel="noopener noreferrer"><img alt="Snapzy - Think CleanShot X, but open-source and developer-friendly | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1097629&amp;theme=light&amp;t=1773585048784"></a>
-  <a href="https://unikorn.vn/p/snapzy?ref=embed-snapzy" target="_blank"><img src="https://unikorn.vn/api/widgets/badge/snapzy?theme=light" alt="Snapzy trên Unikorn.vn" style="width: 250px; height: 54px;" width="250" height="54" /></a>
+  <a href="https://www.producthunt.com/products/matter?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-matter" target="_blank" rel="noopener noreferrer"><img alt="Matter - Think CleanShot X, but open-source and developer-friendly | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1097629&amp;theme=light&amp;t=1773585048784"></a>
+  <a href="https://unikorn.vn/p/matter?ref=embed-matter" target="_blank"><img src="https://unikorn.vn/api/widgets/badge/matter?theme=light" alt="Matter trên Unikorn.vn" style="width: 250px; height: 54px;" width="250" height="54" /></a>
 </p>
 
 ## Benchmark
@@ -259,9 +259,9 @@ Real-world screenshots can score lower, especially with emoji, low-contrast foot
 
 ## Security
 
-Snapzy is **not** sandboxed — it runs with your user account's privileges. It ships with the macOS Hardened Runtime enabled, is Developer ID signed and notarized by Apple, and declares a minimal set of entitlements; library validation stays on, so the app can only load code signed by Snapzy or by Apple. Network requests are limited to Sparkle update checks, local loopback OAuth callback redirection, user-initiated cloud uploads to **your own** cloud storage (AWS S3, Cloudflare R2, or Google Drive), and optional user-initiated OCR model downloads from HTTPS/Hugging Face sources the user explicitly defines. Snapzy bundles no OCR models and its model catalog ships empty, so no model is referenced or fetched unless you add one. Model manifests are validated locally and importing metadata performs no download. The default built-in OCR engine runs entirely on-device; if you explicitly add a custom OCR endpoint in Settings, OCR requests (including the captured image) go to that endpoint. Cloud credentials and OAuth tokens are stored exclusively in the macOS Keychain, can be further protected with an optional password (SHA-256 hashed, never stored in plaintext), and can only be transferred via a manual encrypted export/import flow protected by a user-supplied archive passphrase. Custom OCR endpoint API keys are likewise stored only in the macOS Keychain and are never included in config or credential exports. Snapzy collects no telemetry.
+Matter is **not** sandboxed — it runs with your user account's privileges. It ships with the macOS Hardened Runtime enabled, is Developer ID signed and notarized by Apple, and declares a minimal set of entitlements; library validation stays on, so the app can only load code signed by Matter or by Apple. Network requests are limited to Sparkle update checks, local loopback OAuth callback redirection, user-initiated cloud uploads to **your own** cloud storage (AWS S3, Cloudflare R2, or Google Drive), and optional user-initiated OCR model downloads from HTTPS/Hugging Face sources the user explicitly defines. Matter bundles no OCR models and its model catalog ships empty, so no model is referenced or fetched unless you add one. Model manifests are validated locally and importing metadata performs no download. The default built-in OCR engine runs entirely on-device; if you explicitly add a custom OCR endpoint in Settings, OCR requests (including the captured image) go to that endpoint. Cloud credentials and OAuth tokens are stored exclusively in the macOS Keychain, can be further protected with an optional password (SHA-256 hashed, never stored in plaintext), and can only be transferred via a manual encrypted export/import flow protected by a user-supplied archive passphrase. Custom OCR endpoint API keys are likewise stored only in the macOS Keychain and are never included in config or credential exports. Matter collects no telemetry.
 
-To report a vulnerability, please use a [GitHub Security Advisory](https://github.com/duongductrong/Snapzy/security/advisories/new) or contact the maintainer privately. See [SECURITY.md](SECURITY.md) for full details.
+To report a vulnerability, please use a [GitHub Security Advisory](https://github.com/duongductrong/Matter/security/advisories/new) or contact the maintainer privately. See [SECURITY.md](SECURITY.md) for full details.
 
 ## Contributing
 
@@ -269,25 +269,25 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before openin
 
 ## Contributors
 
-Thanks to all the people who contribute to Snapzy!
+Thanks to all the people who contribute to Matter!
 
-<a href="https://github.com/duongductrong/Snapzy/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=duongductrong/Snapzy" />
+<a href="https://github.com/duongductrong/Matter/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=duongductrong/Matter" />
 </a>
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=duongductrong%2FSnapzy&type=date&logscale=&legend=top-left">
+<a href="https://www.star-history.com/?repos=duongductrong%2FMatter&type=date&logscale=&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/image?repos=duongductrong/Snapzy&type=date&theme=dark&logscale&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/image?repos=duongductrong/Snapzy&type=date&logscale&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/image?repos=duongductrong/Snapzy&type=date&logscale&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/image?repos=duongductrong/Matter&type=date&theme=dark&logscale&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/image?repos=duongductrong/Matter&type=date&logscale&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/image?repos=duongductrong/Matter&type=date&logscale&legend=top-left" />
  </picture>
 </a>
 
 ## Acknowledgments
 
-Snapzy is inspired by [CleanShot X](https://cleanshot.com/), an advanced screenshot and screen recording application for macOS.
+Matter is inspired by [CleanShot X](https://cleanshot.com/), an advanced screenshot and screen recording application for macOS.
 
 ## License
 

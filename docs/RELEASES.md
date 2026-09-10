@@ -1,4 +1,4 @@
-# Snapzy Release Workflow
+# Matter Release Workflow
 
 ## Prerequisites
 
@@ -35,10 +35,10 @@ The release workflow uses manual `codesign` for all signing strategies. The bina
 cd /path/to/exported
 
 # Create ZIP archive (preserves code signature)
-zip -r ~/Snapzy-Updates/Snapzy-X.Y.Z.zip Snapzy.app
+zip -r ~/Matter-Updates/Matter-X.Y.Z.zip Matter.app
 
 # Optional: Create release notes HTML
-cat > ~/Snapzy-Updates/Snapzy-X.Y.Z.html << 'EOF'
+cat > ~/Matter-Updates/Matter-X.Y.Z.html << 'EOF'
 <html>
 <body>
 <h2>What's New in X.Y.Z</h2>
@@ -55,10 +55,10 @@ EOF
 
 ```bash
 # Locate Sparkle tools
-SPARKLE_BIN=~/Library/Developer/Xcode/DerivedData/Snapzy-*/SourcePackages/artifacts/sparkle/Sparkle/bin
+SPARKLE_BIN=~/Library/Developer/Xcode/DerivedData/Matter-*/SourcePackages/artifacts/sparkle/Sparkle/bin
 
 # Generate appcast (auto-signs and creates deltas)
-$SPARKLE_BIN/generate_appcast ~/Snapzy-Updates
+$SPARKLE_BIN/generate_appcast ~/Matter-Updates
 
 # Output:
 # - appcast.xml (updated)
@@ -74,13 +74,13 @@ git push origin vX.Y.Z
 
 # Create release with assets
 gh release create vX.Y.Z \
-  ~/Snapzy-Updates/Snapzy-X.Y.Z.zip \
-  ~/Snapzy-Updates/Snapzy-X.Y.Z.html \
-  --title "Snapzy X.Y.Z" \
+  ~/Matter-Updates/Matter-X.Y.Z.zip \
+  ~/Matter-Updates/Matter-X.Y.Z.html \
+  --title "Matter X.Y.Z" \
   --notes "See release notes for details"
 
 # Upload appcast.xml to repo root or GitHub Pages
-cp ~/Snapzy-Updates/appcast.xml ./appcast.xml
+cp ~/Matter-Updates/appcast.xml ./appcast.xml
 git add appcast.xml
 git commit -m "chore: update appcast for vX.Y.Z"
 git push
@@ -88,7 +88,7 @@ git push
 
 ## Beta Channel
 
-Snapzy ships two Sparkle update channels from a single `appcast.xml`:
+Matter ships two Sparkle update channels from a single `appcast.xml`:
 
 - **Stable** (default): items with no channel tag. All users receive these.
 - **Beta**: items tagged `<sparkle:channel>beta</sparkle:channel>`. Only users who opt in via **Settings → About → Update Channel → Beta** receive them (beta users also receive stable items).
@@ -138,7 +138,7 @@ Promotion is an ordinary stable release — a full rebuild from master HEAD (the
 Sparkle never offers a lower build than the one installed, so switching the channel back to Stable does **not** downgrade:
 
 - **Supported path (default):** the beta build stays installed until the next stable release ships with a higher build number — the promotion flow guarantees this. The About-tab warning communicates it.
-- **Manual immediate downgrade:** quit Snapzy, download the latest stable DMG from [GitHub Releases](https://github.com/duongductrong/Snapzy/releases), and replace the app in `/Applications`. Caveat: beta builds may have migrated preferences/data formats; going backwards is unsupported. Recommend exporting the TOML config before joining the beta.
+- **Manual immediate downgrade:** quit Matter, download the latest stable DMG from [GitHub Releases](https://github.com/duongductrong/Matter/releases), and replace the app in `/Applications`. Caveat: beta builds may have migrated preferences/data formats; going backwards is unsupported. Recommend exporting the TOML config before joining the beta.
 - **Rejected:** republishing a stable with an artificially inflated build number — it breaks the monotonic counter and confuses appcast history.
 
 ### Prerequisites & Process Notes
@@ -170,16 +170,16 @@ $SPARKLE_BIN/generate_keys -p
 
 Current URL in Info.plist:
 ```
-https://raw.githubusercontent.com/duongductrong/Snapzy/master/appcast.xml
+https://raw.githubusercontent.com/duongductrong/Matter/master/appcast.xml
 ```
 
-Update this value in `Snapzy/Resources/Info.plist` if your release repository changes.
+Update this value in `Matter/Resources/Info.plist` if your release repository changes.
 
 ## Testing Updates
 
 ```bash
 # Clear last check time to force update check
-defaults delete com.trongduong.snapzy SULastCheckTime
+defaults delete com.omarmootamri.matter SULastCheckTime
 
 # Run app and click "Check for Updates..."
 ```
@@ -226,7 +226,7 @@ release-notify.yml
 2. Go to **Server Settings → Integrations → Webhooks**
 3. Click **New Webhook**
 4. Choose the target channel for release announcements
-5. (Optional) Set the webhook name (e.g., "Snapzy Releases") and avatar
+5. (Optional) Set the webhook name (e.g., "Matter Releases") and avatar
 6. Click **Copy Webhook URL** — it looks like:
    ```
    https://discord.com/api/webhooks/123456789012345678/abcdefg...

@@ -1,41 +1,41 @@
 # TOML Configuration
 
-Snapzy can export and import user-editable TOML configuration for backup,
-dotfiles, and machine-to-machine setup. If the file changes while Snapzy is
-closed, Snapzy automatically applies the valid TOML on the next launch.
+Matter can export and import user-editable TOML configuration for backup,
+dotfiles, and machine-to-machine setup. If the file changes while Matter is
+closed, Matter automatically applies the valid TOML on the next launch.
 
 Default path:
 
 ```text
-~/.config/snapzy/config.toml
+~/.config/matter/config.toml
 ```
 
 Settings -> Advanced -> Backup requires config folder access before Import,
 Export, Restore defaults, or Open config.toml can be used. Granting access lets
-Snapzy create `config.toml` with the current preferences if it is missing.
-After launch, Snapzy observes app preference changes and debounces background
+Matter create `config.toml` with the current preferences if it is missing.
+After launch, Matter observes app preference changes and debounces background
 syncs into the managed file. The sync compares current settings with
-`config.toml`; if the file is simply stale from older in-app changes, Snapzy
-updates it. If the file appears to have external edits that Snapzy has not
-applied yet, Snapzy stops and asks before replacing it. Settings -> Advanced
+`config.toml`; if the file is simply stale from older in-app changes, Matter
+updates it. If the file appears to have external edits that Matter has not
+applied yet, Matter stops and asks before replacing it. Settings -> Advanced
 shows the current sync state and a manual Sync Now action. Open config.toml uses
 the same safe sync path before opening the file.
 
-When Settings asks for confirmation, Snapzy remembers the exact file signature
+When Settings asks for confirmation, Matter remembers the exact file signature
 that caused the conflict. If `config.toml` changes again before the user
-confirms replacing it, Snapzy cancels the write and asks the user to review the
+confirms replacing it, Matter cancels the write and asks the user to review the
 file again.
 
-Snapzy does not live-watch direct edits to `config.toml`; those edits are picked
+Matter does not live-watch direct edits to `config.toml`; those edits are picked
 up on the next app launch, or through explicit Import. Explicit import validates
 a selected `.toml` backup, replaces the managed
-`~/.config/snapzy/config.toml`, then applies it immediately.
+`~/.config/matter/config.toml`, then applies it immediately.
 
-If `~/.config` or `~/.config/snapzy` does not exist yet, the grant flow starts
+If `~/.config` or `~/.config/matter` does not exist yet, the grant flow starts
 from the nearest existing parent and creates the missing folder after the user
-confirms access. Snapzy stores the bookmark for `~/.config/snapzy`.
+confirms access. Matter stores the bookmark for `~/.config/matter`.
 
-For existing users upgrading from a version without TOML config support, Snapzy
+For existing users upgrading from a version without TOML config support, Matter
 opens the normal onboarding window directly on the config access step once
 after launch. Granting access stores the folder bookmark, creates `config.toml`
 if needed, and applies an existing valid file immediately. Users can skip the
@@ -77,11 +77,11 @@ Current schema version:
 
 ```toml
 schema_version = 1
-snapzy_min_version = "1.20.0"
+matter_min_version = "1.20.0"
 ```
 
 Unknown keys are ignored. Known keys are validated by type and allowed value.
-If import finds any error, Snapzy applies none of the changes. Warnings do not
+If import finds any error, Matter applies none of the changes. Warnings do not
 block import.
 
 Capture naming templates support `{datetime}`, `{date}`, `{year}`,
@@ -104,7 +104,7 @@ API keys remain in the macOS Keychain and are never exported. The active
 provider is stored in `capture.ocr.selected_model` as `builtin` or
 `custom:<uuid>`.
 
-Configurations created by older Snapzy versions may still contain a
+Configurations created by older Matter versions may still contain a
 `dl:<id>` selection or `catalog_models` field. The removed downloadable
 provider is ignored and the selection is canonicalized to `builtin`.
 
@@ -112,7 +112,7 @@ provider is ignored and the selection is canonicalized to `builtin`.
 
 ```toml
 schema_version = 1
-snapzy_min_version = "1.20.0"
+matter_min_version = "1.20.0"
 
 [general]
 language = "system"
@@ -138,12 +138,12 @@ hide_desktop_icons = false
 hide_desktop_widgets = false
 
 [capture.naming]
-screenshot_template = "Screenshots/{appName}/{yearShort}/{monthName}/{day}/Snapzy_{time}_{ms}"
-recording_template = "Recordings/{appName}/{year}/{monthShort}/Snapzy_Recording_{day}_{time}"
+screenshot_template = "Screenshots/{appName}/{yearShort}/{monthName}/{day}/Matter_{time}_{ms}"
+recording_template = "Recordings/{appName}/{year}/{monthShort}/Matter_Recording_{day}_{time}"
 
 [capture.screenshot]
 format = "png"
-include_snapzy = false
+include_matter = false
 show_cursor = false
 freeze_area = false
 show_selection_area_overlay = true
@@ -252,9 +252,9 @@ app in an existing-user state. This simulates an upgrade from a version that did
 not have `config.toml` support yet.
 
 ```bash
-osascript -e 'quit app "Snapzy"' 2>/dev/null || true
+osascript -e 'quit app "Matter"' 2>/dev/null || true
 
-PLIST="$HOME/Library/Containers/com.trongduong.snapzy/Data/Library/Preferences/com.trongduong.snapzy"
+PLIST="$HOME/Library/Containers/com.omarmootamri.matter/Data/Library/Preferences/com.omarmootamri.matter"
 
 defaults write "$PLIST" onboardingCompleted -bool true
 defaults write "$PLIST" sponsorPromptSeen -bool true
@@ -267,29 +267,29 @@ killall cfprefsd 2>/dev/null || true
 ```
 
 To test the missing-folder path, remove the user-managed config folder before
-launching Snapzy:
+launching Matter:
 
 ```bash
-rm -rf "$HOME/.config/snapzy"
-open -a Snapzy
+rm -rf "$HOME/.config/matter"
+open -a Matter
 ```
 
-Expected result: Snapzy opens the onboarding window directly on the config
+Expected result: Matter opens the onboarding window directly on the config
 access step. After granting access, the user remains on the step until clicking
-Continue. Snapzy creates
-`~/.config/snapzy/config.toml` automatically and no manual export/import step is
+Continue. Matter creates
+`~/.config/matter/config.toml` automatically and no manual export/import step is
 required.
 
 To test applying an existing direct edit after grant, prepare a config file
 first:
 
 ```bash
-mkdir -p "$HOME/.config/snapzy"
-cp "$HOME/Desktop/config.toml" "$HOME/.config/snapzy/config.toml"
-open -a Snapzy
+mkdir -p "$HOME/.config/matter"
+cp "$HOME/Desktop/config.toml" "$HOME/.config/matter/config.toml"
+open -a Matter
 ```
 
-Expected result: after the user grants access, Snapzy stores the folder
+Expected result: after the user grants access, Matter stores the folder
 bookmark and applies the existing valid `config.toml` immediately.
 
 To test the Settings -> Advanced warning without showing the launch step, mark
@@ -297,9 +297,9 @@ the config access onboarding step as already shown, then remove the stored
 folder/file bookmarks:
 
 ```bash
-osascript -e 'quit app "Snapzy"' 2>/dev/null || true
+osascript -e 'quit app "Matter"' 2>/dev/null || true
 
-PLIST="$HOME/Library/Containers/com.trongduong.snapzy/Data/Library/Preferences/com.trongduong.snapzy"
+PLIST="$HOME/Library/Containers/com.omarmootamri.matter/Data/Library/Preferences/com.omarmootamri.matter"
 
 defaults write "$PLIST" onboardingCompleted -bool true
 defaults write "$PLIST" sponsorPromptSeen -bool true
@@ -308,7 +308,7 @@ defaults delete "$PLIST" configuration.directoryBookmark 2>/dev/null || true
 defaults delete "$PLIST" configuration.fileBookmark 2>/dev/null || true
 
 killall cfprefsd 2>/dev/null || true
-open -a Snapzy
+open -a Matter
 ```
 
 Expected result: Settings -> Advanced -> Backup shows a config access warning.
@@ -320,17 +320,17 @@ log section.
 
 ## Implementation Notes
 
-- `SnapzyConfigurationService` is the facade used by Settings.
-- `SnapzyConfigurationSyncCoordinator` observes preference changes, debounces
+- `MatterConfigurationService` is the facade used by Settings.
+- `MatterConfigurationSyncCoordinator` observes preference changes, debounces
   background app-to-file syncs, flushes pending sync before Open config.toml and
   app termination, and exposes status for Settings -> Advanced.
-- `SnapzyConfigurationAccessGranting` owns the shared macOS folder picker flow
+- `MatterConfigurationAccessGranting` owns the shared macOS folder picker flow
   used by onboarding and Settings -> Advanced. A successful grant prepares the
   default folder and file so the user does not need to export/import manually.
 - Settings import replaces the managed `config.toml` after validation succeeds,
   then applies the same contents so the backup file and app state stay aligned.
 - Background sync and Open config.toml sync current settings into the managed
-  file only when the file still matches Snapzy's last applied/exported
+  file only when the file still matches Matter's last applied/exported
   signature. If the file has unapplied external edits, Settings asks before
   replacing it.
 - Debounced background sync exports settings on the main actor, then performs
@@ -342,19 +342,19 @@ log section.
   instead of exporting, so the main-thread TOML export never lands mid-drag
   during rapid repeated captures; the postponed sync runs once the flow settles
   (and `flushPendingSync` still covers app termination).
-- Only the latest managed config operation may update Snapzy's
+- Only the latest managed config operation may update Matter's
   `configuration.lastAppliedSignature`, which prevents an older background sync
   from marking stale contents after a newer Import/Restore/manual sync.
 - Restore defaults replaces the managed `config.toml` with a generated default
   TOML document and applies it after confirmation.
-- `SnapzyConfigurationAutoImporter` runs during app launch, hashes the current
+- `MatterConfigurationAutoImporter` runs during app launch, hashes the current
   file contents, and imports only when `config.toml` changed since the last
   successful launch-time apply.
-- `SnapzyConfigurationExporter` and its shortcut extension build deterministic
+- `MatterConfigurationExporter` and its shortcut extension build deterministic
   TOML so exported files are diff-friendly.
-- `SnapzyConfigurationImporter` parses, validates, then applies mutations only
+- `MatterConfigurationImporter` parses, validates, then applies mutations only
   after validation succeeds.
-- `SimpleTOMLParser` is intentionally focused on Snapzy's schema surface:
+- `SimpleTOMLParser` is intentionally focused on Matter's schema surface:
   strings, booleans, integers, doubles, arrays, dotted keys, and nested tables.
 
 ## Related docs

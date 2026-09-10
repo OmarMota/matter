@@ -1,6 +1,6 @@
 # Manual Build Guide
 
-Build Snapzy from source on your local machine.
+Build Matter from source on your local machine.
 
 > If you only need first-time local setup and a basic debug run, start with [DEVELOPMENT.md](DEVELOPMENT.md).
 
@@ -13,14 +13,14 @@ Build Snapzy from source on your local machine.
 ## Quick Build (Xcode)
 
 ```bash
-open Snapzy.xcodeproj
+open Matter.xcodeproj
 ```
 
 Press ⌘R to build and run.
 
 ## Regenerate App Icon Assets
 
-After editing `Snapzy/SnapzyIcon.icon` in Icon Composer, regenerate the padded macOS asset catalog before building a release:
+After editing `Matter/MatterIcon.icon` in Icon Composer, regenerate the padded macOS asset catalog before building a release:
 
 ```bash
 brew install imagemagick # one-time dependency if magick is missing
@@ -53,16 +53,16 @@ By default it writes `AppIcon.appiconset` next to the input `.icon` package. To 
 ### Development Build
 
 ```bash
-xcodebuild -project Snapzy.xcodeproj -scheme Snapzy -configuration Debug build
+xcodebuild -project Matter.xcodeproj -scheme Matter -configuration Debug build
 ```
 
-Output: `~/Library/Developer/Xcode/DerivedData/Snapzy-*/Build/Products/Debug/Snapzy.app`
+Output: `~/Library/Developer/Xcode/DerivedData/Matter-*/Build/Products/Debug/Matter.app`
 
 ### Release Build (Unsigned)
 
 ```bash
-xcodebuild -project Snapzy.xcodeproj \
-  -scheme Snapzy \
+xcodebuild -project Matter.xcodeproj \
+  -scheme Matter \
   -configuration Release \
   CODE_SIGN_IDENTITY="" \
   CODE_SIGNING_REQUIRED=NO \
@@ -75,14 +75,14 @@ Requires Apple Developer account.
 
 ```bash
 # 1. Create archive
-xcodebuild -project Snapzy.xcodeproj \
-  -scheme Snapzy \
+xcodebuild -project Matter.xcodeproj \
+  -scheme Matter \
   -configuration Release \
-  archive -archivePath Snapzy.xcarchive
+  archive -archivePath Matter.xcarchive
 
 # 2. Export app bundle
 xcodebuild -exportArchive \
-  -archivePath Snapzy.xcarchive \
+  -archivePath Matter.xcarchive \
   -exportPath ./exported_app \
   -exportOptionsPlist ExportOptions.plist
 ```
@@ -94,25 +94,25 @@ After exporting, create distributable DMG:
 ```bash
 # Using create-dmg (brew install create-dmg)
 create-dmg \
-  --volname "Snapzy" \
+  --volname "Matter" \
   --background "assets/dmg-background.png" \
   --window-size 660 400 \
   --icon-size 120 \
-  --icon "Snapzy.app" 180 170 \
+  --icon "Matter.app" 180 170 \
   --app-drop-link 480 170 \
   --no-internet-enable \
-  "Snapzy.dmg" \
-  "./exported_app/Snapzy.app"
+  "Matter.dmg" \
+  "./exported_app/Matter.app"
 ```
 
 ## Build Locations
 
 | Build Type | Location |
 |------------|----------|
-| Debug | `DerivedData/Snapzy-*/Build/Products/Debug/` |
-| Release | `DerivedData/Snapzy-*/Build/Products/Release/` |
-| Archive | `./Snapzy.xcarchive` |
-| Export | `./exported_app/Snapzy.app` |
+| Debug | `DerivedData/Matter-*/Build/Products/Debug/` |
+| Release | `DerivedData/Matter-*/Build/Products/Release/` |
+| Archive | `./Matter.xcarchive` |
+| Export | `./exported_app/Matter.app` |
 
 ## Troubleshooting
 
@@ -123,11 +123,11 @@ You used `build` instead of `archive`. The `build` command outputs to DerivedDat
 ```bash
 # Wrong
 xcodebuild ... build
-xcodebuild -exportArchive -archivePath Snapzy.xcarchive ...  # Fails!
+xcodebuild -exportArchive -archivePath Matter.xcarchive ...  # Fails!
 
 # Correct
-xcodebuild ... archive -archivePath Snapzy.xcarchive
-xcodebuild -exportArchive -archivePath Snapzy.xcarchive ...  # Works!
+xcodebuild ... archive -archivePath Matter.xcarchive
+xcodebuild -exportArchive -archivePath Matter.xcarchive ...  # Works!
 ```
 
 ### Code Signing Issues
@@ -141,6 +141,6 @@ xcodebuild ... CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO build
 ### Clean Build
 
 ```bash
-xcodebuild -project Snapzy.xcodeproj -scheme Snapzy clean
-rm -rf ~/Library/Developer/Xcode/DerivedData/Snapzy-*
+xcodebuild -project Matter.xcodeproj -scheme Matter clean
+rm -rf ~/Library/Developer/Xcode/DerivedData/Matter-*
 ```

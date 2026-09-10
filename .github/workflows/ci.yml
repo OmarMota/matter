@@ -34,62 +34,62 @@ jobs:
         env:
           # The following tests crash on GitHub Actions macOS runners (Swift concurrency /
           # headless CGS), so they are skipped in CI and run locally instead.
-          SNAPZY_CI_SKIP_TESTS: |
-            SnapzyTests/GoogleDriveTests
-            SnapzyTests/DatabaseManagerTests
-            SnapzyTests/QuickAccessCoreTests/testQuickAccessCountdownTimer_pauseResumePreservesRemainingTime
-            SnapzyTests/QuickAccessCoreTests/testQuickAccessCountdownTimer_cancelPreventsExpiration
-            SnapzyTests/QuickAccessCoreTests/testQuickAccessTrackpadSwipeModeStore_persistsMode
-            SnapzyTests/QuickAccessCoreTests/testQuickAccessTrackpadSwipeModeStore_resetToDefault
-            SnapzyTests/OCRRecognitionTests
-            SnapzyTests/CustomOCRModelStoreTests
-            SnapzyTests/OCRModelSelectionTests
-            SnapzyTests/PreferencesOCRModelSelectionTests
-            SnapzyTests/OCRKeychainStoreTests
-            SnapzyTests/RemoteOCRServiceTests
-            SnapzyTests/SmartElementCaptureControllerTests
-            SnapzyTests/SmartElementWindowOwnerResolverTests
-            SnapzyTests/SmartElementQueryServiceTests
-            SnapzyTests/SandboxOffDataMigrationServiceTests
-            SnapzyTests/AppStatusBarControllerTests
-            SnapzyTests/RecordingAudioLevelMeterTests
-            SnapzyTests/RecordingToolbarWindowTests/testShowRecordingStatusBar_alreadyVisibleWindow_enablesBackgroundDragging
-            SnapzyTests/CaptureViewModelTests/testHiddenWindowSession_restore_postsSyntheticMouseMovedEvent
-            SnapzyTests/AnnotateCreationTests/testCanExtractTextRequiresNormalAnnotateSourceImage
-            SnapzyTests/AnnotateExportSaveTests/testCopyToClipboardRunsWithoutCrashing
-            SnapzyTests/AnnotateExportSaveTests/testSaveAsIsCoveredByManualInteractionOnly
-            SnapzyTests/AnnotateBackgroundRedactionTests/testApplyBackgroundCutoutStartsProcessingOnSupportedOS
-            SnapzyTests/AnnotateBackgroundRedactionTests/testAutoRedactSensitiveDataStartsScan
-            SnapzyTests/AnnotateMockupTests/testMockupExporterRenderProducesImageWithSourceImage
-            SnapzyTests/AnnotateTextSnappingTests/testDetectorReportsTextNearTheImageTopWithAHighY
-            SnapzyTests/AnnotateBlurCacheManagerTests/testGetCachedBlur_nonBlockingSchedulesRender
-            SnapzyTests/InlineAreaAnnotateSessionTests/testAnnotateWindowConsumesCopyAndDuplicateWhenNothingIsSelected
-            SnapzyTests/InlineAreaAnnotateSessionTests/testUpdateSelectionPublishesPointerLocation
-            SnapzyTests/InlineAreaAnnotateSessionTests/testEndSelectionClearsPointerLocation
-            SnapzyTests/AreaSelectionMultiMonitorReconciliationTests
-            SnapzyTests/AreaSelectionSessionLifecycleTests
-            SnapzyTests/AreaSelectionHoverPerformanceTests
-            SnapzyTests/AreaSelectionControllerTests
-            SnapzyTests/AreaSelectionModelsTests
-            SnapzyTests/AreaSelectionOverlayPassthroughStaleLocationTests
-            SnapzyTests/AreaSelectionLivePassthroughWindowDetectionTests
-            SnapzyTests/AreaSelectionOverlayMagnifierLayoutTests/testMagnifierZoom_worksWithEmptyBackdropsInitially
-            SnapzyTests/PersistedCombineSessionTests/testCaptureStitchSaveReopen_persistsStitchEverywhere
-            SnapzyTests/BackgroundCursorControlTests
-            SnapzyTests/LivePassthroughInputLogicTests
-            SnapzyTests/HotkeyUnregistrationTests
-            SnapzyTests/RecordingSessionShortcutGatingTests
-            SnapzyTests/RecordingSessionHotkeyRegistrationTests
+          MATTER_CI_SKIP_TESTS: |
+            MatterTests/GoogleDriveTests
+            MatterTests/DatabaseManagerTests
+            MatterTests/QuickAccessCoreTests/testQuickAccessCountdownTimer_pauseResumePreservesRemainingTime
+            MatterTests/QuickAccessCoreTests/testQuickAccessCountdownTimer_cancelPreventsExpiration
+            MatterTests/QuickAccessCoreTests/testQuickAccessTrackpadSwipeModeStore_persistsMode
+            MatterTests/QuickAccessCoreTests/testQuickAccessTrackpadSwipeModeStore_resetToDefault
+            MatterTests/OCRRecognitionTests
+            MatterTests/CustomOCRModelStoreTests
+            MatterTests/OCRModelSelectionTests
+            MatterTests/PreferencesOCRModelSelectionTests
+            MatterTests/OCRKeychainStoreTests
+            MatterTests/RemoteOCRServiceTests
+            MatterTests/SmartElementCaptureControllerTests
+            MatterTests/SmartElementWindowOwnerResolverTests
+            MatterTests/SmartElementQueryServiceTests
+            MatterTests/SandboxOffDataMigrationServiceTests
+            MatterTests/AppStatusBarControllerTests
+            MatterTests/RecordingAudioLevelMeterTests
+            MatterTests/RecordingToolbarWindowTests/testShowRecordingStatusBar_alreadyVisibleWindow_enablesBackgroundDragging
+            MatterTests/CaptureViewModelTests/testHiddenWindowSession_restore_postsSyntheticMouseMovedEvent
+            MatterTests/AnnotateCreationTests/testCanExtractTextRequiresNormalAnnotateSourceImage
+            MatterTests/AnnotateExportSaveTests/testCopyToClipboardRunsWithoutCrashing
+            MatterTests/AnnotateExportSaveTests/testSaveAsIsCoveredByManualInteractionOnly
+            MatterTests/AnnotateBackgroundRedactionTests/testApplyBackgroundCutoutStartsProcessingOnSupportedOS
+            MatterTests/AnnotateBackgroundRedactionTests/testAutoRedactSensitiveDataStartsScan
+            MatterTests/AnnotateMockupTests/testMockupExporterRenderProducesImageWithSourceImage
+            MatterTests/AnnotateTextSnappingTests/testDetectorReportsTextNearTheImageTopWithAHighY
+            MatterTests/AnnotateBlurCacheManagerTests/testGetCachedBlur_nonBlockingSchedulesRender
+            MatterTests/InlineAreaAnnotateSessionTests/testAnnotateWindowConsumesCopyAndDuplicateWhenNothingIsSelected
+            MatterTests/InlineAreaAnnotateSessionTests/testUpdateSelectionPublishesPointerLocation
+            MatterTests/InlineAreaAnnotateSessionTests/testEndSelectionClearsPointerLocation
+            MatterTests/AreaSelectionMultiMonitorReconciliationTests
+            MatterTests/AreaSelectionSessionLifecycleTests
+            MatterTests/AreaSelectionHoverPerformanceTests
+            MatterTests/AreaSelectionControllerTests
+            MatterTests/AreaSelectionModelsTests
+            MatterTests/AreaSelectionOverlayPassthroughStaleLocationTests
+            MatterTests/AreaSelectionLivePassthroughWindowDetectionTests
+            MatterTests/AreaSelectionOverlayMagnifierLayoutTests/testMagnifierZoom_worksWithEmptyBackdropsInitially
+            MatterTests/PersistedCombineSessionTests/testCaptureStitchSaveReopen_persistsStitchEverywhere
+            MatterTests/BackgroundCursorControlTests
+            MatterTests/LivePassthroughInputLogicTests
+            MatterTests/HotkeyUnregistrationTests
+            MatterTests/RecordingSessionShortcutGatingTests
+            MatterTests/RecordingSessionHotkeyRegistrationTests
         run: |
           set -euo pipefail
           mkdir -p build
           rm -rf build/ci-test.xcresult
           test_args=()
-          if [[ -n "${SNAPZY_CI_SKIP_TESTS:-}" ]]; then
-            skip_tests="${SNAPZY_CI_SKIP_TESTS//$'\n'/ }"
+          if [[ -n "${MATTER_CI_SKIP_TESTS:-}" ]]; then
+            skip_tests="${MATTER_CI_SKIP_TESTS//$'\n'/ }"
             skip_tests="${skip_tests//,/ }"
             skip_tests="${skip_tests//;/ }"
-            echo "Skipping XCTest identifiers from SNAPZY_CI_SKIP_TESTS:"
+            echo "Skipping XCTest identifiers from MATTER_CI_SKIP_TESTS:"
             for test_id in $skip_tests; do
               [[ -z "$test_id" ]] && continue
               echo "  - $test_id"
@@ -98,8 +98,8 @@ jobs:
           fi
 
           if ! xcodebuild \
-            -project Snapzy.xcodeproj \
-            -scheme Snapzy \
+            -project Matter.xcodeproj \
+            -scheme Matter \
             -destination 'platform=macOS' \
             -derivedDataPath build/DerivedData \
             -resultBundlePath build/ci-test.xcresult \
@@ -133,8 +133,8 @@ jobs:
           mkdir -p build
 
           if ! xcodebuild \
-            -project Snapzy.xcodeproj \
-            -scheme Snapzy \
+            -project Matter.xcodeproj \
+            -scheme Matter \
             -configuration Release \
             -derivedDataPath build/DerivedData \
             CODE_SIGN_IDENTITY="" \
@@ -150,9 +150,9 @@ jobs:
 
       - name: Verify app bundle
         run: |
-          APP_PATH="build/DerivedData/Build/Products/Release/Snapzy.app"
+          APP_PATH="build/DerivedData/Build/Products/Release/Matter.app"
           if [ ! -d "$APP_PATH" ]; then
-            echo "::error::Snapzy.app not found at expected path"
+            echo "::error::Matter.app not found at expected path"
             exit 1
           fi
           echo "Build successful: $APP_PATH"

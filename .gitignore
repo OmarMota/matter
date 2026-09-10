@@ -11,7 +11,7 @@ sparkle_private_key.pem
 /tmp/
 
 # Secrets - never commit
-Snapzy/Config/Secrets.xcconfig
+Matter/Config/Secrets.xcconfig
 *.xcuserstate
 
 /plans
