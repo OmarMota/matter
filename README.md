@@ -25,10 +25,14 @@ Done so far:
   library store, deterministic import pipeline, and real thumbnails.
 - **Deleted the cloud-upload feature end to end** — config sync, per-window
   upload buttons, Quick Access action, menu / deep-link / shortcut entries.
-- **Wired the Base into the app**: menu-bar "Open Base" opens a gallery window
-  with import (button + drag-drop + ⌘V paste), a History "Send to Base"
-  action, kind/search/archived filters, and an asset detail view with editable
-  user metadata.
+- **The Base is a Pinterest-style visual library**: a masonry gallery with a
+  sidebar of Collections (create / rename / delete, file assets in), All /
+  Favorites, kind + source + text filters, and a detail sheet with ← →
+  navigation. Save into it by Import, drag-drop, ⌘V, **Save URL…** (downloads
+  a page's Open Graph image + keeps its provenance), History → "Send to Base",
+  or automatically as you capture (toggle in the ⋯ menu).
+- **No Snapzy onboarding**; rebranded to Matter (new app + menu-bar icon,
+  rewritten About, the Sparkle-era update UI removed).
 - **On-device AI annotation works end to end, out of process.** Apple Vision
   OCR runs in-app on every imported image; the semantic pass (title / summary /
   tags via MLX + Qwen3-VL-4B-Instruct-MLX-4bit) runs entirely inside
