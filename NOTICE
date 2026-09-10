@@ -1,0 +1,21 @@
+Matter
+======
+
+This project is a fork of Snapzy (https://github.com/duongductrong/Snapzy),
+which is licensed under the BSD 3-Clause License:
+
+    Copyright (c) 2026, Trong Duong Duc
+    All rights reserved.
+
+The full license text is in LICENSE and continues to apply to the portions of
+this codebase derived from Snapzy.
+
+Modifications for Matter (2026-):
+  - Renamed the product and all identifiers from Snapzy to Matter.
+  - Removed cloud upload, Sparkle auto-update, remote crash reporting, and
+    release/distribution tooling.
+  - Added the Base module: a local-first, portable visual library.
+
+Per clause 3 of the BSD 3-Clause License, the names "Snapzy" and "Trong Duong
+Duc" are not used to endorse or promote Matter; the credit above is factual
+attribution of the upstream work.

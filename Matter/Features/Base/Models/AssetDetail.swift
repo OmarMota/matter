@@ -1,0 +1,86 @@
+//
+//  AssetDetail.swift
+//  Matter
+//
+//  The merged, non-persisted read model. Storage keeps system / AI / user
+//  metadata in three physically separate tables (§6); the UI reads this.
+//  Merge rules — docs/MATTER_ARCHITECTURE.md §2.4:
+//
+//    effectiveTitle = user.customTitle ?? ai.title ?? asset.originalFileName
+//    effectiveTags  = user.manualTags ∪ (ai.tags \ user.removedAITags)
+//    summary        = ai.summary            (user writes notes, not summary)
+//    provenance     = asset.source*         (always system columns)
+//
+
+import Foundation
+
+/// Lightweight projection the gallery observes.
+struct AssetListItem: Identifiable, Equatable {
+  let id: String
+  let kind: AssetKind
+  let thumbnailRelativePath: String?
+  let effectiveTitle: String
+  let isFavorite: Bool
+  let isArchived: Bool
+  let importedAt: Date
+}
+
+/// Full detail for one asset.
+struct AssetDetail: Identifiable, Equatable {
+  let asset: Asset
+  let ai: AssetAIMetadata?
+  let user: AssetUserMetadata?
+
+  var id: String { asset.id }
+
+  var effectiveTitle: String {
+    if let t = user?.customTitle, !t.isEmpty { return t }
+    if let t = ai?.title, !t.isEmpty { return t }
+    return asset.originalFileName
+  }
+
+  var summary: String? { ai?.summary }
+
+  var effectiveTags: [String] {
+    let removed = user?.removedAITags ?? []
+    let aiTags = (ai?.tags ?? []).filter { !removed.contains($0) }
+    let manual = user?.manualTags ?? []
+    var seen = Set<String>()
+    return (manual + aiTags).filter { seen.insert($0).inserted }
+  }
+
+  var visualCategories: [String] { ai?.visualCategories ?? [] }
+  var ocrText: String? { ai?.ocrRawText }
+  var notes: String? { user?.notes }
+  var whySaved: String? { user?.whySaved }
+  var isFavorite: Bool { user?.isFavorite ?? false }
+  var isArchived: Bool { user?.isArchived ?? false }
+  var rating: Int? { user?.rating }
+
+  var listItem: AssetListItem {
+    AssetListItem(
+      id: asset.id,
+      kind: asset.kind,
+      thumbnailRelativePath: asset.thumbnailRelativePath,
+      effectiveTitle: effectiveTitle,
+      isFavorite: isFavorite,
+      isArchived: isArchived,
+      importedAt: asset.importedAt
+    )
+  }
+
+  /// Every string a text search over this asset should match (§11 V1).
+  var searchableText: String {
+    [
+      asset.originalFileName,
+      asset.sourceDomain, asset.sourceTitle, asset.sourceAuthor,
+      ai?.title, ai?.summary, ai?.visualDescription, ai?.ocrRawText, ai?.detectedSubject,
+      user?.customTitle, user?.notes, user?.whySaved,
+      effectiveTags.joined(separator: " "),
+      visualCategories.joined(separator: " "),
+    ]
+    .compactMap { $0 }
+    .joined(separator: " ")
+    .lowercased()
+  }
+}
