@@ -1,13 +1,14 @@
 # Matter — Local AI Annotation Worker
 
-Status: **working end to end on-device.** Deterministic Vision OCR runs on
-every imported image; when the Qwen3-VL model is on disk, the local VLM also
-fills in title / summary / tags. Verified by `MLXVLMEngineLiveTests` (loads
-the model, gets parseable structured JSON back, ~19s).
+Status: **done — running out of process.** Deterministic Vision OCR runs
+in-app on every imported image; the semantic pass (title / summary / tags)
+runs entirely inside `CreativeAIAnnotationService.xpc` (§19). The Matter app
+binary links neither MLX nor the model. Verified by `XPCVLMEngineLiveTests`
+(app → NSXPCConnection → service → MLX → Qwen3-VL → parseable JSON, ~13-20s).
 
-The only piece still on the roadmap is moving inference out of the app's
-process into `CreativeAIAnnotationService.xpc` (§19) — Step 4. Everything else
-below is done and kept as a record.
+Nothing on the roadmap for the worker itself. The remaining knobs are tuning
+(prompt / resize / sampling once you see real replies) and hardening
+(`_AllowedClients` code-signing requirement on the service).
 
 Done:
 - `mlx-swift-examples` 2.29.1 (`MLXVLM`, `MLXLMCommon`) on the Matter target;
@@ -82,15 +83,21 @@ JSON object for a Base image, and tune the resize (`768×768`) / prompt if not.
 `unload()` clears the container + GPU cache; wire it to an idle timer in
 `AIModelManager` so the model doesn't stay resident (§19).
 
-## Step 4 — later: move it behind XPC
+## Step 4 — behind XPC (DONE)
 
-`CreativeAIAnnotationService.xpc`. The seam is `VLMEngine`: add an
-`XPCVLMEngine` that forwards `generate(_:)` over an `NSXPCConnection`, and make
-`AIModelManager.makeEngine()` return it instead of `MLXVLMEngine` directly. The
-service target hosts `MLXVLMEngine`; nothing else in the app changes. This
-needs a new target in `Matter.xcodeproj` (Sources/Frameworks/Resources phases,
-an `Embed XPC Services` copy phase in the app) — do it once the in-process
-backend is proven.
+`MatterAIService` target (added with the `xcodeproj` Ruby gem — synchronized
+source folder, its own `MLXVLM`/`MLXLMCommon` package products, embedded into
+the app at `Contents/XPCServices/` via a Copy Files phase + target
+dependency). Bundle id `com.omarmootamri.matter.MatterAIService` — matches
+`creativeAIAnnotationServiceName`.
+
+- `MatterAIService/`: `main.swift`, `ServiceDelegate`, `AnnotationService`
+  (implements `CreativeAIAnnotationProtocol`, debounced idle-unload after
+  120s), `VLMRunner` (the MLX call).
+- App side: `CreativeAIAnnotationProtocol.swift` (shared, compiled into both
+  targets), `XPCVLMEngine` (opens the connection, forwards `generate`).
+  `MLXVLMEngine.swift` is deleted — the app no longer imports MLX.
+- Deployment target stays macOS 14 (only the service needs it now).
 
 ## Testing without the model
 

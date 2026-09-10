@@ -11,6 +11,11 @@ import Foundation
 final class AnnotationService: NSObject, CreativeAIAnnotationProtocol {
   private let runner = VLMRunner()
 
+  /// Drop the model this long after the last request, so an idle service does
+  /// not hold 4B weights resident (§19).
+  private let idleUnloadInterval: TimeInterval = 120
+  private var idleUnloadTask: Task<Void, Never>?
+
   func annotateImage(
     atPath imagePath: String,
     modelDirectoryPath: String,
@@ -18,7 +23,9 @@ final class AnnotationService: NSObject, CreativeAIAnnotationProtocol {
     userPrompt: String,
     withReply reply: @escaping (String?, String?) -> Void
   ) {
+    cancelIdleUnload()
     Task {
+      defer { scheduleIdleUnload() }
       do {
         let text = try await runner.generate(
           imageURL: URL(fileURLWithPath: imagePath),
@@ -34,9 +41,25 @@ final class AnnotationService: NSObject, CreativeAIAnnotationProtocol {
   }
 
   func unloadModel(withReply reply: @escaping () -> Void) {
+    cancelIdleUnload()
     Task {
       await runner.unload()
       reply()
+    }
+  }
+
+  private func cancelIdleUnload() {
+    idleUnloadTask?.cancel()
+    idleUnloadTask = nil
+  }
+
+  private func scheduleIdleUnload() {
+    cancelIdleUnload()
+    let seconds = idleUnloadInterval
+    idleUnloadTask = Task { [runner] in
+      try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+      guard !Task.isCancelled else { return }
+      await runner.unload()
     }
   }
 }
