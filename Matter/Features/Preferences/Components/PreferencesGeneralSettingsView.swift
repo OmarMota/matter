@@ -17,10 +17,6 @@ struct GeneralSettingsView: View {
   @State private var startAtLogin = LoginItemManager.isEnabled
   private let fileAccessManager = SandboxFileAccessManager.shared
 
-  private var updater: AppUpdater {
-    UpdaterManager.shared.updater
-  }
-
   var body: some View {
     Form {
       Section(L10n.PreferencesGeneral.startupSection) {
@@ -64,41 +60,6 @@ struct GeneralSettingsView: View {
         }
       }
 
-      Section(L10n.PreferencesGeneral.updatesSection) {
-        SettingRow(icon: "arrow.triangle.2.circlepath", title: L10n.PreferencesGeneral.checkAutomaticallyTitle, description: L10n.PreferencesGeneral.checkAutomaticallyDescription) {
-          Toggle("", isOn: Binding(
-            get: { updater.automaticallyChecksForUpdates },
-            set: {
-              updater.automaticallyChecksForUpdates = $0
-              MatterConfigurationSyncCoordinator.shared.scheduleSync(reason: .explicitChange)
-            }
-          ))
-          .labelsHidden()
-        }
-
-        SettingRow(icon: "arrow.down.circle", title: L10n.PreferencesGeneral.downloadAutomaticallyTitle, description: L10n.PreferencesGeneral.downloadAutomaticallyDescription) {
-          Toggle("", isOn: Binding(
-            get: { updater.automaticallyDownloadsUpdates },
-            set: {
-              updater.automaticallyDownloadsUpdates = $0
-              MatterConfigurationSyncCoordinator.shared.scheduleSync(reason: .explicitChange)
-            }
-          ))
-          .labelsHidden()
-        }
-
-        SettingRow(icon: "clock", title: L10n.PreferencesGeneral.lastCheckedTitle, description: nil) {
-          if let lastCheck = updater.lastUpdateCheckDate {
-            Text(lastCheck, style: .relative)
-              .font(.caption)
-              .foregroundColor(.secondary)
-          } else {
-            Text(L10n.PreferencesGeneral.never)
-              .font(.caption)
-              .foregroundColor(.secondary)
-          }
-        }
-      }
 
       Section(L10n.PreferencesGeneral.helpSection) {
         SettingRow(

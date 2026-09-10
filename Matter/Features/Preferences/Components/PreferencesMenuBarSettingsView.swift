@@ -31,20 +31,6 @@ struct MenuBarSettingsView: View {
         itemGroupSection(group)
       }
 
-      Section(L10n.PreferencesMenuBar.appSection) {
-        SettingRow(
-          icon: MenuBarItemKind.checkForUpdates.systemImage,
-          title: MenuBarItemKind.checkForUpdates.settingsTitle,
-          description: nil
-        ) {
-          Toggle("", isOn: Binding(
-            get: { !store.isHidden(.checkForUpdates) },
-            set: { store.setHidden(.checkForUpdates, hidden: !$0) }
-          ))
-          .labelsHidden()
-        }
-      }
-
       Section {
         HStack {
           Spacer()

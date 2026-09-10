@@ -43,9 +43,6 @@ enum MenuBarItemKind: String, CaseIterable {
   case openHistory
   case shortcutList
 
-  // App (fixed position, hideable only)
-  case checkForUpdates
-
   var group: MenuBarItemGroup? {
     switch self {
     case .captureArea, .captureAreaAnnotate, .captureApplication, .captureFullscreen,
@@ -56,8 +53,6 @@ enum MenuBarItemKind: String, CaseIterable {
       return .recording
     case .openAnnotate, .combineImages, .editVideo, .openBase, .openHistory, .shortcutList:
       return .tools
-    case .checkForUpdates:
-      return nil
     }
   }
 
@@ -65,7 +60,7 @@ enum MenuBarItemKind: String, CaseIterable {
   var isCustomizable: Bool { group != nil }
 
   /// Items the user can hide but not move from their default position.
-  var isHideableOnly: Bool { self == .checkForUpdates }
+  var isHideableOnly: Bool { false }
 
   /// Title shown in the settings list. Reuses the same L10n keys as the menu.
   var settingsTitle: String {
@@ -87,7 +82,6 @@ enum MenuBarItemKind: String, CaseIterable {
     case .openBase: return "Open Base"
     case .openHistory: return L10n.Actions.openHistory
     case .shortcutList: return L10n.Menu.keyboardShortcuts
-    case .checkForUpdates: return L10n.Menu.checkForUpdates
     }
   }
 
@@ -111,7 +105,6 @@ enum MenuBarItemKind: String, CaseIterable {
     case .openBase: return "square.grid.2x2"
     case .openHistory: return "clock.arrow.circlepath"
     case .shortcutList: return "list.bullet.rectangle"
-    case .checkForUpdates: return "arrow.triangle.2.circlepath"
     }
   }
 

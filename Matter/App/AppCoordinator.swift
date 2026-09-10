@@ -73,7 +73,6 @@ final class AppCoordinator {
 
     AppStatusBarController.shared.setup(
       viewModel: environment.screenCaptureViewModel,
-      updater: UpdaterManager.shared.updater,
       didCrash: didCrash && DiagnosticLogger.shared.isEnabled
     )
     DiagnosticLogger.shared.log(

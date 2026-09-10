@@ -31,7 +31,6 @@ final class AppStatusBarController: ObservableObject {
 
   // Dependencies injected after setup
   private var viewModel: ScreenCaptureViewModel?
-  private var updater: AppUpdater?
 
   var screenCaptureViewModel: ScreenCaptureViewModel? {
     viewModel
@@ -52,9 +51,8 @@ final class AppStatusBarController: ObservableObject {
   // MARK: - Public API
 
   /// Setup the status bar item with required dependencies
-  func setup(viewModel: ScreenCaptureViewModel, updater: AppUpdater, didCrash: Bool = false) {
+  func setup(viewModel: ScreenCaptureViewModel, didCrash: Bool = false) {
     self.viewModel = viewModel
-    self.updater = updater
     self.didDetectCrash = didCrash
 
     syncStatusItemVisibility()
@@ -443,11 +441,6 @@ final class AppStatusBarController: ObservableObject {
       menu?.addItem(whatsNewItem)
     }
 
-    // Check for Updates (hideable, fixed position)
-    if !menuBarCustomizationStore.isHidden(.checkForUpdates) {
-      menu?.addItem(makeMenuItem(for: .checkForUpdates, viewModel: viewModel, shortcutManager: shortcutManager))
-    }
-
     // Preferences
     let prefsItem = NSMenuItem(
       title: L10n.Menu.preferences,
@@ -708,17 +701,6 @@ final class AppStatusBarController: ObservableObject {
       item.isEnabled = true
       return item
 
-    case .checkForUpdates:
-      let item = NSMenuItem(
-        title: L10n.Menu.checkForUpdates,
-        action: #selector(checkForUpdatesAction),
-        keyEquivalent: ""
-      )
-      item.target = self
-      item.image = NSImage(
-        systemSymbolName: "arrow.triangle.2.circlepath", accessibilityDescription: nil)
-      item.isEnabled = true
-      return item
     }
   }
 
@@ -823,11 +805,6 @@ final class AppStatusBarController: ObservableObject {
   @objc private func grantPermissionAction() {
     logMenuAction("grantPermission")
     viewModel?.requestPermission()
-  }
-
-  @objc private func checkForUpdatesAction() {
-    logMenuAction("checkForUpdates")
-    UpdaterManager.shared.checkForUpdates()
   }
 
   @objc private func showPendingFeatureIntroAction() {

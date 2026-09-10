@@ -37,7 +37,6 @@ final class MenuBarCustomizationStoreTests: XCTestCase {
         "future-item",
         MenuBarItemKind.captureArea.rawValue,
         MenuBarItemKind.captureArea.rawValue,
-        MenuBarItemKind.checkForUpdates.rawValue,  // pinned: never part of the order list
       ],
       forKey: PreferencesKeys.menuBarItemOrder
     )
@@ -46,7 +45,6 @@ final class MenuBarCustomizationStoreTests: XCTestCase {
 
     XCTAssertEqual(store.itemOrder.first, .editVideo)
     XCTAssertEqual(store.itemOrder.count, MenuBarItemKind.allCases.filter(\.isCustomizable).count)
-    XCTAssertFalse(store.itemOrder.contains(.checkForUpdates))
     XCTAssertTrue(store.itemOrder.contains(.captureOCR))  // missing items appended
     // Relative order within a group is preserved even across groups in the flat list.
     XCTAssertEqual(
@@ -83,17 +81,6 @@ final class MenuBarCustomizationStoreTests: XCTestCase {
     XCTAssertEqual(store.hiddenItems, [.captureArea])
   }
 
-  func testStore_hidesFixedPositionCheckForUpdates() {
-    let defaults = makeIsolatedDefaults()
-    let store = makeStore(defaults: defaults)
-
-    store.setHidden(.checkForUpdates, hidden: true)
-
-    XCTAssertTrue(store.isHidden(.checkForUpdates))
-
-    let reloaded = makeStore(defaults: defaults)
-    XCTAssertTrue(reloaded.isHidden(.checkForUpdates))
-  }
 
   func testStore_persistsHiddenItemsAcrossInstances() {
     let defaults = makeIsolatedDefaults()

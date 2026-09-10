@@ -36,10 +36,6 @@ enum MatterConfigurationDefaultDocument {
     writer.value("start_at_login", false)
     writer.value("export_location", SandboxFileAccessManager.shared.defaultExportDirectory.path)
 
-    writer.section("updates")
-    writer.value("check_automatically", true)
-    writer.value("download_automatically", false)
-
     writer.section("diagnostics")
     writer.value("enabled", true)
     writer.value("retention_days", LogCleanupScheduler.defaultRetentionDays)
