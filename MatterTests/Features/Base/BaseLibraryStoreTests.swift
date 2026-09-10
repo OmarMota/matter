@@ -22,7 +22,8 @@ final class BaseLibraryStoreTests: XCTestCase {
       .appendingPathComponent("MatterBaseTests-\(UUID().uuidString)", isDirectory: true)
     let location = BaseLocation(root: tempRoot)
     try location.ensureDirectoryTree()
-    store = BaseLibraryStore(location: location)
+    // Deterministic OCR only — the live VLM would load a multi-GB model per test.
+    store = BaseLibraryStore(location: location, annotators: [VisionOCRAssetAnnotator()])
     XCTAssertTrue(store.isReady, store.loadError ?? "store not ready")
   }
 

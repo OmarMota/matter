@@ -31,25 +31,27 @@ final class BaseLibraryStore: ObservableObject {
   private(set) var location: BaseLocation?
   private var database: BaseDatabase?
   private var pipeline: AssetIngestPipeline?
-  private let annotator: AssetAIAnnotator
+  private let annotators: [AssetAIAnnotator]
   private var observationCancellable: AnyDatabaseCancellable?
 
   private var dbPool: DatabasePool? { database?.dbPool }
 
-  init(location: BaseLocation? = nil, annotator: AssetAIAnnotator? = nil) {
-    self.annotator = annotator ?? Self.defaultAnnotator()
+  init(location: BaseLocation? = nil, annotators: [AssetAIAnnotator]? = nil) {
+    self.annotators = annotators ?? Self.defaultAnnotators()
     open(location: location)
   }
 
   /// Deterministic Vision OCR always; the local VLM (title/summary/tags) when a
-  /// model is installed and AI understanding is enabled. Both sit behind the
-  /// same `AssetAIAnnotator` boundary, so swapping in the XPC service later is
+  /// model is installed and AI understanding is enabled. Run as independent
+  /// jobs so the fast one (OCR, ~0.2s) lands immediately and the slow one
+  /// (VLM, ~20s) fills in later without blocking it (§20). Both are behind the
+  /// same `AssetAIAnnotator` boundary — swapping in the XPC service later is
   /// local to `AIModelManager.makeEngine()` (docs/MATTER_AI_WORKER.md).
-  static func defaultAnnotator() -> AssetAIAnnotator {
-    CompositeAssetAnnotator([
+  static func defaultAnnotators() -> [AssetAIAnnotator] {
+    [
       VisionOCRAssetAnnotator(),
       VLMAssetAnnotator(engine: AIModelManager.shared.makeEngine()),
-    ])
+    ]
   }
 
   /// (Re)open the Base at the given location, or the user's current choice.
@@ -93,20 +95,20 @@ final class BaseLibraryStore: ObservableObject {
     }
   }
 
-  /// Run the AI annotator (V1: deterministic Vision OCR) and merge the result
-  /// into the asset's AI row. Best-effort — a failure leaves the asset intact.
+  /// Run each AI annotator as its own job and merge results into the asset's AI
+  /// row as they arrive. Best-effort — a failure leaves the asset intact.
   private func annotateAsset(assetID: String, fileURL: URL, kind: AssetKind) {
-    let annotator = self.annotator
-    Task { [weak self] in
-      self?.markAnnotationRunning(assetID: assetID)
-      do {
-        if let annotation = try await annotator.annotate(assetID: assetID, fileURL: fileURL, kind: kind) {
-          try self?.applyAIAnnotation(id: assetID, annotation)
-        } else {
-          self?.markAnnotationStatus(assetID: assetID, .skipped)
+    guard !annotators.isEmpty else { return }
+    markAnnotationRunning(assetID: assetID)
+    for annotator in annotators {
+      Task { [weak self] in
+        do {
+          if let annotation = try await annotator.annotate(assetID: assetID, fileURL: fileURL, kind: kind) {
+            try self?.applyAIAnnotation(id: assetID, annotation)
+          }
+        } catch {
+          self?.markAnnotationStatus(assetID: assetID, .failed, error: error.localizedDescription)
         }
-      } catch {
-        self?.markAnnotationStatus(assetID: assetID, .failed, error: error.localizedDescription)
       }
     }
   }
