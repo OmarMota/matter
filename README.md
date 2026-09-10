@@ -26,18 +26,23 @@ Done so far:
 - **Deleted the cloud-upload feature end to end** — config sync, per-window
   upload buttons, Quick Access action, menu / deep-link / shortcut entries.
 - **Wired the Base into the app**: menu-bar "Open Base" opens a gallery window
-  with import (button + drag-drop), kind/search/archived filters, and an asset
-  detail view with editable user metadata.
-- **App + test target build green** (`xcodebuild` Debug/arm64);
-  `BaseLibraryStoreTests` covers the full import → probe → dedup → metadata-merge
-  → delete flow.
+  with import (button + drag-drop + ⌘V paste), a History "Send to Base"
+  action, kind/search/archived filters, and an asset detail view with editable
+  user metadata.
+- **Deterministic Vision OCR** runs on every imported image and lands in the
+  asset's AI row, behind the same annotator boundary the MLX worker will use.
+- **App + test target build green** (`xcodebuild` Debug/arm64). The
+  **V1 loop — Capture → Base → AI annotation → Browse → Detail — is done**,
+  with tests covering import → probe → dedup → metadata-merge → OCR → capture
+  bridge → clipboard → delete.
 
-In progress (see `docs/MATTER_ARCHITECTURE.md` → "Build order"):
+Next (see `docs/MATTER_ARCHITECTURE.md` → "Build order"):
 
-1. Deterministic Vision OCR on import; keep `NoopAIAnnotator` until the worker.
-2. The on-device AI worker (`CreativeAIAnnotationService.xpc`, Qwen3-VL-4B-MLX).
-3. Capture → Base bridge; then editor / composition work.
-4. Tidy-up: unreferenced L10n cloud strings, the `AppUpdater` shim + "Check for
+1. The on-device AI worker: `CreativeAIAnnotationService.xpc` running
+   Qwen3-VL-4B-Instruct-MLX-4bit, returning structured title/summary/tags,
+   plugged in as `XPCAIAnnotator: AssetAIAnnotator`.
+2. Then editor / composition work.
+3. Tidy-up: unreferenced L10n cloud strings, the `AppUpdater` shim + "Check for
    Updates" UI.
 
 ## Design
