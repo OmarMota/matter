@@ -17,6 +17,7 @@
 //
 
 import Foundation
+import ImageIO
 
 /// What an annotator produces. All fields optional and additive; the store
 /// merges this into the `assetAIMetadata` row without touching user data.
@@ -47,13 +48,26 @@ struct NoopAIAnnotator: AssetAIAnnotator {
   }
 }
 
-/// Deterministic OCR via the existing Vision pipeline. Wired in the next slice
-/// once `VisionOCRProvider`'s call shape is adapted; kept as an explicit type
-/// now so the pipeline already routes through the boundary.
+/// Deterministic OCR via the existing Apple Vision pipeline (`OCRService`).
+/// Fills `AssetAIMetadata.ocrRawText` for images. Not an LLM — this is the
+/// "OCR where Apple Vision is sufficient" deterministic operation of §5.
 struct VisionOCRAssetAnnotator: AssetAIAnnotator {
   func annotate(assetID: String, fileURL: URL, kind: AssetKind) async throws -> AIAnnotation? {
     guard kind == .image else { return nil }
-    // TODO(base-slice-7): call VisionOCRProvider on fileURL and set ocrRawText.
-    return nil
+    guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, nil),
+          let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil)
+    else { return nil }
+
+    let text: String
+    do {
+      text = try await OCRService.shared.recognizeText(from: cgImage, contentType: .interfaceText)
+    } catch {
+      // "No text found" and friends are not failures for a library asset.
+      return nil
+    }
+
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return nil }
+    return AIAnnotation(ocrRawText: trimmed, modelIdentifier: "apple.vision.ocr")
   }
 }

@@ -125,6 +125,40 @@ final class BaseLibraryStoreTests: XCTestCase {
     XCTAssertTrue(detail.effectiveTags.contains("new"))
   }
 
+  func testImport_runsVisionOCRThroughTheAnnotatorBoundary() async throws {
+    // A PNG with legible text, imported through the real pipeline (which the
+    // shared store wires to VisionOCRAssetAnnotator by default).
+    let size = NSSize(width: 520, height: 160)
+    let image = NSImage(size: size)
+    image.lockFocus()
+    NSColor.white.setFill(); NSRect(origin: .zero, size: size).fill()
+    ("MATTER OCR PIPELINE" as NSString).draw(
+      at: NSPoint(x: 16, y: 60),
+      withAttributes: [.font: NSFont.boldSystemFont(ofSize: 40), .foregroundColor: NSColor.black]
+    )
+    image.unlockFocus()
+    let rep = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(image.tiffRepresentation)))
+    let url = tempRoot.appendingPathComponent("ocr.png")
+    try (try XCTUnwrap(rep.representation(using: .png, properties: [:]))).write(to: url)
+
+    guard case .success(.inserted(let assetID)) = (await store.importFiles([url]))[0] else {
+      return XCTFail("import failed")
+    }
+
+    // The annotator runs in a detached task; poll briefly for the result.
+    var ocr: String?
+    for _ in 0..<40 {
+      try await Task.sleep(nanoseconds: 100_000_000)
+      if let text = try store.assetDetail(id: assetID)?.ocrText, !text.isEmpty {
+        ocr = text
+        break
+      }
+    }
+    let recognised = try XCTUnwrap(ocr, "OCR text was never written to the asset's AI row").uppercased()
+    XCTAssertTrue(recognised.contains("MATTER") || recognised.contains("OCR") || recognised.contains("PIPELINE"))
+    XCTAssertEqual(try store.assetDetail(id: assetID)?.ai?.status, .succeeded)
+  }
+
   func testArchiveAndHardDelete() async throws {
     let fixture = try writeFixturePNG()
     guard case .success(.inserted(let assetID)) = (await store.importFiles([fixture]))[0] else {

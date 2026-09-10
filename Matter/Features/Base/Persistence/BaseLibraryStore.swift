@@ -36,7 +36,9 @@ final class BaseLibraryStore: ObservableObject {
   private var dbPool: DatabasePool? { database?.dbPool }
 
   init(location: BaseLocation? = nil, annotator: AssetAIAnnotator? = nil) {
-    self.annotator = annotator ?? NoopAIAnnotator()
+    // V1: deterministic Apple Vision OCR only. The XPC/MLX annotator slots in
+    // here later without any other change (docs/MATTER_ARCHITECTURE.md §2.6).
+    self.annotator = annotator ?? VisionOCRAssetAnnotator()
     open(location: location)
   }
 
@@ -50,7 +52,10 @@ final class BaseLibraryStore: ObservableObject {
       let db = try BaseDatabase(location: resolved)
       let pipeline = AssetIngestPipeline(location: resolved, dbPool: db.dbPool)
       pipeline.onAssetInserted = { [weak self] assetID, fileURL, kind in
-        Task { @MainActor in self?.generateThumbnail(assetID: assetID, fileURL: fileURL, kind: kind) }
+        Task { @MainActor in
+          self?.generateThumbnail(assetID: assetID, fileURL: fileURL, kind: kind)
+          self?.annotateAsset(assetID: assetID, fileURL: fileURL, kind: kind)
+        }
       }
       self.location = resolved
       self.database = db
@@ -75,6 +80,38 @@ final class BaseLibraryStore: ObservableObject {
       )
       guard let relPath else { return }
       await MainActor.run { try? self.setThumbnailRelativePath(id: assetID, relPath) }
+    }
+  }
+
+  /// Run the AI annotator (V1: deterministic Vision OCR) and merge the result
+  /// into the asset's AI row. Best-effort — a failure leaves the asset intact.
+  private func annotateAsset(assetID: String, fileURL: URL, kind: AssetKind) {
+    let annotator = self.annotator
+    Task { [weak self] in
+      self?.markAnnotationRunning(assetID: assetID)
+      do {
+        if let annotation = try await annotator.annotate(assetID: assetID, fileURL: fileURL, kind: kind) {
+          try self?.applyAIAnnotation(id: assetID, annotation)
+        } else {
+          self?.markAnnotationStatus(assetID: assetID, .skipped)
+        }
+      } catch {
+        self?.markAnnotationStatus(assetID: assetID, .failed, error: error.localizedDescription)
+      }
+    }
+  }
+
+  private func markAnnotationRunning(assetID: String) {
+    markAnnotationStatus(assetID: assetID, .running)
+  }
+
+  private func markAnnotationStatus(assetID: String, _ status: AssetAIStatus, error: String? = nil) {
+    guard let dbPool else { return }
+    try? dbPool.write { db in
+      var record = try AssetAIMetadata.fetchOne(db, key: assetID) ?? .pending(assetID: assetID)
+      record.status = status
+      record.errorMessage = error
+      try record.save(db)
     }
   }
 
