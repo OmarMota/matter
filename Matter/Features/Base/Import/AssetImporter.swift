@@ -44,6 +44,8 @@ struct FileAssetImporter: AssetImporter {
       return Self.acceptedExtensions.contains(url.pathExtension.lowercased())
     case let .data(_, fileExtension, _):
       return Self.acceptedExtensions.contains(fileExtension.lowercased())
+    case .webURL:
+      return false
     }
   }
 
@@ -75,6 +77,9 @@ struct FileAssetImporter: AssetImporter {
       }
       let name = suggestedName ?? "Pasted \(Self.timestamp()).\(ext)"
       return StagedAsset(stagedURL: dest, originalFileName: name)
+
+    case .webURL:
+      throw AssetImportError.noImporter(request)
     }
   }
 

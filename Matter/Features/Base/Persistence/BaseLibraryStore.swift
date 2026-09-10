@@ -340,13 +340,27 @@ final class BaseLibraryStore: ObservableObject {
       ?? .failure(BaseUnavailableError())
   }
 
-  /// Import an image sitting on the pasteboard (⌘V in the gallery, §9 "Clipboard").
+  /// Save media from a web URL — direct media, or a page's Open Graph image
+  /// with its title/domain kept as provenance (§9).
   @discardableResult
+  func importURL(_ url: URL) async -> Result<AssetIngestOutcome, Error> {
+    await ingest([.web(url)]).first ?? .failure(BaseUnavailableError())
+  }
+
+  /// Import an image or web URL sitting on the pasteboard (⌘V in the gallery).
   func importFromPasteboard(_ pasteboard: NSPasteboard = .general) async -> Result<AssetIngestOutcome, Error>? {
-    // A file promise / file URL first, then raw image data.
-    if let urls = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL], let url = urls.first {
+    // A file promise / file URL first…
+    if let urls = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL],
+       let url = urls.first, url.isFileURL {
       return await ingest([.file(url, sourceKind: .clipboard)]).first
     }
+    // …then a web URL as text…
+    if let string = pasteboard.string(forType: .string),
+       let url = URL(string: string.trimmingCharacters(in: .whitespacesAndNewlines)),
+       let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" {
+      return await ingest([.web(url)]).first
+    }
+    // …then raw image data.
     let candidates: [(NSPasteboard.PasteboardType, String)] = [
       (.png, "png"), (.tiff, "tiff"),
       (NSPasteboard.PasteboardType("public.jpeg"), "jpg"),

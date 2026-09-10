@@ -48,7 +48,7 @@ final class AssetIngestPipeline {
   init(
     location: BaseLocation,
     dbPool: DatabasePool,
-    importers: [AssetImporter] = [FileAssetImporter()],
+    importers: [AssetImporter] = [FileAssetImporter(), URLAssetImporter()],
     fileManager: FileManager = .default
   ) {
     self.location = location
@@ -69,6 +69,12 @@ final class AssetIngestPipeline {
     let importsDir = location.directory(.imports)
     let staged = try await importer.stage(request, importsDirectory: importsDir)
     defer { try? fileManager.removeItem(at: staged.stagedURL) }
+
+    // An importer (e.g. the web importer) may have discovered provenance.
+    var request = request
+    if let discovered = staged.discoveredProvenance {
+      request.provenance = discovered
+    }
 
     let probe = try await AssetProbe.probe(fileAt: staged.stagedURL, fileManager: fileManager)
 

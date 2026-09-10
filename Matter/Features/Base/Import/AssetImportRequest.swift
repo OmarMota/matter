@@ -37,6 +37,9 @@ enum AssetImportSource: Equatable, Sendable {
   case fileURL(URL)
   /// Raw bytes (e.g. an image on the pasteboard) with a declared file extension.
   case data(Data, fileExtension: String, suggestedName: String?)
+  /// A web URL to resolve — direct media is downloaded; a page's Open Graph
+  /// image is downloaded and its title/domain kept as provenance (§9).
+  case webURL(URL)
 }
 
 struct AssetImportRequest: Equatable, Sendable {
@@ -57,6 +60,10 @@ struct AssetImportRequest: Equatable, Sendable {
   static func file(_ url: URL, sourceKind: AssetSourceKind = .file) -> AssetImportRequest {
     AssetImportRequest(source: .fileURL(url), sourceKind: sourceKind)
   }
+
+  static func web(_ url: URL) -> AssetImportRequest {
+    AssetImportRequest(source: .webURL(url), sourceKind: .url)
+  }
 }
 
 /// A file that an importer has copied into `<Base>/Imports/` and is ready for
@@ -66,4 +73,7 @@ struct StagedAsset {
   let stagedURL: URL
   /// Name to remember as `originalFileName` (not used for the canonical path).
   let originalFileName: String
+  /// Provenance the importer discovered (e.g. Open Graph tags). Merged into the
+  /// request by `AssetIngestPipeline`.
+  var discoveredProvenance: AssetProvenance? = nil
 }

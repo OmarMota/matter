@@ -142,6 +142,8 @@ struct BaseGalleryView: View {
       Button { pasteFromClipboard() } label: { Label("Paste", systemImage: "doc.on.clipboard") }
         .keyboardShortcut("v", modifiers: .command)
         .disabled(!store.isReady || isImporting)
+      Button { promptForURL() } label: { Label("Save URL…", systemImage: "link") }
+        .disabled(!store.isReady || isImporting)
       if isImporting { ProgressView().controlSize(.small) }
 
       Picker("", selection: $kindFilter) {
@@ -257,6 +259,33 @@ struct BaseGalleryView: View {
 
   private func pasteFromClipboard() {
     runImport { _ = await store.importFromPasteboard() }
+  }
+
+  private func promptForURL() {
+    let alert = NSAlert()
+    alert.messageText = "Save from a URL"
+    alert.informativeText = "Paste a link to an image, a video, or a page — Matter downloads it into the Base."
+    alert.addButton(withTitle: "Save")
+    alert.addButton(withTitle: "Cancel")
+    let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 340, height: 22))
+    field.placeholderString = "https://…"
+    if let clip = NSPasteboard.general.string(forType: .string),
+       clip.hasPrefix("http") { field.stringValue = clip.trimmingCharacters(in: .whitespacesAndNewlines) }
+    alert.accessoryView = field
+    alert.window.initialFirstResponder = field
+    guard alert.runModal() == .alertFirstButtonReturn,
+          let url = URL(string: field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)),
+          url.scheme?.hasPrefix("http") == true
+    else { return }
+    runImport {
+      let result = await store.importURL(url)
+      if case .failure(let error) = result {
+        await MainActor.run {
+          let e = NSAlert(); e.messageText = "Couldn't save that link"
+          e.informativeText = error.localizedDescription; e.runModal()
+        }
+      }
+    }
   }
 
   private func runImport(_ work: @escaping () async -> Void) {
