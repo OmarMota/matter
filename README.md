@@ -20,23 +20,25 @@ Done so far:
 - Forked Snapzy, renamed to Matter, removed cloud upload, Sparkle auto-update,
   remote crash reporting, and release/distribution tooling.
 - Restored the SQLite/GRDB persistence layer under `Matter/Services/Persistence/`.
-- Scaffolded the **Base** module (`Matter/Features/Base/`): the Asset model, the
+- Built the **Base** module (`Matter/Features/Base/`): Asset model, the
   three-tier system / AI / user metadata split, the Base SQLite schema, the
-  library store, and the deterministic import pipeline.
-- **The app and test target build green** (`xcodebuild` Debug/arm64); a focused
-  unit-test slice passes.
+  library store, deterministic import pipeline, and real thumbnails.
+- **Deleted the cloud-upload feature end to end** — config sync, per-window
+  upload buttons, Quick Access action, menu / deep-link / shortcut entries.
+- **Wired the Base into the app**: menu-bar "Open Base" opens a gallery window
+  with import (button + drag-drop), kind/search/archived filters, and an asset
+  detail view with editable user metadata.
+- **App + test target build green** (`xcodebuild` Debug/arm64);
+  `BaseLibraryStoreTests` covers the full import → probe → dedup → metadata-merge
+  → delete flow.
 
 In progress (see `docs/MATTER_ARCHITECTURE.md` → "Build order"):
 
-1. Delete the still-inert cloud code outright (per-window "upload" buttons,
-   Quick Access `uploadToCloud`, config `[cloud]` sections, menu/shortcut
-   entries), then remove the `CloudManager` / `AppUpdater` shims and the
-   "Check for Updates" UI.
-2. Wire the Base store + ingest pipeline end to end, with tests.
-3. Base gallery + asset detail UI off the menu bar.
-4. Deterministic Vision OCR on import; AI annotator boundary (`NoopAIAnnotator` for now).
-5. Then the on-device AI worker (`CreativeAIAnnotationService.xpc`, Qwen3-VL-4B-MLX),
-   then capture / editor / composition work.
+1. Deterministic Vision OCR on import; keep `NoopAIAnnotator` until the worker.
+2. The on-device AI worker (`CreativeAIAnnotationService.xpc`, Qwen3-VL-4B-MLX).
+3. Capture → Base bridge; then editor / composition work.
+4. Tidy-up: unreferenced L10n cloud strings, the `AppUpdater` shim + "Check for
+   Updates" UI.
 
 ## Design
 
