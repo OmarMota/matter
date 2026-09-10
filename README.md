@@ -29,12 +29,13 @@ Done so far:
   with import (button + drag-drop + ⌘V paste), a History "Send to Base"
   action, kind/search/archived filters, and an asset detail view with editable
   user metadata.
-- **On-device AI annotation works end to end.** Deterministic Apple Vision OCR
-  runs on every imported image; when the Qwen3-VL-4B-Instruct-MLX-4bit model is
-  installed, a local VLM (via MLX Swift) also fills in title / summary / tags,
-  returning structured JSON parsed by `VLMAnnotationContract`. OCR and the VLM
-  run as independent jobs so the fast one isn't blocked by the ~20s model load.
-  Without a model, annotation is OCR-only. See `docs/MATTER_AI_WORKER.md`.
+- **On-device AI annotation works end to end, out of process.** Apple Vision
+  OCR runs in-app on every imported image; the semantic pass (title / summary /
+  tags via MLX + Qwen3-VL-4B-Instruct-MLX-4bit) runs entirely inside
+  `CreativeAIAnnotationService.xpc` — the app binary links neither MLX nor the
+  model (§19). OCR and the VLM are independent jobs so the fast one isn't
+  blocked by the ~20s model load. Without a model, annotation is OCR-only.
+  See `docs/MATTER_AI_WORKER.md`.
 - **App + test target build green** (`xcodebuild` Debug/arm64, macOS 14+). The
   **V1 loop — Capture → Base → AI annotation → Browse → Detail — is done**,
   with tests covering import → probe → dedup → metadata-merge → OCR → VLM
@@ -42,11 +43,9 @@ Done so far:
 
 Next:
 
-1. Move VLM inference into `CreativeAIAnnotationService.xpc` (out of the app's
-   process, §19) via an `XPCVLMEngine`.
-2. Then editor / composition work.
-3. Tidy-up: unreferenced L10n cloud strings, the `AppUpdater` shim + "Check for
-   Updates" UI.
+1. Editor / composition work (§12–16).
+2. Tidy-up: unreferenced L10n cloud strings, the `AppUpdater` shim + "Check for
+   Updates" UI, the pre-existing Swift-6 warnings in `Features/History`.
 
 ## Design
 

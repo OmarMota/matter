@@ -1,107 +1,80 @@
 # Matter — Local AI Annotation Worker
 
-Status: **done — running out of process.** Deterministic Vision OCR runs
-in-app on every imported image; the semantic pass (title / summary / tags)
-runs entirely inside `CreativeAIAnnotationService.xpc` (§19). The Matter app
-binary links neither MLX nor the model. Verified by `XPCVLMEngineLiveTests`
-(app → NSXPCConnection → service → MLX → Qwen3-VL → parseable JSON, ~13-20s).
+Status: **done, running out of process.**
 
-Nothing on the roadmap for the worker itself. The remaining knobs are tuning
-(prompt / resize / sampling once you see real replies) and hardening
-(`_AllowedClients` code-signing requirement on the service).
+Every imported image gets deterministic Apple Vision OCR **in the app**. The
+semantic pass — title / summary / tags / categories from a local
+vision-language model (§4, §5, §19) — runs entirely inside
+`CreativeAIAnnotationService.xpc`. The Matter app binary links neither MLX nor
+the model.
 
-Done:
-- `mlx-swift-examples` 2.29.1 (`MLXVLM`, `MLXLMCommon`) on the Matter target;
-  Metal Toolchain component installed; `MACOSX_DEPLOYMENT_TARGET` 13.0 → 14.0.
-- `MLXVLMEngine.generate(_:)` implemented and live-verified.
-- Model downloaded to `~/Library/Application Support/Matter/Models/Qwen3-VL-4B-Instruct-MLX-4bit/`
-  (this machine only — not in the repo; other machines get the in-app install
-  instructions and run OCR-only until a model is placed there).
-- `BaseLibraryStore` runs OCR and the VLM as independent jobs so the fast one
-  is never blocked by the ~20s model load.
+Verified by `XPCVLMEngineLiveTests`: app → `NSXPCConnection` → service → MLX →
+Qwen3-VL-4B → parseable structured JSON, ~13–20 s (skips itself when no model
+is installed).
 
-Deterministic Apple Vision OCR already runs on every imported image
-(`VisionOCRAssetAnnotator`). This document is the finish line for the semantic
-half — title / summary / tags / categories from a local vision-language model
-(§4, §5, §19 of `Workstation/Personal_Creative_Workstation_Project_Prompt_v2.md`).
-
-## What already exists
-
-| Piece | File | Done |
-| --- | --- | --- |
-| Annotator boundary | `Matter/Features/Base/AI/AssetAIAnnotator.swift` | ✅ |
-| Structured JSON contract + prompt + parser | `…/AI/VLMAnnotationContract.swift` | ✅ (unit-tested: prose-wrapped JSON, braces-in-strings, sanitisation limits) |
-| Engine seam | `…/AI/VLMEngine.swift` (`VLMEngine`, `UnavailableVLMEngine`) | ✅ |
-| Annotator using the engine | `…/AI/VLMAssetAnnotator.swift` (`VLMAssetAnnotator`, `CompositeAssetAnnotator`) | ✅ (unit-tested merge + fail-isolation) |
-| Model presence / lifecycle manager | `…/AI/AIModelManager.swift` | ✅ (state machine unit-tested) |
-| Real MLX backend | `…/AI/MLXVLMEngine.swift` — `#if canImport(MLXVLM)` | ✅ implemented (unverified without a model) |
-| Wiring | `BaseLibraryStore.defaultAnnotator()` = `Composite([VisionOCR, VLM])` | ✅ (VLM engine resolves to `Unavailable` until a model is on disk) |
-
-Nothing downloads a model on its own (§21). With no model present the Base is
-fully usable with OCR-only annotation.
-
-## Step 1 — MLX packages (DONE)
-
-`mlx-swift-examples` @ `2.29.1` is a package reference in
-`Matter.xcodeproj/project.pbxproj`; products `MLXVLM` + `MLXLMCommon` are on
-the **Matter** target. This pulled in `mlx-swift`, `swift-transformers`,
-`swift-jinja`, `GzipSwift`, `swift-numerics`, `swift-collections`.
-
-Two things this required (also done):
-- **Metal Toolchain**: `xcodebuild -downloadComponent MetalToolchain` (~690 MB)
-  — MLX compiles Metal shaders at build time.
-- **Deployment target** bumped 13.0 → **14.0** (MLX `Package.swift` is
-  `.macOS(.v14)`). Personal tool on Apple Silicon, so fine.
-
-Entitlements: the app is unsandboxed post-`SandboxOff` migration, so no extra
-entitlement is needed for local file + GPU access.
-
-## Step 2 — get the model onto disk
-
-`AIModelManager.shared.modelDirectory` →
-`~/Library/Application Support/Matter/Models/Qwen3-VL-4B-Instruct-MLX-4bit/`
+## Shape
 
 ```
-huggingface-cli download lmstudio-community/Qwen3-VL-4B-Instruct-MLX-4bit \
-  --local-dir "~/Library/Application Support/Matter/Models/Qwen3-VL-4B-Instruct-MLX-4bit"
+BaseLibraryStore
+  └─ annotators: [VisionOCRAssetAnnotator,               // in-app, ~0.2s
+                  VLMAssetAnnotator(engine: XPCVLMEngine)]  // out-of-process, ~20s
+        run as independent Tasks; each result merged into the AI row as it lands
+
+XPCVLMEngine  ──NSXPCConnection(creativeAIAnnotationServiceName)──▶  CreativeAIAnnotationService.xpc
+  (app side)                                                          ServiceDelegate
+                                                                     AnnotationService  (protocol impl, idle-unload 120s)
+                                                                     VLMRunner          (MLX: load model, generate)
 ```
 
-The manager treats the dir as ready when it contains `config.json` and at least
-one `*.safetensors`. (`installationInstructions` shows this in-app.)
+`CreativeAIAnnotationProtocol.swift` (the `@objc` contract — one
+string-in/string-out call plus `unloadModel`) is compiled into both targets.
+`AIModelManager.makeEngine()` returns `XPCVLMEngine` only when the model is on
+disk and "image understanding" is enabled, else `UnavailableVLMEngine`
+(OCR-only).
 
-## Step 3 — `MLXVLMEngine.generate(_:)` (DONE — needs a real-model check)
+## Files
 
-Implemented against `mlx-swift-examples` 2.29.1:
-`VLMModelFactory.shared.loadContainer(configuration: .init(directory:))` →
-`container.perform { context in … context.processor.prepare(input: UserInput(chat:))
-… MLXLMCommon.generate(input:parameters:context:) … }`, collecting `item.chunk`.
-Near-greedy sampling (`temperature 0.2`), image passed as `.ciImage`, reply
-capped at 4 000 chars. `VLMAnnotationContract.parse` strips any fences/prose.
+| Piece | File |
+| --- | --- |
+| Annotator boundary | `Matter/Features/Base/AI/AssetAIAnnotator.swift` |
+| JSON contract + prompt + tolerant parser | `…/AI/VLMAnnotationContract.swift` |
+| Engine seam | `…/AI/VLMEngine.swift` (`VLMEngine`, `UnavailableVLMEngine`) |
+| VLM annotator + composite | `…/AI/VLMAssetAnnotator.swift` |
+| Model presence / lifecycle | `…/AI/AIModelManager.swift` |
+| XPC contract (shared) | `…/AI/CreativeAIAnnotationProtocol.swift` |
+| App-side engine | `…/AI/XPCVLMEngine.swift` |
+| The service | `MatterAIService/{main,ServiceDelegate,AnnotationService,VLMRunner}.swift` + `Info.plist` |
 
-Still to verify once a model is installed: that Qwen3-VL-4B actually returns a
-JSON object for a Base image, and tune the resize (`768×768`) / prompt if not.
-`unload()` clears the container + GPU cache; wire it to an idle timer in
-`AIModelManager` so the model doesn't stay resident (§19).
+Unit-tested with no model: `VLMAnnotationContractTests` (prose/fence-wrapped
+JSON, braces-in-strings, sanitisation), `CompositeAssetAnnotatorTests`,
+`AIModelManagerTests`.
 
-## Step 4 — behind XPC (DONE)
+## How it was assembled
 
-`MatterAIService` target (added with the `xcodeproj` Ruby gem — synchronized
-source folder, its own `MLXVLM`/`MLXLMCommon` package products, embedded into
-the app at `Contents/XPCServices/` via a Copy Files phase + target
-dependency). Bundle id `com.omarmootamri.matter.MatterAIService` — matches
-`creativeAIAnnotationServiceName`.
+1. **MLX packages** — `mlx-swift-examples` @ `2.29.1` (products `MLXVLM`,
+   `MLXLMCommon`) is a package reference in `Matter.xcodeproj`; the products
+   are on the **MatterAIService** target only. Pulls in `mlx-swift`,
+   `swift-transformers`, `swift-jinja`, `GzipSwift`, `swift-numerics`,
+   `swift-collections`.
+2. **Metal Toolchain** — `xcodebuild -downloadComponent MetalToolchain`
+   (~690 MB); MLX compiles Metal shaders at build time.
+3. **Deployment target** — bumped 13.0 → **14.0** (MLX is `.macOS(.v14)`).
+4. **The XPC target** was added with the `xcodeproj` Ruby gem
+   (`gem install --user-install xcodeproj`) — see
+   `scratch/add_xpc_target.rb`-style script: new `PBXNativeTarget`
+   (`com.apple.product-type.xpc-service`), a `PBXFileSystemSynchronizedRootGroup`
+   for `MatterAIService/`, the two MLX package products moved off the app onto
+   it, a Copy Files phase on the app embedding `MatterAIService.xpc` into
+   `Contents/XPCServices/`, and a target dependency.
+5. **The model** goes to
+   `~/Library/Application Support/Matter/Models/Qwen3-VL-4B-Instruct-MLX-4bit/`
+   (this machine only — not in the repo). Ready when it holds `config.json` +
+   a `*.safetensors`. Nothing downloads it automatically (§21); the in-app
+   `BaseAIStatusPill` shows the `huggingface-cli` command.
 
-- `MatterAIService/`: `main.swift`, `ServiceDelegate`, `AnnotationService`
-  (implements `CreativeAIAnnotationProtocol`, debounced idle-unload after
-  120s), `VLMRunner` (the MLX call).
-- App side: `CreativeAIAnnotationProtocol.swift` (shared, compiled into both
-  targets), `XPCVLMEngine` (opens the connection, forwards `generate`).
-  `MLXVLMEngine.swift` is deleted — the app no longer imports MLX.
-- Deployment target stays macOS 14 (only the service needs it now).
+## Remaining knobs (optional)
 
-## Testing without the model
-
-`VLMAnnotationContractTests`, `CompositeAssetAnnotatorTests`,
-`AIModelManagerTests` all run with no model. For an end-to-end check, add a
-`ScriptedVLMEngine` returning a canned JSON string and point a
-`BaseLibraryStore` test annotator at it.
+- Tune the prompt / `768×768` resize / sampling once you have looked at real
+  replies for your own images.
+- Harden: add an `_AllowedClients` code-signing requirement to the service's
+  `Info.plist` once the app is signed.
