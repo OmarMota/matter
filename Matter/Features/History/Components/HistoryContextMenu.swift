@@ -23,6 +23,11 @@ struct HistoryContextMenu: View {
       HistoryWindowController.shared.openItem(record)
     }
 
+    Button("Send to Base") {
+      Task { _ = await BaseLibraryStore.shared.importCapture(fileURL: record.fileURL, captureType: record.captureType) }
+    }
+    .disabled(!record.fileExists)
+
     Divider()
 
     Button("Delete") {

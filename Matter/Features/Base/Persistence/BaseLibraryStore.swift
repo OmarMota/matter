@@ -8,6 +8,7 @@
 //  (§6). Mirrors CaptureHistoryStore.
 //
 
+import AppKit
 import Combine
 import Foundation
 import GRDB
@@ -225,19 +226,60 @@ final class BaseLibraryStore: ObservableObject {
 
   @discardableResult
   func importFiles(_ urls: [URL], sourceKind: AssetSourceKind = .file) async -> [Result<AssetIngestOutcome, Error>] {
+    await ingest(urls.map { .file($0, sourceKind: sourceKind) })
+  }
+
+  /// Adopt a capture that already lives in the app's capture history into the
+  /// Base. `captureType` picks the provenance (§9).
+  @discardableResult
+  func importCapture(fileURL: URL, captureType: CaptureHistoryType) async -> Result<AssetIngestOutcome, Error> {
+    let sourceKind: AssetSourceKind = captureType == .screenshot ? .screenshot : .recording
+    return await ingest([.file(fileURL, sourceKind: sourceKind)]).first
+      ?? .failure(BaseUnavailableError())
+  }
+
+  /// Import an image sitting on the pasteboard (⌘V in the gallery, §9 "Clipboard").
+  @discardableResult
+  func importFromPasteboard(_ pasteboard: NSPasteboard = .general) async -> Result<AssetIngestOutcome, Error>? {
+    // A file promise / file URL first, then raw image data.
+    if let urls = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL], let url = urls.first {
+      return await ingest([.file(url, sourceKind: .clipboard)]).first
+    }
+    let candidates: [(NSPasteboard.PasteboardType, String)] = [
+      (.png, "png"), (.tiff, "tiff"),
+      (NSPasteboard.PasteboardType("public.jpeg"), "jpg"),
+      (NSPasteboard.PasteboardType("com.compuserve.gif"), "gif"),
+    ]
+    for (type, ext) in candidates {
+      guard let data = pasteboard.data(forType: type) else { continue }
+      let name = "Pasted \(Self.timestamp).\(ext)"
+      return await ingest([
+        AssetImportRequest(source: .data(data, fileExtension: ext, suggestedName: name), sourceKind: .clipboard)
+      ]).first
+    }
+    return nil
+  }
+
+  private func ingest(_ requests: [AssetImportRequest]) async -> [Result<AssetIngestOutcome, Error>] {
     var results: [Result<AssetIngestOutcome, Error>] = []
-    for url in urls {
+    for request in requests {
       do {
         guard let pipeline else { throw BaseUnavailableError() }
-        let outcome = try await pipeline.ingest(.file(url, sourceKind: sourceKind))
-        results.append(.success(outcome))
+        results.append(.success(try await pipeline.ingest(request)))
       } catch {
-        logger.error("Import failed for \(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
+        logger.error("Import failed: \(error.localizedDescription, privacy: .public)")
         results.append(.failure(error))
       }
     }
     refresh()
     return results
+  }
+
+  private static var timestamp: String {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "yyyy-MM-dd HH.mm.ss"
+    return f.string(from: Date())
   }
 
   // MARK: - User metadata (only ever from a user action)

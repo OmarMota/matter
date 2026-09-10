@@ -159,6 +159,32 @@ final class BaseLibraryStoreTests: XCTestCase {
     XCTAssertEqual(try store.assetDetail(id: assetID)?.ai?.status, .succeeded)
   }
 
+  func testImportCapture_recordsRecordingProvenance() async throws {
+    let fixture = try writeFixturePNG()
+    let result = await store.importCapture(fileURL: fixture, captureType: .video)
+    guard case .success(.inserted(let assetID)) = result else {
+      return XCTFail("expected inserted, got \(result)")
+    }
+    XCTAssertEqual(try store.assetDetail(id: assetID)?.asset.sourceKind, .recording)
+  }
+
+  func testImportFromPasteboard_ingestsImageData() async throws {
+    let fixture = try writeFixturePNG()
+    let data = try Data(contentsOf: fixture)
+    let pasteboard = NSPasteboard(name: NSPasteboard.Name("MatterBaseTests-\(UUID().uuidString)"))
+    pasteboard.clearContents()
+    pasteboard.setData(data, forType: .png)
+
+    let outcome = await store.importFromPasteboard(pasteboard)
+    let result = try XCTUnwrap(outcome)
+    guard case .success(.inserted(let assetID)) = result else {
+      return XCTFail("expected inserted, got \(result)")
+    }
+    let detail = try XCTUnwrap(try store.assetDetail(id: assetID))
+    XCTAssertEqual(detail.asset.sourceKind, .clipboard)
+    XCTAssertEqual(detail.asset.kind, .image)
+  }
+
   func testArchiveAndHardDelete() async throws {
     let fixture = try writeFixturePNG()
     guard case .success(.inserted(let assetID)) = (await store.importFiles([fixture]))[0] else {

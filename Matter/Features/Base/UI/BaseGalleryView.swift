@@ -60,6 +60,14 @@ struct BaseGalleryView: View {
       }
       .disabled(!store.isReady || isImporting)
 
+      Button {
+        pasteFromClipboard()
+      } label: {
+        Label("Paste", systemImage: "doc.on.clipboard")
+      }
+      .keyboardShortcut("v", modifiers: .command)
+      .disabled(!store.isReady || isImporting)
+
       if isImporting {
         ProgressView().controlSize(.small)
       }
@@ -179,6 +187,14 @@ struct BaseGalleryView: View {
     isImporting = true
     Task {
       _ = await store.importFiles(urls)
+      isImporting = false
+    }
+  }
+
+  private func pasteFromClipboard() {
+    isImporting = true
+    Task {
+      _ = await store.importFromPasteboard()
       isImporting = false
     }
   }
