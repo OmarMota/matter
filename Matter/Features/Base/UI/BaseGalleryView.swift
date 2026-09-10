@@ -162,6 +162,15 @@ struct BaseGalleryView: View {
 
       Toggle("Archived", isOn: $showArchived).toggleStyle(.checkbox)
       Spacer()
+      Menu {
+        Toggle("Send new captures to the Base", isOn: Binding(
+          get: { CaptureToBaseBridge.shared.isEnabled },
+          set: { CaptureToBaseBridge.shared.isEnabled = $0 }
+        ))
+      } label: {
+        Image(systemName: "ellipsis.circle")
+      }
+      .menuStyle(.borderlessButton).fixedSize()
       BaseAIStatusPill()
       TextField("Search", text: $query)
         .textFieldStyle(.roundedBorder).frame(width: 200)

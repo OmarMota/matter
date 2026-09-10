@@ -167,5 +167,6 @@ enum PreferencesKeys {
 
   // Base library
   static let baseAIUnderstandingEnabled = "base.ai.understandingEnabled"
+  static let baseAutoImportCaptures = "base.autoImportCaptures"
 
 }

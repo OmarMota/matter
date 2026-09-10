@@ -14,6 +14,9 @@ private let logger = Logger(subsystem: "Matter", category: "CaptureHistoryStore"
 
 extension Notification.Name {
   static let captureHistoryFileDidChange = Notification.Name("captureHistoryFileDidChange")
+  /// Posted after a capture is recorded. `userInfo["record"]` is the
+  /// `CaptureHistoryRecord`. Used by the capture→Base bridge.
+  static let captureHistoryRecordAdded = Notification.Name("captureHistoryRecordAdded")
 }
 
 /// Manages persistent storage of capture history records using SQLite via GRDB
@@ -107,6 +110,9 @@ final class CaptureHistoryStore: ObservableObject {
       try dbPool.write { db in
         try record.insert(db)
       }
+      NotificationCenter.default.post(
+        name: .captureHistoryRecordAdded, object: self, userInfo: ["record": record]
+      )
       logger.info("Capture history record added: \(record.fileName)")
       DiagnosticLogger.shared.log(
         .info,
