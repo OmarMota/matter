@@ -30,17 +30,23 @@ Done so far:
   action, kind/search/archived filters, and an asset detail view with editable
   user metadata.
 - **Deterministic Vision OCR** runs on every imported image and lands in the
-  asset's AI row, behind the same annotator boundary the MLX worker will use.
+  asset's AI row.
+- **Local VLM annotation architecture** (title/summary/tags) is built behind
+  the `AssetAIAnnotator` boundary — the JSON contract, prompt, tolerant parser,
+  composite OCR+VLM merge, and model-presence manager are all in place and
+  tested. Only the MLX inference call and the model download remain; see
+  `docs/MATTER_AI_WORKER.md`. Until a model is installed, annotation is
+  OCR-only.
 - **App + test target build green** (`xcodebuild` Debug/arm64). The
   **V1 loop — Capture → Base → AI annotation → Browse → Detail — is done**,
-  with tests covering import → probe → dedup → metadata-merge → OCR → capture
-  bridge → clipboard → delete.
+  with tests covering import → probe → dedup → metadata-merge → OCR → VLM
+  contract/merge → capture bridge → clipboard → delete.
 
-Next (see `docs/MATTER_ARCHITECTURE.md` → "Build order"):
+Next:
 
-1. The on-device AI worker: `CreativeAIAnnotationService.xpc` running
-   Qwen3-VL-4B-Instruct-MLX-4bit, returning structured title/summary/tags,
-   plugged in as `XPCAIAnnotator: AssetAIAnnotator`.
+1. Finish the AI worker (`docs/MATTER_AI_WORKER.md`): add the MLX packages,
+   download the model, implement `MLXVLMEngine.generate`, then move it behind
+   `CreativeAIAnnotationService.xpc`.
 2. Then editor / composition work.
 3. Tidy-up: unreferenced L10n cloud strings, the `AppUpdater` shim + "Check for
    Updates" UI.
