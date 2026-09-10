@@ -29,24 +29,21 @@ Done so far:
   with import (button + drag-drop + ⌘V paste), a History "Send to Base"
   action, kind/search/archived filters, and an asset detail view with editable
   user metadata.
-- **Deterministic Vision OCR** runs on every imported image and lands in the
-  asset's AI row.
-- **Local VLM annotation architecture** (title/summary/tags) is built behind
-  the `AssetAIAnnotator` boundary — the JSON contract, prompt, tolerant parser,
-  composite OCR+VLM merge, and model-presence manager are all in place and
-  tested. Only the MLX inference call and the model download remain; see
-  `docs/MATTER_AI_WORKER.md`. Until a model is installed, annotation is
-  OCR-only.
-- **App + test target build green** (`xcodebuild` Debug/arm64). The
+- **On-device AI annotation works end to end.** Deterministic Apple Vision OCR
+  runs on every imported image; when the Qwen3-VL-4B-Instruct-MLX-4bit model is
+  installed, a local VLM (via MLX Swift) also fills in title / summary / tags,
+  returning structured JSON parsed by `VLMAnnotationContract`. OCR and the VLM
+  run as independent jobs so the fast one isn't blocked by the ~20s model load.
+  Without a model, annotation is OCR-only. See `docs/MATTER_AI_WORKER.md`.
+- **App + test target build green** (`xcodebuild` Debug/arm64, macOS 14+). The
   **V1 loop — Capture → Base → AI annotation → Browse → Detail — is done**,
   with tests covering import → probe → dedup → metadata-merge → OCR → VLM
-  contract/merge → capture bridge → clipboard → delete.
+  contract/merge → live MLX inference → capture bridge → clipboard → delete.
 
 Next:
 
-1. Finish the AI worker (`docs/MATTER_AI_WORKER.md`): add the MLX packages,
-   download the model, implement `MLXVLMEngine.generate`, then move it behind
-   `CreativeAIAnnotationService.xpc`.
+1. Move VLM inference into `CreativeAIAnnotationService.xpc` (out of the app's
+   process, §19) via an `XPCVLMEngine`.
 2. Then editor / composition work.
 3. Tidy-up: unreferenced L10n cloud strings, the `AppUpdater` shim + "Check for
    Updates" UI.

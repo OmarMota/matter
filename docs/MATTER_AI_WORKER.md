@@ -1,17 +1,23 @@
 # Matter — Local AI Annotation Worker
 
-Status: **MLX wired in and compiling; only the model download + a verified
-inference run remain.**
+Status: **working end to end on-device.** Deterministic Vision OCR runs on
+every imported image; when the Qwen3-VL model is on disk, the local VLM also
+fills in title / summary / tags. Verified by `MLXVLMEngineLiveTests` (loads
+the model, gets parseable structured JSON back, ~19s).
 
-Done: `mlx-swift-examples` 2.29.1 (`MLXVLM`, `MLXLMCommon`) added to the Matter
-target; Metal Toolchain component installed; `MACOSX_DEPLOYMENT_TARGET` 13.0 →
-14.0 (MLX requires macOS 14); `MLXVLMEngine.generate(_:)` implemented against
-the `perform { … MLXLMCommon.generate … }` API. `#if canImport(MLXVLM)` is now
-true, so `AIModelManager.makeEngine()` returns the real engine — but only once
-a model is on disk. Until then, still OCR-only.
+The only piece still on the roadmap is moving inference out of the app's
+process into `CreativeAIAnnotationService.xpc` (§19) — Step 4. Everything else
+below is done and kept as a record.
 
-Remaining: **download the model (Step 2 below)** and confirm `generate()`
-returns parseable JSON on a real image.
+Done:
+- `mlx-swift-examples` 2.29.1 (`MLXVLM`, `MLXLMCommon`) on the Matter target;
+  Metal Toolchain component installed; `MACOSX_DEPLOYMENT_TARGET` 13.0 → 14.0.
+- `MLXVLMEngine.generate(_:)` implemented and live-verified.
+- Model downloaded to `~/Library/Application Support/Matter/Models/Qwen3-VL-4B-Instruct-MLX-4bit/`
+  (this machine only — not in the repo; other machines get the in-app install
+  instructions and run OCR-only until a model is placed there).
+- `BaseLibraryStore` runs OCR and the VLM as independent jobs so the fast one
+  is never blocked by the ~20s model load.
 
 Deterministic Apple Vision OCR already runs on every imported image
 (`VisionOCRAssetAnnotator`). This document is the finish line for the semantic
