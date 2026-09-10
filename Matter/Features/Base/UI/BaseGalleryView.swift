@@ -53,13 +53,13 @@ struct BaseGalleryView: View {
   }
 
   var body: some View {
-    NavigationSplitView {
+    HSplitView {
       sidebar
-        .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
-    } detail: {
+        .frame(minWidth: 180, idealWidth: 210, maxWidth: 280)
       galleryPane
+        .frame(minWidth: 420)
     }
-    .navigationTitle("")
+    .frame(minWidth: 720, minHeight: 460)
     .sheet(item: Binding(get: { selectedID.map(Identified.init) }, set: { selectedID = $0?.id })) { sel in
       BaseAssetDetailView(
         store: store,
@@ -136,46 +136,51 @@ struct BaseGalleryView: View {
   }
 
   private var toolbar: some View {
-    HStack(spacing: 10) {
-      Button { importViaPanel() } label: { Label("Import…", systemImage: "plus") }
+    HStack(spacing: 8) {
+      Button { importViaPanel() } label: { Image(systemName: "plus") }
+        .help("Import files…").disabled(!store.isReady || isImporting)
+      Button { pasteFromClipboard() } label: { Image(systemName: "doc.on.clipboard") }
+        .help("Paste (⌘V)").keyboardShortcut("v", modifiers: .command)
         .disabled(!store.isReady || isImporting)
-      Button { pasteFromClipboard() } label: { Label("Paste", systemImage: "doc.on.clipboard") }
-        .keyboardShortcut("v", modifiers: .command)
-        .disabled(!store.isReady || isImporting)
-      Button { promptForURL() } label: { Label("Save URL…", systemImage: "link") }
-        .disabled(!store.isReady || isImporting)
+      Button { promptForURL() } label: { Image(systemName: "link") }
+        .help("Save from a URL…").disabled(!store.isReady || isImporting)
       if isImporting { ProgressView().controlSize(.small) }
 
+      Divider().frame(height: 16)
+
       Picker("", selection: $kindFilter) {
-        Text("All").tag(AssetKind?.none)
+        Image(systemName: "circle.grid.2x2").tag(AssetKind?.none)
         ForEach(AssetKind.allCases, id: \.self) { Image(systemName: $0.systemIconName).tag(AssetKind?.some($0)) }
       }
-      .pickerStyle(.segmented).frame(width: 150).labelsHidden()
+      .pickerStyle(.segmented).frame(width: 132).labelsHidden()
 
       if !sourceDomains.isEmpty {
         Picker("", selection: $sourceFilter) {
           Text("Any source").tag(String?.none)
           ForEach(sourceDomains, id: \.self) { Text($0).tag(String?.some($0)) }
         }
-        .frame(maxWidth: 150).labelsHidden()
+        .frame(maxWidth: 130).labelsHidden()
       }
 
-      Toggle("Archived", isOn: $showArchived).toggleStyle(.checkbox)
-      Spacer()
+      Toggle(isOn: $showArchived) { Image(systemName: "archivebox") }
+        .toggleStyle(.button).help("Show archived")
+
+      Spacer(minLength: 8)
+
       Menu {
         Toggle("Send new captures to the Base", isOn: Binding(
           get: { CaptureToBaseBridge.shared.isEnabled },
           set: { CaptureToBaseBridge.shared.isEnabled = $0 }
         ))
-      } label: {
-        Image(systemName: "ellipsis.circle")
-      }
-      .menuStyle(.borderlessButton).fixedSize()
+      } label: { Image(systemName: "ellipsis.circle") }
+        .menuStyle(.borderlessButton).fixedSize()
+
       BaseAIStatusPill()
+
       TextField("Search", text: $query)
-        .textFieldStyle(.roundedBorder).frame(width: 200)
+        .textFieldStyle(.roundedBorder).frame(width: 160)
     }
-    .padding(12)
+    .padding(.horizontal, 12).padding(.vertical, 10)
   }
 
   @ViewBuilder
