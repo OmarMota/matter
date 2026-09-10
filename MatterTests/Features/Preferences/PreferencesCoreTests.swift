@@ -21,16 +21,6 @@ final class PreferencesCoreTests: XCTestCase {
     return navigation
   }
 
-  func testCloudUploadFloatingPositionStored_readsValidValueAndFallsBackToDefault() throws {
-    let defaults = try makeDefaults()
-    XCTAssertEqual(CloudUploadFloatingPosition.stored(userDefaults: defaults), .center)
-
-    defaults.set(CloudUploadFloatingPosition.top.rawValue, forKey: PreferencesKeys.cloudUploadsFloatingPosition)
-    XCTAssertEqual(CloudUploadFloatingPosition.stored(userDefaults: defaults), .top)
-
-    defaults.set("invalid", forKey: PreferencesKeys.cloudUploadsFloatingPosition)
-    XCTAssertEqual(CloudUploadFloatingPosition.stored(userDefaults: defaults), .center)
-  }
 
   func testHistoryBackgroundStyleStored_readsValidValueAndFallsBackToDefault() throws {
     let defaults = try makeDefaults()

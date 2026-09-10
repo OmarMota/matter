@@ -384,8 +384,6 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
       AnnotateManager.shared.openEmptyAnnotation()
     case .openVideoEditor:
       VideoEditorManager.shared.openEmptyEditor()
-    case .openCloudUploads:
-      break  // Cloud uploads removed in Matter (local-first).
     case .openShortcutList:
       ShortcutOverlayManager.shared.toggle()
     case .openHistory:

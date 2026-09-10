@@ -86,8 +86,6 @@ struct MatterDeepLinkHandler {
     case .openVideoEditor:
       VideoEditorManager.shared.openEmptyEditor()
       NSApp.activate(ignoringOtherApps: true)
-    case .openCloudUploads:
-      break  // Cloud uploads removed in Matter (local-first).
     case .openHistory:
       HistoryFloatingManager.shared.toggle()
     case .showShortcuts:
@@ -114,7 +112,6 @@ enum MatterDeepLinkAction: Equatable {
   case openAnnotate
   case openCombine([URL])
   case openVideoEditor
-  case openCloudUploads
   case openHistory
   case showShortcuts
   case openSettings(PreferencesTab?)
@@ -160,8 +157,6 @@ enum MatterDeepLinkAction: Equatable {
       self = .openCombine(Self.combineFileURLs(from: components))
     case "open/video-editor", "video-editor", "edit-video", "open-video-editor":
       self = .openVideoEditor
-    case "open/cloud-uploads", "cloud-uploads", "uploads", "open-uploads":
-      self = .openCloudUploads
     case "open/history", "history", "capture-history":
       self = .openHistory
     case "show/shortcuts", "shortcuts", "keyboard-shortcuts", "show-shortcuts":
@@ -194,7 +189,6 @@ enum MatterDeepLinkAction: Equatable {
     case .openAnnotate: return "openAnnotate"
     case .openCombine(let fileURLs): return "openCombine(\(fileURLs.count))"
     case .openVideoEditor: return "openVideoEditor"
-    case .openCloudUploads: return "openCloudUploads"
     case .openHistory: return "openHistory"
     case .showShortcuts: return "showShortcuts"
     case .openSettings(let tab): return "openSettings(\(String(describing: tab)))"

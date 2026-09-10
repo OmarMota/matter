@@ -673,18 +673,6 @@ final class AppStatusBarController: ObservableObject {
       item.isEnabled = true
       return item
 
-    case .cloudUploads:
-      let item = NSMenuItem(
-        title: L10n.Actions.cloudUploads,
-        action: #selector(openCloudUploadsAction),
-        keyEquivalent: ""
-      )
-      applyConfiguredShortcut(item, for: .cloudUploads, using: shortcutManager)
-      item.target = self
-      item.image = NSImage(systemSymbolName: "icloud.and.arrow.up", accessibilityDescription: nil)
-      item.isEnabled = CloudManager.shared.isConfigured
-      return item
-
     case .openHistory:
       let item = NSMenuItem(
         title: L10n.Actions.openHistory,
@@ -805,11 +793,6 @@ final class AppStatusBarController: ObservableObject {
     VideoEditorManager.shared.openEmptyEditor()
   }
 
-  @objc private func openCloudUploadsAction() {
-    // Cloud uploads removed in Matter (local-first). Menu entry retained inert
-    // until the cloud UI is fully dismantled.
-    logMenuAction("openCloudUploads")
-  }
 
   @objc private func openHistoryAction() {
     logMenuAction("openHistory")

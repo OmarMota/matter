@@ -26,7 +26,6 @@ final class MatterDeepLinkHandlerTests: XCTestCase {
       ("matter://open/annotate", .openAnnotate),
       ("matter://open/combine", .openCombine([])),
       ("matter://open/video-editor", .openVideoEditor),
-      ("matter://open/cloud-uploads", .openCloudUploads),
       ("matter://open/history", .openHistory),
       ("matter://show/shortcuts", .showShortcuts),
       ("matter://settings", .openSettings(nil)),

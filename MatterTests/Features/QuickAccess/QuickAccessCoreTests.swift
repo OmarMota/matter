@@ -320,11 +320,7 @@ final class QuickAccessCoreTests: XCTestCase {
       duration: nil,
       thumbnailVersion: thumbnailVersion
     )
-    var uploaded = base
-    uploaded.cloudURL = URL(string: "https://cdn.example.com/demo.png")
-
     XCTAssertEqual(base, base)
-    XCTAssertNotEqual(base, uploaded)
 
     var pinned = base
     pinned.isPinned = true
@@ -710,13 +706,12 @@ final class QuickAccessCoreTests: XCTestCase {
       .dismiss,
       .delete,
       .edit,
-      .uploadToCloud,
       .pinToScreen,
     ]
 
     XCTAssertEqual(
       QuickAccessActionKind.contextMenuOrder(from: configuredOrder),
-      [.copy, .saveOrOpen, .edit, .uploadToCloud, .pinToScreen, .dismiss, .delete]
+      [.copy, .saveOrOpen, .edit, .pinToScreen, .dismiss, .delete]
     )
   }
 
@@ -743,7 +738,7 @@ final class QuickAccessCoreTests: XCTestCase {
 
     XCTAssertEqual(
       store.actionOrder,
-      [.delete, .copy, .saveOrOpen, .dismiss, .edit, .uploadToCloud, .pinToScreen]
+      [.delete, .copy, .saveOrOpen, .dismiss, .edit, .pinToScreen]
     )
     XCTAssertEqual(store.orderedActions(includeDisabled: false), [.copy])
   }
@@ -771,31 +766,25 @@ final class QuickAccessCoreTests: XCTestCase {
     let defaults = makeIsolatedDefaults()
     let store = makeActionConfigurationStore(defaults: defaults)
 
-    store.setEnabled(.uploadToCloud, enabled: false)
     store.moveAction(from: IndexSet(integer: 0), to: 3)
 
-    XCTAssertFalse(store.isEnabled(.uploadToCloud))
     XCTAssertEqual(
       store.actionOrder,
-      [.saveOrOpen, .dismiss, .copy, .delete, .edit, .uploadToCloud, .pinToScreen]
+      [.saveOrOpen, .dismiss, .copy, .delete, .edit, .pinToScreen]
     )
     XCTAssertEqual(store.slotAssignments, QuickAccessActionSlot.defaultAssignments)
 
     let reloadedStore = makeActionConfigurationStore(defaults: defaults)
-    XCTAssertFalse(reloadedStore.isEnabled(.uploadToCloud))
     XCTAssertEqual(reloadedStore.actionOrder, store.actionOrder)
     XCTAssertEqual(reloadedStore.slotAssignments, QuickAccessActionSlot.defaultAssignments)
 
-    reloadedStore.assignAction(.uploadToCloud, to: .centerTop)
     reloadedStore.clearSlot(.bottomLeading)
 
-    XCTAssertEqual(reloadedStore.action(in: .centerTop), .uploadToCloud)
-    XCTAssertNil(reloadedStore.action(in: .bottomTrailing))
+    XCTAssertEqual(reloadedStore.action(in: .bottomTrailing), .pinToScreen)
     XCTAssertNil(reloadedStore.action(in: .bottomLeading))
 
     let placementReload = makeActionConfigurationStore(defaults: defaults)
-    XCTAssertEqual(placementReload.action(in: .centerTop), .uploadToCloud)
-    XCTAssertNil(placementReload.action(in: .bottomTrailing))
+    XCTAssertEqual(placementReload.action(in: .bottomTrailing), .pinToScreen)
     XCTAssertNil(placementReload.action(in: .bottomLeading))
 
     placementReload.resetToDefaults()
@@ -823,7 +812,7 @@ final class QuickAccessCoreTests: XCTestCase {
     XCTAssertEqual(store.action(in: .topTrailing), .delete)
     XCTAssertNil(store.action(in: .topLeading))
     XCTAssertEqual(store.action(in: .bottomLeading), .edit)
-    XCTAssertEqual(store.action(in: .bottomTrailing), .uploadToCloud)
+    XCTAssertEqual(store.action(in: .bottomTrailing), .pinToScreen)
   }
 
   func testQuickAccessCountdownTimer_pauseResumePreservesRemainingTime() async throws {
