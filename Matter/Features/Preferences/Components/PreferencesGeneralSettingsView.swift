@@ -101,14 +101,6 @@ struct GeneralSettingsView: View {
       }
 
       Section(L10n.PreferencesGeneral.helpSection) {
-        SettingRow(icon: "arrow.counterclockwise.circle", title: L10n.PreferencesGeneral.restartOnboardingTitle, description: L10n.PreferencesGeneral.restartOnboardingDescription) {
-          Button(L10n.PreferencesGeneral.restartButton) {
-            restartOnboarding()
-          }
-          .buttonStyle(.bordered)
-          .controlSize(.regular)
-        }
-
         SettingRow(
           icon: "exclamationmark.bubble",
           title: L10n.PreferencesGeneral.reportIssueTitle,
@@ -156,16 +148,6 @@ struct GeneralSettingsView: View {
       directoryURL: fileAccessManager.resolvedExportDirectoryURL()
     ) {
       exportLocation = url.path
-    }
-  }
-
-  // MARK: - Onboarding
-
-  private func restartOnboarding() {
-    OnboardingFlowView.resetOnboarding()
-    NSApp.keyWindow?.close()
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-      NotificationCenter.default.post(name: .showOnboarding, object: nil)
     }
   }
 

@@ -84,7 +84,6 @@ final class AppCoordinator {
     )
 
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-      DiagnosticLogger.shared.log(.debug, .ui, "Splash presentation scheduled")
       self.presentStartupExperience(configurationAutoImportResult: configurationAutoImportResult)
     }
 
@@ -111,18 +110,6 @@ final class AppCoordinator {
   }
 
   private func observeNotifications() {
-    let onboardingObserver = NotificationCenter.default.addObserver(
-      forName: .showOnboarding,
-      object: nil,
-      queue: .main
-    ) { _ in
-      Task { @MainActor in
-        DiagnosticLogger.shared.log(.info, .ui, "Onboarding requested from notification")
-        SplashWindowController.shared.show(forceOnboarding: true)
-      }
-    }
-
-    observers.append(onboardingObserver)
     DiagnosticLogger.shared.log(
       .debug,
       .lifecycle,
@@ -208,37 +195,11 @@ final class AppCoordinator {
   private func presentStartupExperience(
     configurationAutoImportResult: MatterConfigurationAutoImportResult
   ) {
-    if shouldPresentConfigurationAccessOnboarding(for: configurationAutoImportResult) {
-      UserDefaults.standard.set(true, forKey: PreferencesKeys.configurationAccessOnboardingPrompted)
-      DiagnosticLogger.shared.log(.info, .ui, "Configuration access onboarding scheduled")
-      SplashWindowController.shared.showConfigurationAccess()
-      return
-    }
-
-    SplashWindowController.shared.show()
-    
-    // Automatically show the new feature intro once
-    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-      // Cleanup legacy key
-      UserDefaults.standard.removeObject(forKey: "hasSeenSmartElementIntro")
-      
+    _ = configurationAutoImportResult
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
       if let campaign = FeatureIntroManager.shared.getPendingCampaign() {
         FeatureIntroManager.shared.showCampaign(campaign)
       }
     }
-  }
-
-  private func shouldPresentConfigurationAccessOnboarding(
-    for result: MatterConfigurationAutoImportResult
-  ) -> Bool {
-    guard result.status == .skippedPermissionRequired else {
-      return false
-    }
-
-    guard OnboardingFlowView.hasCompletedOnboarding else {
-      return false
-    }
-
-    return !UserDefaults.standard.bool(forKey: PreferencesKeys.configurationAccessOnboardingPrompted)
   }
 }

@@ -10,12 +10,6 @@ import Carbon
 import CoreGraphics
 import SwiftUI
 
-// MARK: - Notification Names
-
-extension Notification.Name {
-  static let showOnboarding = Notification.Name("showOnboarding")
-}
-
 @main
 struct MatterApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
