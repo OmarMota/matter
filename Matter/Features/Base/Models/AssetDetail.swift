@@ -23,6 +23,23 @@ struct AssetListItem: Identifiable, Equatable {
   let isFavorite: Bool
   let isArchived: Bool
   let importedAt: Date
+  let pixelWidth: Int?
+  let pixelHeight: Int?
+  let sourceDomain: String?
+  /// Lowercased haystack for the gallery's text filter (title, summary, tags,
+  /// OCR, notes, source).
+  let searchText: String
+
+  /// Height/width ratio for masonry layout; sensible default when unknown.
+  var aspectRatio: CGFloat {
+    guard let w = pixelWidth, let h = pixelHeight, w > 0, h > 0 else { return 0.72 }
+    return min(max(CGFloat(h) / CGFloat(w), 0.4), 1.9)
+  }
+
+  func matches(_ query: String) -> Bool {
+    let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    return q.isEmpty || searchText.contains(q) || effectiveTitle.lowercased().contains(q)
+  }
 }
 
 /// Full detail for one asset.
@@ -65,7 +82,11 @@ struct AssetDetail: Identifiable, Equatable {
       effectiveTitle: effectiveTitle,
       isFavorite: isFavorite,
       isArchived: isArchived,
-      importedAt: asset.importedAt
+      importedAt: asset.importedAt,
+      pixelWidth: asset.pixelWidth,
+      pixelHeight: asset.pixelHeight,
+      sourceDomain: asset.sourceDomain,
+      searchText: searchableText
     )
   }
 

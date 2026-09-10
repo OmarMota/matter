@@ -2,122 +2,185 @@
 //  BaseGalleryView.swift
 //  Matter
 //
-//  The Base — a visual-first grid of everything captured or imported.
-//  V1: import (button + drag/drop), text + kind filter, favorite/archive,
-//  open detail. No semantic search yet (docs/MATTER_ARCHITECTURE.md Step 3).
+//  The Base — a visual-first, Pinterest-style library. Sidebar of collections,
+//  a masonry grid, text + kind + source filtering, import via button / drag /
+//  ⌘V paste, and a detail sheet with prev/next.
 //
 
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+enum BaseScope: Hashable {
+  case all
+  case favorites
+  case collection(String)
+}
+
 struct BaseGalleryView: View {
   @ObservedObject var store: BaseLibraryStore
 
+  @State private var scope: BaseScope = .all
   @State private var query = ""
   @State private var kindFilter: AssetKind?
+  @State private var sourceFilter: String?          // sourceDomain
   @State private var showArchived = false
-  @State private var selection: SelectedAsset?
+  @State private var selectedID: String?
   @State private var isImporting = false
   @State private var isTargetedForDrop = false
+  @State private var renamingCollectionID: String?
+  @State private var renameText = ""
 
-  private let columns = [GridItem(.adaptive(minimum: 180, maximum: 260), spacing: 16)]
-
-  private var filtered: [AssetListItem] {
-    store.items.filter { item in
-      (showArchived || !item.isArchived)
+  private var visible: [AssetListItem] {
+    let inScope: (AssetListItem) -> Bool = { item in
+      switch scope {
+      case .all: return true
+      case .favorites: return item.isFavorite
+      case .collection(let id): return store.membership[id]?.contains(item.id) ?? false
+      }
+    }
+    return store.items.filter { item in
+      inScope(item)
+        && (showArchived || !item.isArchived)
         && (kindFilter == nil || item.kind == kindFilter)
-        && (query.isEmpty || item.effectiveTitle.localizedCaseInsensitiveContains(query))
+        && (sourceFilter == nil || item.sourceDomain == sourceFilter)
+        && item.matches(query)
     }
   }
 
+  private var sourceDomains: [String] {
+    Array(Set(store.items.compactMap { $0.sourceDomain })).sorted()
+  }
+
   var body: some View {
+    NavigationSplitView {
+      sidebar
+        .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
+    } detail: {
+      galleryPane
+    }
+    .navigationTitle("")
+    .sheet(item: Binding(get: { selectedID.map(Identified.init) }, set: { selectedID = $0?.id })) { sel in
+      BaseAssetDetailView(
+        store: store,
+        assetID: sel.id,
+        siblings: visible.map(\.id),
+        onNavigate: { selectedID = $0 }
+      )
+      .frame(minWidth: 760, minHeight: 580)
+    }
+  }
+
+  // MARK: - Sidebar
+
+  private var sidebar: some View {
+    List(selection: Binding(get: { scope }, set: { scope = $0 ?? .all })) {
+      Section {
+        Label("All", systemImage: "square.grid.2x2").tag(BaseScope.all)
+        Label("Favorites", systemImage: "star").tag(BaseScope.favorites)
+      }
+      Section("Collections") {
+        ForEach(store.collections) { coll in
+          collectionRow(coll).tag(BaseScope.collection(coll.id))
+        }
+        Button {
+          let id = (try? store.createCollection(name: "New Collection")) ?? nil
+          if let id { renamingCollectionID = id; renameText = "New Collection" }
+        } label: {
+          Label("New Collection", systemImage: "plus")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+      }
+    }
+    .listStyle(.sidebar)
+  }
+
+  @ViewBuilder
+  private func collectionRow(_ coll: CollectionSummary) -> some View {
+    HStack {
+      Image(systemName: "rectangle.stack")
+      if renamingCollectionID == coll.id {
+        TextField("Name", text: $renameText, onCommit: {
+          try? store.renameCollection(id: coll.id, to: renameText)
+          renamingCollectionID = nil
+        })
+      } else {
+        Text(coll.name)
+        Spacer()
+        Text("\(coll.count)").font(.caption).foregroundStyle(.tertiary)
+      }
+    }
+    .contextMenu {
+      Button("Rename") { renamingCollectionID = coll.id; renameText = coll.name }
+      Button("Delete Collection", role: .destructive) {
+        try? store.deleteCollection(id: coll.id)
+        if case .collection(let s) = scope, s == coll.id { scope = .all }
+      }
+    }
+  }
+
+  // MARK: - Gallery pane
+
+  private var galleryPane: some View {
     VStack(spacing: 0) {
       toolbar
       Divider()
       content
     }
-    .frame(minWidth: 640, minHeight: 420)
+    .frame(minWidth: 520, minHeight: 420)
     .onDrop(of: [.fileURL], isTargeted: $isTargetedForDrop) { providers in
-      handleDrop(providers)
-      return true
+      handleDrop(providers); return true
     }
     .overlay(dropHighlight)
-    .sheet(item: $selection) { sel in
-      BaseAssetDetailView(store: store, assetID: sel.id)
-        .frame(minWidth: 720, minHeight: 560)
-    }
   }
 
-  // MARK: - Toolbar
-
   private var toolbar: some View {
-    HStack(spacing: 12) {
-      Button {
-        importViaPanel()
-      } label: {
-        Label("Import…", systemImage: "plus")
-      }
-      .disabled(!store.isReady || isImporting)
-
-      Button {
-        pasteFromClipboard()
-      } label: {
-        Label("Paste", systemImage: "doc.on.clipboard")
-      }
-      .keyboardShortcut("v", modifiers: .command)
-      .disabled(!store.isReady || isImporting)
-
-      if isImporting {
-        ProgressView().controlSize(.small)
-      }
+    HStack(spacing: 10) {
+      Button { importViaPanel() } label: { Label("Import…", systemImage: "plus") }
+        .disabled(!store.isReady || isImporting)
+      Button { pasteFromClipboard() } label: { Label("Paste", systemImage: "doc.on.clipboard") }
+        .keyboardShortcut("v", modifiers: .command)
+        .disabled(!store.isReady || isImporting)
+      if isImporting { ProgressView().controlSize(.small) }
 
       Picker("", selection: $kindFilter) {
         Text("All").tag(AssetKind?.none)
-        ForEach(AssetKind.allCases, id: \.self) { kind in
-          Image(systemName: kind.systemIconName).tag(AssetKind?.some(kind))
-        }
+        ForEach(AssetKind.allCases, id: \.self) { Image(systemName: $0.systemIconName).tag(AssetKind?.some($0)) }
       }
-      .pickerStyle(.segmented)
-      .frame(width: 160)
-      .labelsHidden()
+      .pickerStyle(.segmented).frame(width: 150).labelsHidden()
 
-      Toggle("Archived", isOn: $showArchived)
-        .toggleStyle(.checkbox)
+      if !sourceDomains.isEmpty {
+        Picker("", selection: $sourceFilter) {
+          Text("Any source").tag(String?.none)
+          ForEach(sourceDomains, id: \.self) { Text($0).tag(String?.some($0)) }
+        }
+        .frame(maxWidth: 150).labelsHidden()
+      }
 
+      Toggle("Archived", isOn: $showArchived).toggleStyle(.checkbox)
       Spacer()
-
       BaseAIStatusPill()
-
-      TextField("Search title", text: $query)
-        .textFieldStyle(.roundedBorder)
-        .frame(width: 220)
+      TextField("Search", text: $query)
+        .textFieldStyle(.roundedBorder).frame(width: 200)
     }
     .padding(12)
   }
 
-  // MARK: - Content
-
   @ViewBuilder
   private var content: some View {
     if let error = store.loadError {
-      emptyState(icon: "exclamationmark.triangle", title: "The Base couldn't open", subtitle: error)
+      emptyState("exclamationmark.triangle", "The Base couldn't open", error)
     } else if store.items.isEmpty {
-      emptyState(
-        icon: "square.grid.2x2",
-        title: "Your Base is empty",
-        subtitle: "Drag images or videos here, or use Import."
-      )
-    } else if filtered.isEmpty {
-      emptyState(icon: "line.3.horizontal.decrease.circle", title: "Nothing matches", subtitle: "Adjust the filter or search.")
+      emptyState("square.grid.2x2", "Your Base is empty", "Drag images or videos here, or use Import.")
+    } else if visible.isEmpty {
+      emptyState("line.3.horizontal.decrease.circle", "Nothing matches", "Adjust the filter, search, or collection.")
     } else {
       ScrollView {
-        LazyVGrid(columns: columns, spacing: 16) {
-          ForEach(filtered) { item in
-            BaseAssetCard(item: item, root: store.location?.root)
-              .onTapGesture { selection = SelectedAsset(id: item.id) }
-              .contextMenu { cardMenu(for: item) }
-          }
+        MasonryGrid(items: visible, spacing: 14, minColumnWidth: 200) { item in
+          BaseAssetCard(item: item, root: store.location?.root)
+            .onTapGesture { selectedID = item.id }
+            .contextMenu { cardMenu(for: item) }
         }
         .padding(16)
       }
@@ -129,37 +192,44 @@ struct BaseGalleryView: View {
     Button(item.isFavorite ? "Remove Favorite" : "Favorite") {
       try? store.setFavorite(id: item.id, !item.isFavorite)
     }
+    if !store.collections.isEmpty {
+      Menu("Collections") {
+        ForEach(store.collections) { coll in
+          let inIt = store.membership[coll.id]?.contains(item.id) ?? false
+          Button {
+            try? store.setAsset(item.id, inCollection: coll.id, !inIt)
+          } label: {
+            Label(coll.name, systemImage: inIt ? "checkmark" : "")
+          }
+        }
+      }
+    }
     Button(item.isArchived ? "Unarchive" : "Archive") {
       try? store.setArchived(id: item.id, !item.isArchived)
     }
     Divider()
     Button("Reveal Original in Finder") {
-      if let url = try? store.fileURL(for: item) {
-        NSWorkspace.shared.activateFileViewerSelecting([url])
-      }
+      if let url = try? store.fileURL(for: item) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
     }
     Button("Delete from Base", role: .destructive) {
       try? store.delete(id: item.id, hard: true)
     }
   }
 
-  private func emptyState(icon: String, title: String, subtitle: String) -> some View {
+  private func emptyState(_ icon: String, _ title: String, _ subtitle: String) -> some View {
     VStack(spacing: 10) {
       Image(systemName: icon).font(.system(size: 34)).foregroundStyle(.secondary)
       Text(title).font(.headline)
       Text(subtitle).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .padding(40)
+    .frame(maxWidth: .infinity, maxHeight: .infinity).padding(40)
   }
 
   @ViewBuilder
   private var dropHighlight: some View {
     if isTargetedForDrop {
-      RoundedRectangle(cornerRadius: 8)
-        .strokeBorder(Color.accentColor, lineWidth: 3)
-        .padding(4)
-        .allowsHitTesting(false)
+      RoundedRectangle(cornerRadius: 8).strokeBorder(Color.accentColor, lineWidth: 3)
+        .padding(4).allowsHitTesting(false)
     }
   }
 
@@ -171,7 +241,7 @@ struct BaseGalleryView: View {
     panel.canChooseDirectories = false
     panel.allowedContentTypes = [.png, .jpeg, .heic, .gif, .webP, .mpeg4Movie, .quickTimeMovie, .movie, .image]
     guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
-    runImport(panel.urls)
+    runImport { await store.importFiles(panel.urls) }
   }
 
   private func handleDrop(_ providers: [NSItemProvider]) {
@@ -181,24 +251,71 @@ struct BaseGalleryView: View {
         if let url = try? await provider.loadFileURL() { urls.append(url) }
       }
       guard !urls.isEmpty else { return }
-      runImport(urls)
-    }
-  }
-
-  private func runImport(_ urls: [URL]) {
-    isImporting = true
-    Task {
-      _ = await store.importFiles(urls)
-      isImporting = false
+      runImport { await store.importFiles(urls) }
     }
   }
 
   private func pasteFromClipboard() {
+    runImport { _ = await store.importFromPasteboard() }
+  }
+
+  private func runImport(_ work: @escaping () async -> Void) {
     isImporting = true
     Task {
-      _ = await store.importFromPasteboard()
+      await work()
+      addImportsToActiveCollection()
       isImporting = false
     }
+  }
+
+  /// If the user is looking at a collection, newly imported assets join it.
+  private func addImportsToActiveCollection() {
+    guard case .collection(let id) = scope else { return }
+    let existing = store.membership[id] ?? []
+    for item in store.items where !existing.contains(item.id) {
+      try? store.setAsset(item.id, inCollection: id, true)
+    }
+  }
+}
+
+// MARK: - Masonry
+
+/// Shortest-column-first masonry. Recomputes column assignment when the item
+/// set or width changes.
+struct MasonryGrid<Item: Identifiable, Cell: View>: View {
+  let items: [Item]
+  let spacing: CGFloat
+  let minColumnWidth: CGFloat
+  let cell: (Item) -> Cell
+
+  init(items: [Item], spacing: CGFloat, minColumnWidth: CGFloat, @ViewBuilder cell: @escaping (Item) -> Cell) {
+    self.items = items
+    self.spacing = spacing
+    self.minColumnWidth = minColumnWidth
+    self.cell = cell
+  }
+
+  var body: some View {
+    GeometryReader { geo in
+      let count = max(1, Int((geo.size.width + spacing) / (minColumnWidth + spacing)))
+      let columns = distribute(into: count)
+      HStack(alignment: .top, spacing: spacing) {
+        ForEach(0..<columns.count, id: \.self) { c in
+          LazyVStack(spacing: spacing) {
+            ForEach(columns[c]) { item in cell(item) }
+          }
+        }
+      }
+    }
+    .frame(height: nil)
+    .fixedSize(horizontal: false, vertical: true)
+  }
+
+  /// Round-robin is good enough visually and avoids needing measured heights.
+  private func distribute(into columns: Int) -> [[Item]] {
+    var buckets = Array(repeating: [Item](), count: columns)
+    for (i, item) in items.enumerated() { buckets[i % columns].append(item) }
+    return buckets
   }
 }
 
@@ -211,44 +328,38 @@ private struct BaseAssetCard: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       ZStack {
-        RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .quaternaryLabelColor))
+        RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .quaternaryLabelColor))
         if let image = thumbnail {
-          Image(nsImage: image)
-            .resizable()
-            .aspectRatio(contentMode: .fill)
+          Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
         } else {
-          Image(systemName: item.kind.systemIconName)
-            .font(.system(size: 28))
-            .foregroundStyle(.secondary)
+          Image(systemName: item.kind.systemIconName).font(.system(size: 26)).foregroundStyle(.secondary)
         }
         if item.isFavorite {
-          Image(systemName: "star.fill")
-            .foregroundStyle(.yellow)
-            .padding(6)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+          Image(systemName: "star.fill").foregroundStyle(.yellow).shadow(radius: 1)
+            .padding(7).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         }
       }
-      .frame(height: 150)
-      .clipShape(RoundedRectangle(cornerRadius: 8))
-      .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.08)))
+      .aspectRatio(1 / item.aspectRatio, contentMode: .fit)
+      .clipShape(RoundedRectangle(cornerRadius: 10))
+      .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.08)))
 
-      Text(item.effectiveTitle)
-        .font(.callout)
-        .lineLimit(2)
+      Text(item.effectiveTitle).font(.callout).lineLimit(2)
         .foregroundStyle(item.isArchived ? .secondary : .primary)
+      if let d = item.sourceDomain {
+        Text(d).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+      }
     }
   }
 
   private var thumbnail: NSImage? {
     guard let root, let rel = item.thumbnailRelativePath else { return nil }
-    let url = root.appendingPathComponent(rel)
-    return NSImage(contentsOf: url)
+    return NSImage(contentsOf: root.appendingPathComponent(rel))
   }
 }
 
 // MARK: - Helpers
 
-private struct SelectedAsset: Identifiable { let id: String }
+private struct Identified: Identifiable { let id: String }
 
 private extension NSItemProvider {
   func loadFileURL() async throws -> URL? {

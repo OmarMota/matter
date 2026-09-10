@@ -13,15 +13,26 @@ import SwiftUI
 struct BaseAssetDetailView: View {
   @ObservedObject var store: BaseLibraryStore
   let assetID: String
+  var siblings: [String] = []
+  var onNavigate: (String) -> Void = { _ in }
   @Environment(\.dismiss) private var dismiss
 
   @State private var detail: AssetDetail?
   @State private var edit = AssetUserMetadataEdit(from: nil)
   @State private var manualTagText = ""
 
+  private var siblingIndex: Int? { siblings.firstIndex(of: assetID) }
+
   var body: some View {
     VStack(spacing: 0) {
-      HStack {
+      HStack(spacing: 8) {
+        Button { step(-1) } label: { Image(systemName: "chevron.left") }
+          .disabled((siblingIndex ?? 0) <= 0)
+          .keyboardShortcut(.leftArrow, modifiers: [])
+        Button { step(1) } label: { Image(systemName: "chevron.right") }
+          .disabled(siblingIndex == nil || siblingIndex! >= siblings.count - 1)
+          .keyboardShortcut(.rightArrow, modifiers: [])
+
         Text(detail?.effectiveTitle ?? "…").font(.headline).lineLimit(1)
         Spacer()
         Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
@@ -42,6 +53,14 @@ struct BaseAssetDetailView: View {
       }
     }
     .onAppear(perform: load)
+    .onChange(of: assetID) { load() }
+  }
+
+  private func step(_ delta: Int) {
+    guard let i = siblingIndex else { return }
+    let j = i + delta
+    guard siblings.indices.contains(j) else { return }
+    onNavigate(siblings[j])
   }
 
   private func load() {

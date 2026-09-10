@@ -127,6 +127,25 @@ final class BaseDatabase {
       try db.create(index: "idx_assetTag_tag", on: "assetTag", columns: ["tag"])
     }
 
+    migrator.registerMigration("v2_collections") { db in
+      try db.create(table: Collection.databaseTableName) { t in
+        t.column("id", .text).primaryKey()
+        t.column("name", .text).notNull()
+        t.column("position", .integer).notNull().defaults(to: 0)
+        t.column("createdAt", .datetime).notNull()
+        t.column("updatedAt", .datetime).notNull()
+      }
+      try db.create(table: CollectionMember.databaseTableName) { t in
+        t.column("collectionID", .text).notNull()
+          .references(Collection.databaseTableName, onDelete: .cascade)
+        t.column("assetID", .text).notNull()
+          .references(Asset.databaseTableName, onDelete: .cascade)
+        t.column("addedAt", .datetime).notNull()
+        t.primaryKey(["collectionID", "assetID"])
+      }
+      try db.create(index: "idx_collectionMember_asset", on: CollectionMember.databaseTableName, columns: ["assetID"])
+    }
+
     return migrator
   }
 }

@@ -186,6 +186,40 @@ final class BaseLibraryStoreTests: XCTestCase {
     XCTAssertEqual(detail.asset.kind, .image)
   }
 
+  func testCollections_createFileAndCascade() async throws {
+    let fixture = try writeFixturePNG()
+    guard case .success(.inserted(let assetID)) = (await store.importFiles([fixture]))[0] else {
+      return XCTFail("import failed")
+    }
+
+    let boardID = try store.createCollection(name: "  Inspiration  ")
+    XCTAssertEqual(store.collections.map(\.name), ["Inspiration"])
+    XCTAssertEqual(store.collections.first?.count, 0)
+
+    try store.setAsset(assetID, inCollection: boardID, true)
+    XCTAssertEqual(store.membership[boardID], [assetID])
+    XCTAssertEqual(store.collections.first?.count, 1)
+    XCTAssertEqual(store.collectionIDs(forAsset: assetID), [boardID])
+
+    // idempotent
+    try store.setAsset(assetID, inCollection: boardID, true)
+    XCTAssertEqual(store.membership[boardID]?.count, 1)
+
+    try store.renameCollection(id: boardID, to: "Ideas")
+    XCTAssertEqual(store.collections.first?.name, "Ideas")
+
+    try store.setAsset(assetID, inCollection: boardID, false)
+    XCTAssertTrue(store.membership[boardID, default: []].isEmpty)
+
+    try store.setAsset(assetID, inCollection: boardID, true)
+    // deleting the asset removes its membership rows
+    try store.delete(id: assetID, hard: true)
+    XCTAssertTrue(store.membership[boardID]?.isEmpty ?? true)
+
+    try store.deleteCollection(id: boardID)
+    XCTAssertTrue(store.collections.isEmpty)
+  }
+
   func testArchiveAndHardDelete() async throws {
     let fixture = try writeFixturePNG()
     guard case .success(.inserted(let assetID)) = (await store.importFiles([fixture]))[0] else {

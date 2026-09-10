@@ -25,6 +25,10 @@ final class BaseLibraryStore: ObservableObject {
   static let shared = BaseLibraryStore()
 
   @Published private(set) var items: [AssetListItem] = []
+  @Published private(set) var collections: [CollectionSummary] = []
+  /// collectionID → the asset ids it contains. Personal-scale, kept in memory
+  /// so the gallery can filter reactively.
+  @Published private(set) var membership: [String: Set<String>] = [:]
   @Published private(set) var isReady = false
   @Published private(set) var loadError: String?
 
@@ -139,6 +143,10 @@ final class BaseLibraryStore: ObservableObject {
     var isFavorite: Bool
     var isArchived: Bool
     var importedAt: Date
+    var pixelWidth: Int?
+    var pixelHeight: Int?
+    var sourceDomain: String?
+    var searchBlob: String?
 
     var listItem: AssetListItem {
       let title: String = {
@@ -153,18 +161,28 @@ final class BaseLibraryStore: ObservableObject {
         effectiveTitle: title,
         isFavorite: isFavorite,
         isArchived: isArchived,
-        importedAt: importedAt
+        importedAt: importedAt,
+        pixelWidth: pixelWidth,
+        pixelHeight: pixelHeight,
+        sourceDomain: sourceDomain,
+        searchText: (searchBlob ?? "").lowercased()
       )
     }
   }
 
   private static let listSQL = """
     SELECT a.id, a.kind, a.thumbnailRelativePath, a.originalFileName,
+           a.pixelWidth, a.pixelHeight, a.sourceDomain,
            ai.title AS aiTitle,
            u.customTitle AS customTitle,
            COALESCE(u.isFavorite, 0) AS isFavorite,
            COALESCE(u.isArchived, 0) AS isArchived,
-           a.importedAt
+           a.importedAt,
+           COALESCE(u.customTitle,'') || ' ' || COALESCE(ai.title,'') || ' ' ||
+           COALESCE(ai.summary,'') || ' ' || COALESCE(ai.ocrRawText,'') || ' ' ||
+           COALESCE(ai.tagsJSON,'') || ' ' || COALESCE(u.manualTagsJSON,'') || ' ' ||
+           COALESCE(a.sourceDomain,'') || ' ' || COALESCE(a.sourceTitle,'') || ' ' ||
+           COALESCE(u.notes,'') || ' ' || a.originalFileName AS searchBlob
     FROM \(Asset.databaseTableName) a
     LEFT JOIN \(AssetAIMetadata.databaseTableName) ai ON ai.assetID = a.id
     LEFT JOIN \(AssetUserMetadata.databaseTableName) u ON u.assetID = a.id
@@ -203,16 +221,89 @@ final class BaseLibraryStore: ObservableObject {
     )
   }
 
-  /// Re-read the asset list now. Called after every write so callers (and the
-  /// UI) see the change immediately.
+  /// Re-read the asset list + collections now. Called after every write so
+  /// callers (and the UI) see the change immediately.
   func refresh() {
     guard let dbPool else { return }
     do {
       let rows = try dbPool.read { db in try ListRow.fetchAll(db, sql: Self.listSQL) }
       items = rows.map(\.listItem)
+      refreshCollections()
     } catch {
       logger.error("Base refresh failed: \(error.localizedDescription, privacy: .public)")
     }
+  }
+
+  private func refreshCollections() {
+    guard let dbPool else { return }
+    do {
+      let (summaries, map) = try dbPool.read { db -> ([CollectionSummary], [String: Set<String>]) in
+        let cols = try Collection.order(Column("position"), Column("createdAt")).fetchAll(db)
+        var map: [String: Set<String>] = [:]
+        let members = try CollectionMember.fetchAll(db)
+        for m in members { map[m.collectionID, default: []].insert(m.assetID) }
+        let summaries = cols.map {
+          CollectionSummary(id: $0.id, name: $0.name, count: map[$0.id]?.count ?? 0)
+        }
+        return (summaries, map)
+      }
+      collections = summaries
+      membership = map
+    } catch {
+      logger.error("Base collections refresh failed: \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
+  // MARK: - Collections
+
+  @discardableResult
+  func createCollection(name: String) throws -> String {
+    let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    let id = try requirePool().write { db -> String in
+      let next = (try Int.fetchOne(db, sql: "SELECT COALESCE(MAX(position), -1) + 1 FROM \(Collection.databaseTableName)")) ?? 0
+      let coll = Collection.make(name: trimmed.isEmpty ? "Untitled" : trimmed, position: next)
+      try coll.insert(db)
+      return coll.id
+    }
+    refreshCollections()
+    return id
+  }
+
+  func renameCollection(id: String, to name: String) throws {
+    let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    try requirePool().write { db in
+      guard var coll = try Collection.fetchOne(db, key: id) else { return }
+      coll.name = trimmed
+      coll.updatedAt = Date()
+      try coll.update(db)
+    }
+    refreshCollections()
+  }
+
+  func deleteCollection(id: String) throws {
+    try requirePool().write { db in _ = try Collection.deleteOne(db, key: id) }
+    refreshCollections()
+  }
+
+  func setAsset(_ assetID: String, inCollection collectionID: String, _ member: Bool) throws {
+    let now = Date()
+    try requirePool().write { db in
+      if member {
+        try CollectionMember(collectionID: collectionID, assetID: assetID, addedAt: now)
+          .insert(db, onConflict: .ignore)
+      } else {
+        try db.execute(
+          sql: "DELETE FROM \(CollectionMember.databaseTableName) WHERE collectionID = ? AND assetID = ?",
+          arguments: [collectionID, assetID]
+        )
+      }
+    }
+    refreshCollections()
+  }
+
+  func collectionIDs(forAsset assetID: String) -> [String] {
+    membership.compactMap { $0.value.contains(assetID) ? $0.key : nil }
   }
 
   // MARK: - Reads
