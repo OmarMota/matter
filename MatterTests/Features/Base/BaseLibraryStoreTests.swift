@@ -1,0 +1,145 @@
+//
+//  BaseLibraryStoreTests.swift
+//  MatterTests
+//
+//  End-to-end coverage for the Base foundation: import a real PNG into a
+//  temp Base, then assert the row, deterministic facts, and the three-tier
+//  metadata merge rules.
+//
+
+import AppKit
+import XCTest
+@testable import Matter
+
+@MainActor
+final class BaseLibraryStoreTests: XCTestCase {
+
+  private var tempRoot: URL!
+  private var store: BaseLibraryStore!
+
+  override func setUpWithError() throws {
+    tempRoot = FileManager.default.temporaryDirectory
+      .appendingPathComponent("MatterBaseTests-\(UUID().uuidString)", isDirectory: true)
+    let location = BaseLocation(root: tempRoot)
+    try location.ensureDirectoryTree()
+    store = BaseLibraryStore(location: location)
+    XCTAssertTrue(store.isReady, store.loadError ?? "store not ready")
+  }
+
+  override func tearDownWithError() throws {
+    store = nil
+    try? FileManager.default.removeItem(at: tempRoot)
+  }
+
+  private func writeFixturePNG(width: Int = 40, height: Int = 24) throws -> URL {
+    let rep = try XCTUnwrap(NSBitmapImageRep(
+      bitmapDataPlanes: nil,
+      pixelsWide: width, pixelsHigh: height,
+      bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+      colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+    ))
+    for x in 0..<width {
+      for y in 0..<height {
+        rep.setColor(.init(red: 0.1, green: 0.6, blue: 0.7, alpha: 1), atX: x, y: y)
+      }
+    }
+    let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+    let url = tempRoot.appendingPathComponent("fixture.png")
+    try png.write(to: url)
+    return url
+  }
+
+  func testImport_createsAssetRowWithDeterministicFacts() async throws {
+    let fixture = try writeFixturePNG()
+
+    let results = await store.importFiles([fixture])
+    XCTAssertEqual(results.count, 1)
+    guard case .success(.inserted(let assetID)) = results[0] else {
+      return XCTFail("expected inserted, got \(results[0])")
+    }
+
+    let detail = try XCTUnwrap(try store.assetDetail(id: assetID))
+    XCTAssertEqual(detail.asset.kind, .image)
+    XCTAssertEqual(detail.asset.pixelWidth, 40)
+    XCTAssertEqual(detail.asset.pixelHeight, 24)
+    XCTAssertEqual(detail.asset.sourceKind, .file)
+    XCTAssertFalse(detail.asset.fileHashSHA256.isEmpty)
+    XCTAssertGreaterThan(detail.asset.byteSize, 0)
+
+    // Canonical file adopted into the Base, named by the asset id, original untouched.
+    let stored = tempRoot.appendingPathComponent(detail.asset.storedRelativePath)
+    XCTAssertTrue(FileManager.default.fileExists(atPath: stored.path))
+    XCTAssertTrue(stored.lastPathComponent.hasPrefix("asset_"))
+    XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.path), "original must not be moved")
+
+    XCTAssertEqual(store.items.map(\.id), [assetID])
+  }
+
+  func testImport_secondIdenticalFileIsDeduped() async throws {
+    let fixture = try writeFixturePNG()
+    _ = await store.importFiles([fixture])
+    let again = await store.importFiles([fixture])
+
+    guard case .success(.duplicate) = again[0] else {
+      return XCTFail("expected duplicate, got \(again[0])")
+    }
+    XCTAssertEqual(store.items.count, 1)
+  }
+
+  func testMetadataMerge_userEditsWinAndAITagsAreAdditiveMinusRemovals() async throws {
+    let fixture = try writeFixturePNG()
+    let assetID: String
+    if case .success(.inserted(let id)) = (await store.importFiles([fixture]))[0] {
+      assetID = id
+    } else {
+      return XCTFail("import failed")
+    }
+
+    // AI proposes a title + tags.
+    try store.applyAIAnnotation(id: assetID, AIAnnotation(
+      title: "AI title", summary: "AI summary", tags: ["ui", "dark", "chart"]
+    ))
+    var detail = try XCTUnwrap(try store.assetDetail(id: assetID))
+    XCTAssertEqual(detail.effectiveTitle, "AI title")
+    XCTAssertEqual(Set(detail.effectiveTags), ["ui", "dark", "chart"])
+
+    // User overrides the title, adds a manual tag, rejects one AI tag.
+    var edit = AssetUserMetadataEdit(from: detail.user)
+    edit.customTitle = "My title"
+    edit.notes = "keep this"
+    edit.manualTags = ["reference"]
+    edit.removedAITags = ["dark"]
+    try store.setUserMetadata(id: assetID, edit)
+
+    detail = try XCTUnwrap(try store.assetDetail(id: assetID))
+    XCTAssertEqual(detail.effectiveTitle, "My title")
+    XCTAssertEqual(detail.notes, "keep this")
+    XCTAssertEqual(detail.effectiveTags, ["reference", "ui", "chart"])
+    XCTAssertEqual(detail.summary, "AI summary", "AI summary is untouched by user edits")
+
+    // Re-running AI must not resurrect the rejected tag or clobber the user title.
+    try store.applyAIAnnotation(id: assetID, AIAnnotation(title: "AI title 2", tags: ["ui", "dark", "chart", "new"]))
+    detail = try XCTUnwrap(try store.assetDetail(id: assetID))
+    XCTAssertEqual(detail.effectiveTitle, "My title")
+    XCTAssertFalse(detail.effectiveTags.contains("dark"))
+    XCTAssertTrue(detail.effectiveTags.contains("new"))
+  }
+
+  func testArchiveAndHardDelete() async throws {
+    let fixture = try writeFixturePNG()
+    guard case .success(.inserted(let assetID)) = (await store.importFiles([fixture]))[0] else {
+      return XCTFail("import failed")
+    }
+
+    try store.setArchived(id: assetID, true)
+    XCTAssertEqual(try store.assetDetail(id: assetID)?.isArchived, true)
+
+    let stored = try XCTUnwrap(try store.assetDetail(id: assetID)).asset.storedRelativePath
+    try store.delete(id: assetID, hard: true)
+    XCTAssertNil(try store.assetDetail(id: assetID))
+    XCTAssertFalse(
+      FileManager.default.fileExists(atPath: tempRoot.appendingPathComponent(stored).path),
+      "hard delete removes the media file"
+    )
+  }
+}

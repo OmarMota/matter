@@ -18,29 +18,64 @@ private let logger = Logger(subsystem: "Matter", category: "BaseLibraryStore")
 @MainActor
 final class BaseLibraryStore: ObservableObject {
 
+  /// App-wide instance. Opening the Base can fail (missing folder, unreadable
+  /// database); when it does, `loadError` is set and the store is inert rather
+  /// than absent, so the gallery can show the reason.
+  static let shared = BaseLibraryStore()
+
   @Published private(set) var items: [AssetListItem] = []
   @Published private(set) var isReady = false
   @Published private(set) var loadError: String?
 
-  let location: BaseLocation
-  private let database: BaseDatabase
-  private let pipeline: AssetIngestPipeline
+  private(set) var location: BaseLocation?
+  private var database: BaseDatabase?
+  private var pipeline: AssetIngestPipeline?
   private let annotator: AssetAIAnnotator
   private var observationCancellable: AnyDatabaseCancellable?
 
-  private var dbPool: DatabasePool { database.dbPool }
+  private var dbPool: DatabasePool? { database?.dbPool }
 
-  init(
-    location: BaseLocation? = nil,
-    annotator: AssetAIAnnotator? = nil
-  ) throws {
-    let resolved = try location ?? BaseLocation.current()
-    self.location = resolved
-    self.database = try BaseDatabase(location: resolved)
+  init(location: BaseLocation? = nil, annotator: AssetAIAnnotator? = nil) {
     self.annotator = annotator ?? NoopAIAnnotator()
-    self.pipeline = AssetIngestPipeline(location: resolved, dbPool: database.dbPool)
-    self.isReady = true
-    startObservation()
+    open(location: location)
+  }
+
+  /// (Re)open the Base at the given location, or the user's current choice.
+  func open(location explicit: BaseLocation? = nil) {
+    observationCancellable = nil
+    isReady = false
+    loadError = nil
+    do {
+      let resolved = try explicit ?? BaseLocation.current()
+      let db = try BaseDatabase(location: resolved)
+      let pipeline = AssetIngestPipeline(location: resolved, dbPool: db.dbPool)
+      pipeline.onAssetInserted = { [weak self] assetID, fileURL, kind in
+        Task { @MainActor in self?.generateThumbnail(assetID: assetID, fileURL: fileURL, kind: kind) }
+      }
+      self.location = resolved
+      self.database = db
+      self.pipeline = pipeline
+      self.isReady = true
+      startObservation()
+      refresh()
+    } catch {
+      logger.error("Base unavailable: \(error.localizedDescription, privacy: .public)")
+      self.loadError = error.localizedDescription
+      self.database = nil
+      self.pipeline = nil
+      self.items = []
+    }
+  }
+
+  private func generateThumbnail(assetID: String, fileURL: URL, kind: AssetKind) {
+    guard let location else { return }
+    Task.detached(priority: .utility) {
+      let relPath = await AssetThumbnailService.generate(
+        for: assetID, fileURL: fileURL, kind: kind, location: location
+      )
+      guard let relPath else { return }
+      await MainActor.run { try? self.setThumbnailRelativePath(id: assetID, relPath) }
+    }
   }
 
   // MARK: - Observation
@@ -88,13 +123,25 @@ final class BaseLibraryStore: ObservableObject {
     ORDER BY a.importedAt DESC
     """
 
+  struct BaseUnavailableError: LocalizedError {
+    var errorDescription: String? { "The Base library is not available." }
+  }
+
+  private func requirePool() throws -> DatabasePool {
+    guard let dbPool else { throw BaseUnavailableError() }
+    return dbPool
+  }
+
   private func startObservation() {
+    guard let dbPool else { return }
     let sql = Self.listSQL
     let observation = ValueObservation.tracking { db in
       try ListRow.fetchAll(db, sql: sql)
     }
-    // The @MainActor `start` overload (scheduling: .mainActor) delivers on the
-    // main actor, so the closures can touch published state directly.
+    // Picks up changes made from elsewhere (e.g. a future capture→Base bridge).
+    // Writes made through this store also call refresh() so `items` is current
+    // synchronously right after any mutating call, without waiting on the
+    // observation to schedule.
     observationCancellable = observation.start(
       in: dbPool,
       onError: { [weak self] error in
@@ -107,10 +154,22 @@ final class BaseLibraryStore: ObservableObject {
     )
   }
 
+  /// Re-read the asset list now. Called after every write so callers (and the
+  /// UI) see the change immediately.
+  func refresh() {
+    guard let dbPool else { return }
+    do {
+      let rows = try dbPool.read { db in try ListRow.fetchAll(db, sql: Self.listSQL) }
+      items = rows.map(\.listItem)
+    } catch {
+      logger.error("Base refresh failed: \(error.localizedDescription, privacy: .public)")
+    }
+  }
+
   // MARK: - Reads
 
   func assetDetail(id: String) throws -> AssetDetail? {
-    try dbPool.read { db in
+    try requirePool().read { db in
       guard let asset = try Asset.fetchOne(db, key: id) else { return nil }
       let ai = try AssetAIMetadata.fetchOne(db, key: id)
       let user = try AssetUserMetadata.fetchOne(db, key: id)
@@ -119,7 +178,8 @@ final class BaseLibraryStore: ObservableObject {
   }
 
   func fileURL(for item: AssetListItem) throws -> URL? {
-    try dbPool.read { db in
+    guard let location else { throw BaseUnavailableError() }
+    return try requirePool().read { db in
       try Asset.fetchOne(db, key: item.id).map { location.url(forRelativePath: $0.storedRelativePath) }
     }
   }
@@ -131,6 +191,7 @@ final class BaseLibraryStore: ObservableObject {
     var results: [Result<AssetIngestOutcome, Error>] = []
     for url in urls {
       do {
+        guard let pipeline else { throw BaseUnavailableError() }
         let outcome = try await pipeline.ingest(.file(url, sourceKind: sourceKind))
         results.append(.success(outcome))
       } catch {
@@ -138,6 +199,7 @@ final class BaseLibraryStore: ObservableObject {
         results.append(.failure(error))
       }
     }
+    refresh()
     return results
   }
 
@@ -145,7 +207,7 @@ final class BaseLibraryStore: ObservableObject {
 
   func setUserMetadata(id: String, _ edit: AssetUserMetadataEdit) throws {
     let now = Date()
-    try dbPool.write { db in
+    try requirePool().write { db in
       var record = try AssetUserMetadata.fetchOne(db, key: id) ?? .empty(assetID: id, now: now)
       record.customTitle = edit.customTitle?.nilIfBlank
       record.notes = edit.notes?.nilIfBlank
@@ -160,6 +222,7 @@ final class BaseLibraryStore: ObservableObject {
       try Self.rebuildTags(db, assetID: id)
       try Self.touch(db, assetID: id, at: now)
     }
+    refresh()
   }
 
   func setFavorite(id: String, _ value: Bool) throws {
@@ -172,19 +235,20 @@ final class BaseLibraryStore: ObservableObject {
 
   private func mutateUser(id: String, _ change: (inout AssetUserMetadata) -> Void) throws {
     let now = Date()
-    try dbPool.write { db in
+    try requirePool().write { db in
       var record = try AssetUserMetadata.fetchOne(db, key: id) ?? .empty(assetID: id, now: now)
       change(&record)
       record.updatedAt = now
       try record.save(db)
     }
+    refresh()
   }
 
   // MARK: - AI metadata (only ever from the annotator boundary)
 
   func applyAIAnnotation(id: String, _ annotation: AIAnnotation) throws {
     let now = Date()
-    try dbPool.write { db in
+    try requirePool().write { db in
       var record = try AssetAIMetadata.fetchOne(db, key: id) ?? .pending(assetID: id)
       record.title = annotation.title ?? record.title
       record.summary = annotation.summary ?? record.summary
@@ -206,14 +270,16 @@ final class BaseLibraryStore: ObservableObject {
       try Self.rebuildTags(db, assetID: id)
       try Self.touch(db, assetID: id, at: now)
     }
+    refresh()
   }
 
   // MARK: - Delete / archive
 
   /// Soft delete (tombstone) by default; `hard` also removes the media + thumbnail.
   func delete(id: String, hard: Bool) throws {
+    guard let location else { throw BaseUnavailableError() }
     let now = Date()
-    let removedFileURLs: [URL] = try dbPool.write { db in
+    let removedFileURLs: [URL] = try requirePool().write { db in
       guard let asset = try Asset.fetchOne(db, key: id) else { return [] }
       if hard {
         try asset.delete(db)   // cascades to ai/user/tag rows
@@ -233,15 +299,17 @@ final class BaseLibraryStore: ObservableObject {
     for url in removedFileURLs {
       try? FileManager.default.removeItem(at: url)
     }
+    refresh()
   }
 
   func setThumbnailRelativePath(id: String, _ path: String?) throws {
-    try dbPool.write { db in
+    try requirePool().write { db in
       guard var asset = try Asset.fetchOne(db, key: id) else { return }
       asset.thumbnailRelativePath = path
       asset.updatedAt = Date()
       try asset.update(db)
     }
+    refresh()
   }
 
   // MARK: - Helpers

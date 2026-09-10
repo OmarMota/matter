@@ -673,6 +673,17 @@ final class AppStatusBarController: ObservableObject {
       item.isEnabled = true
       return item
 
+    case .openBase:
+      let item = NSMenuItem(
+        title: "Open Base",
+        action: #selector(openBaseAction),
+        keyEquivalent: ""
+      )
+      item.target = self
+      item.image = NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: nil)
+      item.isEnabled = true
+      return item
+
     case .openHistory:
       let item = NSMenuItem(
         title: L10n.Actions.openHistory,
@@ -793,6 +804,11 @@ final class AppStatusBarController: ObservableObject {
     VideoEditorManager.shared.openEmptyEditor()
   }
 
+
+  @objc private func openBaseAction() {
+    logMenuAction("openBase")
+    BaseWindowController.shared.toggle()
+  }
 
   @objc private func openHistoryAction() {
     logMenuAction("openHistory")

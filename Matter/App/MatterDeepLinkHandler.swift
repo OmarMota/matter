@@ -86,6 +86,8 @@ struct MatterDeepLinkHandler {
     case .openVideoEditor:
       VideoEditorManager.shared.openEmptyEditor()
       NSApp.activate(ignoringOtherApps: true)
+    case .openBase:
+      BaseWindowController.shared.toggle()
     case .openHistory:
       HistoryFloatingManager.shared.toggle()
     case .showShortcuts:
@@ -112,6 +114,7 @@ enum MatterDeepLinkAction: Equatable {
   case openAnnotate
   case openCombine([URL])
   case openVideoEditor
+  case openBase
   case openHistory
   case showShortcuts
   case openSettings(PreferencesTab?)
@@ -157,6 +160,8 @@ enum MatterDeepLinkAction: Equatable {
       self = .openCombine(Self.combineFileURLs(from: components))
     case "open/video-editor", "video-editor", "edit-video", "open-video-editor":
       self = .openVideoEditor
+    case "open/base", "base", "library", "open-base":
+      self = .openBase
     case "open/history", "history", "capture-history":
       self = .openHistory
     case "show/shortcuts", "shortcuts", "keyboard-shortcuts", "show-shortcuts":
@@ -189,6 +194,7 @@ enum MatterDeepLinkAction: Equatable {
     case .openAnnotate: return "openAnnotate"
     case .openCombine(let fileURLs): return "openCombine(\(fileURLs.count))"
     case .openVideoEditor: return "openVideoEditor"
+    case .openBase: return "openBase"
     case .openHistory: return "openHistory"
     case .showShortcuts: return "showShortcuts"
     case .openSettings(let tab): return "openSettings(\(String(describing: tab)))"
