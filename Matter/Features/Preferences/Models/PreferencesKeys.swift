@@ -165,4 +165,7 @@ enum PreferencesKeys {
   static let historyFloatingScale = "history.floating.scale"
   static let historyOpenOnLaunch = "history.openOnLaunch"
 
+  // Base library
+  static let baseAIUnderstandingEnabled = "base.ai.understandingEnabled"
+
 }

@@ -37,10 +37,19 @@ final class BaseLibraryStore: ObservableObject {
   private var dbPool: DatabasePool? { database?.dbPool }
 
   init(location: BaseLocation? = nil, annotator: AssetAIAnnotator? = nil) {
-    // V1: deterministic Apple Vision OCR only. The XPC/MLX annotator slots in
-    // here later without any other change (docs/MATTER_ARCHITECTURE.md §2.6).
-    self.annotator = annotator ?? VisionOCRAssetAnnotator()
+    self.annotator = annotator ?? Self.defaultAnnotator()
     open(location: location)
+  }
+
+  /// Deterministic Vision OCR always; the local VLM (title/summary/tags) when a
+  /// model is installed and AI understanding is enabled. Both sit behind the
+  /// same `AssetAIAnnotator` boundary, so swapping in the XPC service later is
+  /// local to `AIModelManager.makeEngine()` (docs/MATTER_AI_WORKER.md).
+  static func defaultAnnotator() -> AssetAIAnnotator {
+    CompositeAssetAnnotator([
+      VisionOCRAssetAnnotator(),
+      VLMAssetAnnotator(engine: AIModelManager.shared.makeEngine()),
+    ])
   }
 
   /// (Re)open the Base at the given location, or the user's current choice.

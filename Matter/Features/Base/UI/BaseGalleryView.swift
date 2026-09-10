@@ -87,6 +87,8 @@ struct BaseGalleryView: View {
 
       Spacer()
 
+      BaseAIStatusPill()
+
       TextField("Search title", text: $query)
         .textFieldStyle(.roundedBorder)
         .frame(width: 220)
