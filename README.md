@@ -23,10 +23,15 @@ Done so far:
 - Scaffolded the **Base** module (`Matter/Features/Base/`): the Asset model, the
   three-tier system / AI / user metadata split, the Base SQLite schema, the
   library store, and the deterministic import pipeline.
+- **The app and test target build green** (`xcodebuild` Debug/arm64); a focused
+  unit-test slice passes.
 
 In progress (see `docs/MATTER_ARCHITECTURE.md` → "Build order"):
 
-1. Finish cloud/Sparkle cleanup so the app builds green.
+1. Delete the still-inert cloud code outright (per-window "upload" buttons,
+   Quick Access `uploadToCloud`, config `[cloud]` sections, menu/shortcut
+   entries), then remove the `CloudManager` / `AppUpdater` shims and the
+   "Check for Updates" UI.
 2. Wire the Base store + ingest pipeline end to end, with tests.
 3. Base gallery + asset detail UI off the menu bar.
 4. Deterministic Vision OCR on import; AI annotator boundary (`NoopAIAnnotator` for now).
@@ -44,7 +49,14 @@ In progress (see `docs/MATTER_ARCHITECTURE.md` → "Build order"):
 ## Build
 
 Xcode 26+, Apple Silicon. Open `Matter.xcodeproj`, scheme `Matter`.
-(The project won't build green until the cloud/Sparkle cleanup lands — step 1 above.)
+
+From the command line:
+
+```sh
+xcodebuild -scheme Matter -configuration Debug \
+  -destination 'platform=macOS,arch=arm64' \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+```
 
 ## Credit
 
