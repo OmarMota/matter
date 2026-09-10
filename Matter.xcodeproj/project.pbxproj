@@ -7,13 +7,22 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		3C17CC422219C72ABCE05A00 /* MLXVLM in Frameworks */ = {isa = PBXBuildFile; productRef = 7BEA63C372102E0D7D2D1CF9 /* MLXVLM */; };
 		B42DE1A02FA1B90000WEBP01 /* WebP in Frameworks */ = {isa = PBXBuildFile; productRef = B42DE1A12FA1B90000WEBP01 /* WebP */; };
 		C73DB2A02FA3GRDB00GRDB01 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = C73DB2A12FA3GRDB00GRDB01 /* GRDB */; };
-		AAAAAA0000000000000000A4 /* MLXVLM in Frameworks */ = {isa = PBXBuildFile; productRef = AAAAAA0000000000000000A2 /* MLXVLM */; };
-		AAAAAA0000000000000000A5 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = AAAAAA0000000000000000A3 /* MLXLMCommon */; };
+		D7A40278481F61E84DE48ED5 /* MatterAIService.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = B76D1A05C9959794A7CAA117 /* MatterAIService.xpc */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		EDBAD2C4B1AADB7267AF5AA4 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = 6187CC374FE1AB8E22B93B0D /* MLXLMCommon */; };
+		F5FFECF5607A583A379C5F1C /* CreativeAIAnnotationProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B76DDD98FF2EC77E81D817A /* CreativeAIAnnotationProtocol.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		CE99C86425D90F0C71BD56AD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A364629B2F18EEDA0003453D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 43489D9C74A4C5F9FDCBF71D;
+			remoteInfo = MatterAIService;
+		};
 		D00100082F9F000000000008 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = A364629B2F18EEDA0003453D /* Project object */;
@@ -23,8 +32,24 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		6938D1DC2AA0E6C099E9FFD1 /* Embed XPC Services */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/XPCServices";
+			dstSubfolderSpec = 16;
+			files = (
+				D7A40278481F61E84DE48ED5 /* MatterAIService.xpc in Embed XPC Services */,
+			);
+			name = "Embed XPC Services";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		1B76DDD98FF2EC77E81D817A /* CreativeAIAnnotationProtocol.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Matter/Features/Base/AI/CreativeAIAnnotationProtocol.swift; sourceTree = SOURCE_ROOT; };
 		A36462A32F18EEDA0003453D /* Matter Debug.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Matter Debug.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		B76D1A05C9959794A7CAA117 /* MatterAIService.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = MatterAIService.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 		D00100012F9F000000000001 /* MatterTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MatterTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D00110022F9F000000000002 /* Matter.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = Matter.xctestplan; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -39,9 +64,24 @@
 			);
 			target = A36462A22F18EEDA0003453D /* Matter */;
 		};
+		ACF07BC658F5BBB23A4FD03A /* Exceptions for "MatterAIService" folder in "MatterAIService" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 43489D9C74A4C5F9FDCBF71D /* MatterAIService */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		18E43405766D1BB694D39948 /* MatterAIService */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				ACF07BC658F5BBB23A4FD03A /* Exceptions for "MatterAIService" folder in "MatterAIService" target */,
+			);
+			path = MatterAIService;
+			sourceTree = "<group>";
+		};
 		A36462A52F18EEDA0003453D /* Matter */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -52,20 +92,29 @@
 		};
 		D00100032F9F000000000003 /* MatterTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
 			path = MatterTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		162A98BC2BCDD57AB800E683 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3C17CC422219C72ABCE05A00 /* MLXVLM in Frameworks */,
+				EDBAD2C4B1AADB7267AF5AA4 /* MLXLMCommon in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A36462A02F18EEDA0003453D /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				B42DE1A02FA1B90000WEBP01 /* WebP in Frameworks */,
 				C73DB2A02FA3GRDB00GRDB01 /* GRDB in Frameworks */,
-				AAAAAA0000000000000000A4 /* MLXVLM in Frameworks */,
-				AAAAAA0000000000000000A5 /* MLXLMCommon in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -86,6 +135,8 @@
 				A36462A52F18EEDA0003453D /* Matter */,
 				D00100032F9F000000000003 /* MatterTests */,
 				A36462A42F18EEDA0003453D /* Products */,
+				18E43405766D1BB694D39948 /* MatterAIService */,
+				1B76DDD98FF2EC77E81D817A /* CreativeAIAnnotationProtocol.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -94,6 +145,7 @@
 			children = (
 				A36462A32F18EEDA0003453D /* Matter Debug.app */,
 				D00100012F9F000000000001 /* MatterTests.xctest */,
+				B76D1A05C9959794A7CAA117 /* MatterAIService.xpc */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -101,6 +153,30 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		43489D9C74A4C5F9FDCBF71D /* MatterAIService */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 51D298B5296217952713F120 /* Build configuration list for PBXNativeTarget "MatterAIService" */;
+			buildPhases = (
+				C007BC26856168155FB32EBC /* Sources */,
+				162A98BC2BCDD57AB800E683 /* Frameworks */,
+				65CFD503529766D4E5C73D40 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				18E43405766D1BB694D39948 /* MatterAIService */,
+			);
+			name = MatterAIService;
+			packageProductDependencies = (
+				7BEA63C372102E0D7D2D1CF9 /* MLXVLM */,
+				6187CC374FE1AB8E22B93B0D /* MLXLMCommon */,
+			);
+			productName = MatterAIService;
+			productReference = B76D1A05C9959794A7CAA117 /* MatterAIService.xpc */;
+			productType = "com.apple.product-type.xpc-service";
+		};
 		A36462A22F18EEDA0003453D /* Matter */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A36462B02F18EEDB0003453D /* Build configuration list for PBXNativeTarget "Matter" */;
@@ -109,10 +185,12 @@
 				A364629F2F18EEDA0003453D /* Sources */,
 				A36462A02F18EEDA0003453D /* Frameworks */,
 				A36462A12F18EEDA0003453D /* Resources */,
+				6938D1DC2AA0E6C099E9FFD1 /* Embed XPC Services */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				531F8D4DBD6DC7DC4FA16B76 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A36462A52F18EEDA0003453D /* Matter */,
@@ -121,8 +199,6 @@
 			packageProductDependencies = (
 				B42DE1A12FA1B90000WEBP01 /* WebP */,
 				C73DB2A12FA3GRDB00GRDB01 /* GRDB */,
-				AAAAAA0000000000000000A2 /* MLXVLM */,
-				AAAAAA0000000000000000A3 /* MLXLMCommon */,
 			);
 			productName = Matter;
 			productReference = A36462A32F18EEDA0003453D /* Matter Debug.app */;
@@ -145,8 +221,6 @@
 				D00100032F9F000000000003 /* MatterTests */,
 			);
 			name = MatterTests;
-			packageProductDependencies = (
-			);
 			productName = MatterTests;
 			productReference = D00100012F9F000000000001 /* MatterTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
@@ -200,11 +274,19 @@
 			targets = (
 				A36462A22F18EEDA0003453D /* Matter */,
 				D00100072F9F000000000007 /* MatterTests */,
+				43489D9C74A4C5F9FDCBF71D /* MatterAIService */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		65CFD503529766D4E5C73D40 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A36462A12F18EEDA0003453D /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -250,6 +332,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C007BC26856168155FB32EBC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F5FFECF5607A583A379C5F1C /* CreativeAIAnnotationProtocol.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D00100062F9F000000000006 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -260,6 +350,12 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		531F8D4DBD6DC7DC4FA16B76 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MatterAIService;
+			target = 43489D9C74A4C5F9FDCBF71D /* MatterAIService */;
+			targetProxy = CE99C86425D90F0C71BD56AD /* PBXContainerItemProxy */;
+		};
 		D00100092F9F000000000009 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = A36462A22F18EEDA0003453D /* Matter */;
@@ -268,6 +364,57 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		1EA8DAB6FE80B7BAB4AA1279 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = XMHV5GH2Z7;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = MatterAIService/Info.plist;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.omarmootamri.matter.MatterAIService;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		5572DEB875980161A03A41B2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = XMHV5GH2Z7;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = MatterAIService/Info.plist;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.omarmootamri.matter.MatterAIService;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 		A36462AE2F18EEDB0003453D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -415,12 +562,12 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.32.0-beta.10;
+				MARKETING_VERSION = "1.32.0-beta.10";
+				MATTER_BUNDLE_NAME = "Matter Debug";
 				PRODUCT_BUNDLE_IDENTIFIER = com.omarmootamri.matter.debug;
 				PRODUCT_MODULE_NAME = Matter;
 				PRODUCT_NAME = "Matter Debug";
 				REGISTER_APP_GROUPS = YES;
-				MATTER_BUNDLE_NAME = "Matter Debug";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -456,11 +603,11 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.32.0-beta.10;
+				MARKETING_VERSION = "1.32.0-beta.10";
+				MATTER_BUNDLE_NAME = Matter;
 				PRODUCT_BUNDLE_IDENTIFIER = com.omarmootamri.matter;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
-				MATTER_BUNDLE_NAME = Matter;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -525,6 +672,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		51D298B5296217952713F120 /* Build configuration list for PBXNativeTarget "MatterAIService" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1EA8DAB6FE80B7BAB4AA1279 /* Debug */,
+				5572DEB875980161A03A41B2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		A364629E2F18EEDA0003453D /* Build configuration list for PBXProject "Matter" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -555,6 +711,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		AAAAAA0000000000000000A1 /* XCRemoteSwiftPackageReference "mlx-swift-examples" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ml-explore/mlx-swift-examples.git";
+			requirement = {
+				kind = exactVersion;
+				version = 2.29.1;
+			};
+		};
 		B42DE19F2FA1B90000WEBP01 /* XCRemoteSwiftPackageReference "Swift-WebP" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/ainame/Swift-WebP.git";
@@ -571,17 +735,19 @@
 				minimumVersion = 7.0.0;
 			};
 		};
-		AAAAAA0000000000000000A1 /* XCRemoteSwiftPackageReference "mlx-swift-examples" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/ml-explore/mlx-swift-examples.git";
-			requirement = {
-				kind = exactVersion;
-				version = 2.29.1;
-			};
-		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		6187CC374FE1AB8E22B93B0D /* MLXLMCommon */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AAAAAA0000000000000000A1 /* XCRemoteSwiftPackageReference "mlx-swift-examples" */;
+			productName = MLXLMCommon;
+		};
+		7BEA63C372102E0D7D2D1CF9 /* MLXVLM */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AAAAAA0000000000000000A1 /* XCRemoteSwiftPackageReference "mlx-swift-examples" */;
+			productName = MLXVLM;
+		};
 		B42DE1A12FA1B90000WEBP01 /* WebP */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = B42DE19F2FA1B90000WEBP01 /* XCRemoteSwiftPackageReference "Swift-WebP" */;
@@ -591,16 +757,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C73DB19F2FA3GRDB00GRDB01 /* XCRemoteSwiftPackageReference "GRDB.swift" */;
 			productName = GRDB;
-		};
-		AAAAAA0000000000000000A2 /* MLXVLM */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AAAAAA0000000000000000A1 /* XCRemoteSwiftPackageReference "mlx-swift-examples" */;
-			productName = MLXVLM;
-		};
-		AAAAAA0000000000000000A3 /* MLXLMCommon */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AAAAAA0000000000000000A1 /* XCRemoteSwiftPackageReference "mlx-swift-examples" */;
-			productName = MLXLMCommon;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

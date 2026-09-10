@@ -81,14 +81,11 @@ final class AIModelManager: ObservableObject {
     }
   }
 
-  /// The engine the Base annotator should use right now. Returns a real backend
-  /// only when one is compiled in AND the model is on disk AND AI is enabled.
+  /// The engine the Base annotator should use right now. Real inference happens
+  /// out of process in CreativeAIAnnotationService (§19) via `XPCVLMEngine`;
+  /// returned only when the model is on disk AND AI understanding is enabled.
   func makeEngine() -> VLMEngine {
     guard case .installed = state else { return UnavailableVLMEngine() }
-    #if canImport(MLXVLM)
-    return MLXVLMEngine(modelDirectory: modelDirectory)
-    #else
-    return UnavailableVLMEngine()
-    #endif
+    return XPCVLMEngine(modelDirectory: modelDirectory)
   }
 }
