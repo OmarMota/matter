@@ -1,6 +1,17 @@
 # Matter — Local AI Annotation Worker
 
-Status: **architecture in place, model backend not yet wired.**
+Status: **MLX wired in and compiling; only the model download + a verified
+inference run remain.**
+
+Done: `mlx-swift-examples` 2.29.1 (`MLXVLM`, `MLXLMCommon`) added to the Matter
+target; Metal Toolchain component installed; `MACOSX_DEPLOYMENT_TARGET` 13.0 →
+14.0 (MLX requires macOS 14); `MLXVLMEngine.generate(_:)` implemented against
+the `perform { … MLXLMCommon.generate … }` API. `#if canImport(MLXVLM)` is now
+true, so `AIModelManager.makeEngine()` returns the real engine — but only once
+a model is on disk. Until then, still OCR-only.
+
+Remaining: **download the model (Step 2 below)** and confirm `generate()`
+returns parseable JSON on a real image.
 
 Deterministic Apple Vision OCR already runs on every imported image
 (`VisionOCRAssetAnnotator`). This document is the finish line for the semantic
@@ -16,26 +27,27 @@ half — title / summary / tags / categories from a local vision-language model
 | Engine seam | `…/AI/VLMEngine.swift` (`VLMEngine`, `UnavailableVLMEngine`) | ✅ |
 | Annotator using the engine | `…/AI/VLMAssetAnnotator.swift` (`VLMAssetAnnotator`, `CompositeAssetAnnotator`) | ✅ (unit-tested merge + fail-isolation) |
 | Model presence / lifecycle manager | `…/AI/AIModelManager.swift` | ✅ (state machine unit-tested) |
-| Real MLX backend | `…/AI/MLXVLMEngine.swift` — `#if canImport(MLXVLM)` | ⛔ stub `generate()` |
-| Wiring | `BaseLibraryStore.defaultAnnotator()` = `Composite([VisionOCR, VLM])` | ✅ (VLM engine resolves to `Unavailable` until below is done) |
+| Real MLX backend | `…/AI/MLXVLMEngine.swift` — `#if canImport(MLXVLM)` | ✅ implemented (unverified without a model) |
+| Wiring | `BaseLibraryStore.defaultAnnotator()` = `Composite([VisionOCR, VLM])` | ✅ (VLM engine resolves to `Unavailable` until a model is on disk) |
 
 Nothing downloads a model on its own (§21). With no model present the Base is
 fully usable with OCR-only annotation.
 
-## Step 1 — add the MLX packages to `Matter.xcodeproj`
+## Step 1 — MLX packages (DONE)
 
-In Xcode: **File → Add Package Dependencies…**
+`mlx-swift-examples` @ `2.29.1` is a package reference in
+`Matter.xcodeproj/project.pbxproj`; products `MLXVLM` + `MLXLMCommon` are on
+the **Matter** target. This pulled in `mlx-swift`, `swift-transformers`,
+`swift-jinja`, `GzipSwift`, `swift-numerics`, `swift-collections`.
 
-```
-https://github.com/ml-explore/mlx-swift-examples   (pin an exact tag)
-```
+Two things this required (also done):
+- **Metal Toolchain**: `xcodebuild -downloadComponent MetalToolchain` (~690 MB)
+  — MLX compiles Metal shaders at build time.
+- **Deployment target** bumped 13.0 → **14.0** (MLX `Package.swift` is
+  `.macOS(.v14)`). Personal tool on Apple Silicon, so fine.
 
-Add these products to the **Matter** app target: `MLXVLM`, `MLXLMCommon`
-(they pull in `mlx-swift`). This makes `#if canImport(MLXVLM)` true, so
-`MLXVLMEngine.swift` starts compiling.
-
-Entitlements: MLX uses Metal; the app is not sandboxed post-`SandboxOff`
-migration, so no extra entitlement is required for local file + GPU access.
+Entitlements: the app is unsandboxed post-`SandboxOff` migration, so no extra
+entitlement is needed for local file + GPU access.
 
 ## Step 2 — get the model onto disk
 
@@ -50,38 +62,19 @@ huggingface-cli download lmstudio-community/Qwen3-VL-4B-Instruct-MLX-4bit \
 The manager treats the dir as ready when it contains `config.json` and at least
 one `*.safetensors`. (`installationInstructions` shows this in-app.)
 
-## Step 3 — implement `MLXVLMEngine.generate(_:)`
+## Step 3 — `MLXVLMEngine.generate(_:)` (DONE — needs a real-model check)
 
-The stub loads a `ModelContainer` from `modelDirectory` and throws. Fill in the
-body against the pinned `mlx-swift-examples` API — roughly:
+Implemented against `mlx-swift-examples` 2.29.1:
+`VLMModelFactory.shared.loadContainer(configuration: .init(directory:))` →
+`container.perform { context in … context.processor.prepare(input: UserInput(chat:))
+… MLXLMCommon.generate(input:parameters:context:) … }`, collecting `item.chunk`.
+Near-greedy sampling (`temperature 0.2`), image passed as `.ciImage`, reply
+capped at 4 000 chars. `VLMAnnotationContract.parse` strips any fences/prose.
 
-```swift
-let container = try await loadedContainer()
-return try await container.perform { context in
-    let input = try await context.processor.prepare(
-        input: .init(
-            messages: [
-                ["role": "system", "content": prompt.system],
-                ["role": "user", "content": prompt.user],
-            ],
-            images: [.url(prompt.imageURL)]
-        )
-    )
-    var text = ""
-    let stream = try MLXLMCommon.generate(
-        input: input, parameters: .init(temperature: 0.2), context: context
-    )
-    for await item in stream {
-        if let chunk = item.chunk { text += chunk }
-    }
-    return text
-}
-```
-
-`VLMAnnotationContract.parse` already tolerates fences / prose around the JSON.
-
-Keep the actor's `unload()` wired to an idle timer so the model does not stay
-resident (§19: "AI worker can become idle/terminate").
+Still to verify once a model is installed: that Qwen3-VL-4B actually returns a
+JSON object for a Base image, and tune the resize (`768×768`) / prompt if not.
+`unload()` clears the container + GPU cache; wire it to an idle timer in
+`AIModelManager` so the model doesn't stay resident (§19).
 
 ## Step 4 — later: move it behind XPC
 

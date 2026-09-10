@@ -4,57 +4,94 @@
 //
 //  The real local backend: Qwen3-VL-4B-Instruct-MLX-4bit via MLX Swift.
 //
-//  This whole file is inert until the MLX packages are added to the project
-//  (`MLXVLM` becomes importable). It is not built otherwise, so the app keeps
-//  compiling with OCR-only annotation. See docs/MATTER_AI_WORKER.md for the
-//  package list, the model download, and the full `generate` body.
+//  Inert until the MLX packages are on the target (`MLXVLM` importable) AND a
+//  converted model sits at `AIModelManager.modelDirectory`. The app keeps
+//  compiling and running (OCR-only annotation) without either.
+//
+//  Later this same call is marshalled over XPC to
+//  `CreativeAIAnnotationService.xpc` (§19) — see docs/MATTER_AI_WORKER.md.
 //
 
 #if canImport(MLXVLM)
 
+import CoreImage
 import Foundation
+import MLX
 import MLXLMCommon
+import MLXRandom
 import MLXVLM
+import os.log
 
-/// Loads the converted model on first use, keeps it resident while work is
-/// pending, and lets it go when idle (§19: "Do not run the model continuously").
+private let logger = Logger(subsystem: "Matter", category: "MLXVLMEngine")
+
+/// Loads the converted model on first use and keeps it resident until `unload()`
+/// (§19: "Do not run the model continuously if it isn't needed").
 actor MLXVLMEngine: VLMEngine {
   private let modelDirectory: URL
   private var container: ModelContainer?
+
+  /// Sampling is deliberately near-greedy: the reply must be parseable JSON.
+  private let parameters = GenerateParameters(temperature: 0.2, topP: 0.9)
+  private let maxReplyCharacters = 4_000
 
   init(modelDirectory: URL) {
     self.modelDirectory = modelDirectory
   }
 
   nonisolated var isAvailable: Bool {
-    get async { FileManager.default.fileExists(atPath: modelDirectory.appendingPathComponent("config.json").path) }
+    get async {
+      FileManager.default.fileExists(atPath: modelDirectory.appendingPathComponent("config.json").path)
+    }
   }
 
   func generate(_ prompt: VLMPrompt) async throws -> String {
     let container = try await loadedContainer()
-    // TODO(ai-worker): build a UserInput with prompt.system / prompt.user and
-    // the image at prompt.imageURL, run container.perform { … generate … },
-    // collect the streamed text, return it. Kept as a stub so the seam is real
-    // and typed without committing to an MLX API version we can't verify here.
-    _ = container
-    throw VLMEngineError.inferenceFailed("MLXVLMEngine.generate is not implemented yet")
-  }
+    MLXRandom.seed(UInt64(Date().timeIntervalSince1970 * 1000))
 
-  private func loadedContainer() async throws -> ModelContainer {
-    if let container { return container }
-    do {
-      let loaded = try await VLMModelFactory.shared.loadContainer(
-        configuration: .init(directory: modelDirectory)
+    let image: UserInput.Image =
+      CIImage(contentsOf: prompt.imageURL).map(UserInput.Image.ciImage) ?? .url(prompt.imageURL)
+
+    return try await container.perform { (context: ModelContext) -> String in
+      var input = UserInput(chat: [
+        .system(prompt.system),
+        .user(prompt.user, images: [image]),
+      ])
+      input.processing.resize = .init(width: 768, height: 768)
+
+      let lmInput = try await context.processor.prepare(input: input)
+      let stream = try MLXLMCommon.generate(
+        input: lmInput, parameters: self.parameters, context: context
       )
-      container = loaded
-      return loaded
-    } catch {
-      throw VLMEngineError.modelLoadFailed(error.localizedDescription)
+
+      var text = ""
+      for await item in stream {
+        if let chunk = item.chunk {
+          text += chunk
+          if text.count > self.maxReplyCharacters { break }
+        }
+      }
+      return text
     }
   }
 
   func unload() {
     container = nil
+    MLX.GPU.clearCache()
+  }
+
+  private func loadedContainer() async throws -> ModelContainer {
+    if let container { return container }
+    MLX.GPU.set(cacheLimit: 32 * 1024 * 1024)
+    do {
+      let loaded = try await VLMModelFactory.shared.loadContainer(
+        configuration: ModelConfiguration(directory: modelDirectory)
+      )
+      logger.info("MLX VLM model loaded from \(self.modelDirectory.path, privacy: .public)")
+      container = loaded
+      return loaded
+    } catch {
+      throw VLMEngineError.modelLoadFailed(error.localizedDescription)
+    }
   }
 }
 
