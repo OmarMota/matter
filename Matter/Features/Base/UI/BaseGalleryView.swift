@@ -32,7 +32,9 @@ struct BaseGalleryView: View {
   @State private var renamingCollectionID: String?
   @State private var renameText = ""
   @State private var cardWidth: CGFloat = 200
-  @AppStorage("base.colorSchemeOverride") private var appearanceOverride = "system"
+  // Dark by default — an edge-to-edge visual wall reads better dark; still
+  // fully toggleable from the toolbar.
+  @AppStorage("base.colorSchemeOverride") private var appearanceOverride = "dark"
 
   private var visible: [AssetListItem] {
     let inScope: (AssetListItem) -> Bool = { item in
@@ -226,12 +228,12 @@ struct BaseGalleryView: View {
       emptyState("line.3.horizontal.decrease.circle", "Nothing matches", "Adjust the filter, search, or collection.")
     } else {
       ScrollView {
-        MasonryGrid(items: visible, spacing: 14, minColumnWidth: cardWidth) { item in
+        MasonryGrid(items: visible, spacing: 8, minColumnWidth: cardWidth) { item in
           BaseAssetCard(item: item, root: store.location?.root, onShowDetail: { selectedID = item.id })
             .onTapGesture { openCard(item) }
             .contextMenu { cardMenu(for: item) }
         }
-        .padding(16)
+        .padding(12)
       }
     }
   }
@@ -418,9 +420,9 @@ private struct BaseAssetCard: View {
   @State private var isHovering = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
+    VStack(alignment: .leading, spacing: 5) {
       ZStack {
-        RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .quaternaryLabelColor))
+        RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: .quaternaryLabelColor))
         if item.kind == .video, isHovering, let videoURL {
           HoverVideoPreview(url: videoURL)
         } else if let image = thumbnail {
@@ -440,11 +442,11 @@ private struct BaseAssetCard: View {
         }
       }
       .aspectRatio(1 / item.aspectRatio, contentMode: .fit)
-      .clipShape(RoundedRectangle(cornerRadius: 10))
-      .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.08)))
+      .clipShape(RoundedRectangle(cornerRadius: 6))
+      .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.primary.opacity(0.05)))
       .onHover { isHovering = $0 }
 
-      Text(item.effectiveTitle).font(.callout).lineLimit(2)
+      Text(item.effectiveTitle).font(.caption).lineLimit(2)
         .foregroundStyle(item.isArchived ? .secondary : .primary)
       if let d = item.sourceDomain {
         Text(d).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)

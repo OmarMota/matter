@@ -130,10 +130,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
     guard didFinishLaunching else { return true }
-    let showsMenuBarIcon = UserDefaults.standard.object(forKey: PreferencesKeys.showMenuBarIcon) as? Bool ?? true
-    guard !showsMenuBarIcon else { return true }
-
-    AppStatusBarController.shared.openPreferencesWindow(tab: .general)
+    guard !flag else { return true }
+    // Clicking the Dock icon with nothing open takes you to the Wall — it's
+    // Matter's "home", now that Matter has a permanent Dock icon.
+    BaseWindowController.shared.show()
     return false
   }
 

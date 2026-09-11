@@ -2,27 +2,19 @@
 //  NSApplication+Activation.swift
 //  Matter
 //
-//  Coordinated activation policy changes for multi-window management.
+//  Matter now keeps a permanent Dock icon (INFOPLIST_KEY_LSUIElement = NO) so
+//  it reads as a real app you can open, not just a menu-bar utility. This
+//  used to drop back to .accessory (no Dock icon) whenever the last regular
+//  window closed; several call sites across the app still call it at that
+//  moment, so it stays as a deliberate no-op rather than removing every one
+//  of them.
 //
 
 import AppKit
 
 extension NSApplication {
-  /// Revert activation policy to .accessory if no visible normal windows remain
   @MainActor
   func revertActivationPolicyToAccessoryIfNeeded(excluding closingWindow: NSWindow? = nil) {
-    let visibleWindows = windows.filter { window in
-      window.isVisible &&
-      window !== closingWindow &&
-      window.className != "NSStatusBarWindow" &&
-      window.level == .normal
-    }
-
-    if visibleWindows.isEmpty && activationPolicy() != .accessory {
-      PerfSignpost.measure("policyRevert") {
-        _ = setActivationPolicy(.accessory)
-      }
-      DiagnosticLogger.shared.log(.debug, .ui, "Activation policy restored to accessory coordinates")
-    }
+    // Intentionally does nothing — see the note above.
   }
 }

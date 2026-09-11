@@ -82,7 +82,7 @@ final class AppStatusBarControllerTests: XCTestCase {
     }
   }
 
-  func testWindowDidClose_revertsActivationPolicyWhenNoOtherVisibleWindows() {
+  func testWindowDidClose_keepsRegularActivationPolicyButClearsElevationState() {
     // 1. Setup initial elevated state
     controller.didElevateForSettingsForTesting = true
     NSApp.setActivationPolicy(.regular)
@@ -105,8 +105,9 @@ final class AppStatusBarControllerTests: XCTestCase {
     )
     controller.simulateWindowDidClose(notification: notification)
 
-    // 4. Verify that activation policy reverted to .accessory
-    XCTAssertEqual(NSApp.activationPolicy(), .accessory)
+    // 4. Matter keeps a permanent Dock icon now — closing the last window no
+    // longer drops the app back to .accessory. Only the bookkeeping clears.
+    XCTAssertEqual(NSApp.activationPolicy(), .regular)
     XCTAssertFalse(controller.didElevateForSettingsForTesting)
     XCTAssertNil(controller.trackedPreferencesWindowForTesting)
 

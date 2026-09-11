@@ -36,13 +36,18 @@ final class BaseWindowController: NSWindowController, NSWindowDelegate {
     guard let window else { return }
     if window.isVisible, window.isKeyWindow {
       window.orderOut(nil)
-      NSApp.revertActivationPolicyToAccessoryIfNeeded()
     } else {
-      NSApp.setActivationPolicy(.regular)
-      NSApp.activate(ignoringOtherApps: true)
-      showWindow(nil)
-      window.makeKeyAndOrderFront(nil)
+      show()
     }
+  }
+
+  /// The Wall is Matter's "home" — opened by the Dock icon, the menu bar, or
+  /// clicking the Dock icon again with no windows visible.
+  func show() {
+    NSApp.setActivationPolicy(.regular)
+    NSApp.activate(ignoringOtherApps: true)
+    showWindow(nil)
+    window?.makeKeyAndOrderFront(nil)
   }
 
   func windowWillClose(_ notification: Notification) {

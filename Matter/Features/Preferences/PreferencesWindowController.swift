@@ -113,11 +113,11 @@ final class PreferencesWindowController: NSObject, NSWindowDelegate {
       win.level == .normal
     }
 
-    // If no normal windows remain, revert back to accessory (menu bar only) mode
+    // Matter now keeps a permanent Dock icon, so this no longer drops back
+    // to .accessory — it only clears the elevation flag it was gating.
     if visibleWindows.isEmpty && didElevateActivationPolicy {
-      NSApp.setActivationPolicy(.accessory)
       didElevateActivationPolicy = false
-      DiagnosticLogger.shared.log(.debug, .ui, "Activation policy restored to accessory after preferences closed")
+      DiagnosticLogger.shared.log(.debug, .ui, "Preferences closed (Dock icon stays, per current design)")
     }
   }
 }

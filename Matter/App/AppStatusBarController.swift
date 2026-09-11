@@ -982,11 +982,11 @@ final class AppStatusBarController: ObservableObject {
       window.level == .normal
     }
 
-    // If no visible windows, revert to accessory (menu bar only) mode
+    // Matter now keeps a permanent Dock icon, so this no longer drops back
+    // to .accessory — it only clears the elevation flag it was gating.
     if visibleWindows.isEmpty && didElevateForSettings {
-      NSApp.setActivationPolicy(.accessory)
       didElevateForSettings = false
-      DiagnosticLogger.shared.log(.debug, .ui, "Activation policy restored after preferences closed")
+      DiagnosticLogger.shared.log(.debug, .ui, "Preferences closed (Dock icon stays, per current design)")
       NotificationCenter.default.removeObserver(
         self,
         name: NSWindow.willCloseNotification,

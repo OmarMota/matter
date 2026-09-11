@@ -2,9 +2,12 @@
 //  BaseAssetDetailView.swift
 //  Matter
 //
-//  Detail for one Base asset: large preview + the merged read model on the
-//  left, editable user metadata on the right. Editing here only ever writes
-//  AssetUserMetadata (§6).
+//  An immersive, always-dark lightbox for one Base asset: big media on the
+//  left, a fixed metadata panel on the right. Deliberately personal — no
+//  comments, no sharing, no like/bookmark counts, just the content and a
+//  handful of icon actions. Editing here only ever writes AssetUserMetadata
+//  (§6); the read-only half (title/summary/tags) reflects AI + system
+//  metadata merged by AssetDetail.
 //
 
 import AppKit
@@ -27,34 +30,28 @@ struct BaseAssetDetailView: View {
   private var siblingIndex: Int? { siblings.firstIndex(of: assetID) }
 
   var body: some View {
-    VStack(spacing: 0) {
-      HStack(spacing: 8) {
-        Button { step(-1) } label: { Image(systemName: "chevron.left") }
-          .disabled((siblingIndex ?? 0) <= 0)
-          .keyboardShortcut(.leftArrow, modifiers: [])
-        Button { step(1) } label: { Image(systemName: "chevron.right") }
-          .disabled(siblingIndex == nil || siblingIndex! >= siblings.count - 1)
-          .keyboardShortcut(.rightArrow, modifiers: [])
-
-        Text(detail?.effectiveTitle ?? "…").font(.headline).lineLimit(1)
-        Spacer()
-        Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
-      }
-      .padding(12)
-      Divider()
+    ZStack(alignment: .top) {
+      Color.black.ignoresSafeArea()
 
       if let detail {
-        HStack(alignment: .top, spacing: 0) {
-          preview(detail)
-            .frame(maxWidth: .infinity)
-          Divider()
-          ScrollView { editor(detail) }
-            .frame(width: 320)
+        HStack(spacing: 0) {
+          mediaPane(detail)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+          Divider().background(Color.white.opacity(0.08))
+          ScrollView { sidePanel(detail).padding(20) }
+            .frame(width: 360)
+            .background(Color(red: 0.09, green: 0.09, blue: 0.1))
         }
+        .padding(.top, 44)   // clears the floating top bar below
       } else {
-        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
       }
+
+      topBar
     }
+    // An immersive viewer reads best dark regardless of the Wall's own
+    // light/dark setting — mirrors how a full-bleed lightbox usually works.
+    .preferredColorScheme(.dark)
     .onAppear(perform: load)
     .onChange(of: assetID) { load() }
     // Picks up AI annotation finishing while the sheet is already open, so
@@ -62,6 +59,24 @@ struct BaseAssetDetailView: View {
     // read-only detail refreshes here — the in-progress edit form is left
     // alone so a background AI update never clobbers unsaved typing.
     .onChange(of: store.items) { refreshDetail() }
+  }
+
+  private var topBar: some View {
+    HStack {
+      Button { dismiss() } label: { Image(systemName: "xmark") }
+        .keyboardShortcut(.cancelAction)
+      Spacer()
+      Button { step(-1) } label: { Image(systemName: "chevron.left") }
+        .disabled((siblingIndex ?? 0) <= 0)
+        .keyboardShortcut(.leftArrow, modifiers: [])
+      Button { step(1) } label: { Image(systemName: "chevron.right") }
+        .disabled(siblingIndex == nil || siblingIndex! >= siblings.count - 1)
+        .keyboardShortcut(.rightArrow, modifiers: [])
+    }
+    .buttonStyle(.plain)
+    .font(.system(size: 14, weight: .semibold))
+    .foregroundStyle(.white.opacity(0.75))
+    .padding(14)
   }
 
   private func step(_ delta: Int) {
@@ -98,77 +113,105 @@ struct BaseAssetDetailView: View {
     load()
   }
 
-  // MARK: - Preview + facts
+  // MARK: - Media (left pane)
 
   @ViewBuilder
-  private func preview(_ detail: AssetDetail) -> some View {
+  private func mediaPane(_ detail: AssetDetail) -> some View {
     let root = store.location?.root
-    VStack(alignment: .leading, spacing: 12) {
-      ZStack {
-        RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .quaternaryLabelColor))
-        if detail.asset.kind == .video, let root {
-          // VideoPlayer's control bar already gives play/pause, a volume
-          // slider (mute included), and a fullscreen button — no custom
-          // transport controls needed.
-          VideoPlayer(player: player)
-            .onAppear { ensurePlayer(url: root.appendingPathComponent(detail.asset.storedRelativePath)) }
-        } else if let root, let img = NSImage(contentsOf: root.appendingPathComponent(detail.asset.storedRelativePath)) {
-          Image(nsImage: img).resizable().aspectRatio(contentMode: .fit).padding(8)
-        } else if let root, let rel = detail.asset.thumbnailRelativePath,
-                  let img = NSImage(contentsOf: root.appendingPathComponent(rel)) {
-          Image(nsImage: img).resizable().aspectRatio(contentMode: .fit).padding(8)
-        } else {
-          Image(systemName: detail.asset.kind.systemIconName).font(.system(size: 40)).foregroundStyle(.secondary)
-        }
+    Group {
+      if detail.asset.kind == .video, let root {
+        // VideoPlayer's control bar already gives play/pause, a volume
+        // slider (mute included), and a fullscreen button — no custom
+        // transport controls needed.
+        VideoPlayer(player: player)
+          .onAppear { ensurePlayer(url: root.appendingPathComponent(detail.asset.storedRelativePath)) }
+      } else if let root, let img = NSImage(contentsOf: root.appendingPathComponent(detail.asset.storedRelativePath)) {
+        Image(nsImage: img).resizable().aspectRatio(contentMode: .fit).padding(40)
+      } else if let root, let rel = detail.asset.thumbnailRelativePath,
+                let img = NSImage(contentsOf: root.appendingPathComponent(rel)) {
+        Image(nsImage: img).resizable().aspectRatio(contentMode: .fit).padding(40)
+      } else {
+        Image(systemName: detail.asset.kind.systemIconName).font(.system(size: 48)).foregroundStyle(.white.opacity(0.3))
       }
-      .frame(minHeight: 220)
+    }
+  }
 
-      if let summary = detail.summary {
-        Text(summary).font(.callout).foregroundStyle(.secondary)
+  // MARK: - Side panel (right pane) — read-only summary, then the editor
+
+  @ViewBuilder
+  private func sidePanel(_ detail: AssetDetail) -> some View {
+    VStack(alignment: .leading, spacing: 18) {
+      VStack(alignment: .leading, spacing: 6) {
+        Text(detail.effectiveTitle).font(.title3.bold()).foregroundStyle(.white)
+        if let summary = detail.summary, !summary.isEmpty {
+          Text(summary).font(.callout).foregroundStyle(.white.opacity(0.6))
+        }
+        Text(detail.asset.importedAt.formatted(date: .abbreviated, time: .omitted))
+          .font(.caption).foregroundStyle(.white.opacity(0.35))
       }
 
       if !detail.effectiveTags.isEmpty {
         FlowTags(tags: detail.effectiveTags)
       }
 
-      Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 4) {
-        factRow("Kind", detail.asset.kind.rawValue.capitalized)
-        if let w = detail.asset.pixelWidth, let h = detail.asset.pixelHeight {
-          factRow("Dimensions", "\(w) × \(h)")
-        }
-        if let d = detail.asset.durationSeconds {
-          factRow("Duration", String(format: "%.1fs", d))
-        }
-        factRow("Size", ByteCountFormatter.string(fromByteCount: detail.asset.byteSize, countStyle: .file))
-        factRow("Source", detail.asset.sourceKind.rawValue.capitalized)
-        if let domain = detail.asset.sourceDomain { factRow("From", domain) }
-        factRow("Imported", detail.asset.importedAt.formatted(date: .abbreviated, time: .shortened))
-      }
-      .font(.caption)
+      iconRow(detail)
+
+      Divider().background(Color.white.opacity(0.08))
+      editableSection(detail)
 
       if !detail.asset.dominantColors.isEmpty {
+        Divider().background(Color.white.opacity(0.08))
         paletteSection(detail)
       }
 
+      Divider().background(Color.white.opacity(0.08))
+      factsSection(detail)
+
       if let ocr = detail.ocrText, !ocr.isEmpty {
         DisclosureGroup("Recognised text") {
-          Text(ocr).font(.caption).textSelection(.enabled)
+          Text(ocr).font(.caption).foregroundStyle(.white.opacity(0.6)).textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .tint(.white.opacity(0.8))
+      }
+    }
+  }
+
+  /// Personal actions only — no share, no comments, no like/bookmark counts.
+  private func iconRow(_ detail: AssetDetail) -> some View {
+    HStack(spacing: 16) {
+      Button { edit.isFavorite.toggle(); save() } label: {
+        Image(systemName: edit.isFavorite ? "heart.fill" : "heart")
+      }
+      .foregroundStyle(edit.isFavorite ? Color.red : Color.white.opacity(0.75))
+      .help(edit.isFavorite ? "Remove favorite" : "Favorite")
+
+      Button { copyToClipboard(detail) } label: { Image(systemName: "doc.on.doc") }
+        .help("Copy")
+
+      if let root = store.location?.root {
+        Button {
+          NSWorkspace.shared.open(root.appendingPathComponent(detail.asset.storedRelativePath))
+        } label: { Image(systemName: "arrow.up.forward.square") }
+          .help("Open Original")
+
+        Button {
+          NSWorkspace.shared.activateFileViewerSelecting([root.appendingPathComponent(detail.asset.storedRelativePath)])
+        } label: { Image(systemName: "folder") }
+          .help("Reveal in Finder")
       }
 
-      HStack {
-        Button("Open Original") {
-          if let root { NSWorkspace.shared.open(root.appendingPathComponent(detail.asset.storedRelativePath)) }
-        }
-        Button("Reveal in Finder") {
-          if let root { NSWorkspace.shared.activateFileViewerSelecting([root.appendingPathComponent(detail.asset.storedRelativePath)]) }
-        }
-        Button("Copy") { copyToClipboard(detail) }
-      }
-      Spacer(minLength: 0)
+      Spacer()
+
+      Button(role: .destructive) {
+        try? store.delete(id: assetID, hard: true)
+        dismiss()
+      } label: { Image(systemName: "trash") }
+        .help("Delete")
     }
-    .padding(16)
+    .buttonStyle(.plain)
+    .font(.system(size: 15))
+    .foregroundStyle(.white.opacity(0.75))
   }
 
   /// Images copy as real image data so they can be pasted anywhere; videos
@@ -185,6 +228,57 @@ struct BaseAssetDetailView: View {
     }
   }
 
+  // MARK: - Editor (user-owned)
+
+  @ViewBuilder
+  private func editableSection(_ detail: AssetDetail) -> some View {
+    VStack(alignment: .leading, spacing: 14) {
+      labeled("Title") {
+        TextField(detail.asset.originalFileName, text: Binding(
+          get: { edit.customTitle ?? "" },
+          set: { edit.customTitle = $0.isEmpty ? nil : $0 }
+        ))
+        .textFieldStyle(.plain)
+        .padding(8)
+        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+      }
+
+      labeled("Notes — why I saved it") {
+        TextEditor(text: Binding(get: { edit.notes ?? "" }, set: { edit.notes = $0.isEmpty ? nil : $0 }))
+          .frame(height: 110).font(.body).scrollContentBackground(.hidden)
+          .padding(6)
+          .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+      }
+
+      labeled("My tags") {
+        VStack(alignment: .leading, spacing: 6) {
+          if !edit.manualTags.isEmpty { FlowTags(tags: edit.manualTags) }
+          HStack {
+            TextField("Add tag", text: $manualTagText)
+              .textFieldStyle(.plain)
+              .padding(8)
+              .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+              .onSubmit { addTag() }
+            Button("Add") { addTag() }.disabled(manualTagText.trimmingCharacters(in: .whitespaces).isEmpty)
+          }
+        }
+      }
+
+      Toggle("Archived", isOn: $edit.isArchived)
+
+      Button("Save", action: save).buttonStyle(.borderedProminent)
+    }
+  }
+
+  private func addTag() {
+    let tag = manualTagText.trimmingCharacters(in: .whitespaces)
+    guard !tag.isEmpty, !edit.manualTags.contains(tag) else { return }
+    edit.manualTags.append(tag)
+    manualTagText = ""
+  }
+
+  // MARK: - Palette
+
   /// A counter starting at 4 (per the request) reveals more of the already
   /// computed, most-to-least-dominant colors; click a swatch to copy its hex,
   /// or "Copy for Figma" to copy a small labeled-swatch image that pastes in
@@ -196,10 +290,10 @@ struct BaseAssetDetailView: View {
     let shown = Array(all.prefix(max(lower, min(paletteCount, all.count))))
     VStack(alignment: .leading, spacing: 6) {
       HStack {
-        Text("Palette").font(.caption).foregroundStyle(.secondary)
+        Text("Palette").font(.caption).foregroundStyle(.white.opacity(0.4))
         Spacer()
         Stepper(value: $paletteCount, in: lower...max(lower, all.count)) {
-          Text("\(shown.count)").font(.caption).monospacedDigit()
+          Text("\(shown.count)").font(.caption).monospacedDigit().foregroundStyle(.white.opacity(0.7))
         }
         .labelsHidden()
       }
@@ -208,13 +302,14 @@ struct BaseAssetDetailView: View {
           RoundedRectangle(cornerRadius: 5)
             .fill(Color(hex: hex) ?? .clear)
             .frame(width: 30, height: 30)
-            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.primary.opacity(0.1)))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.white.opacity(0.15)))
             .onTapGesture { copyHexToClipboard(hex) }
             .help("Click to copy \(hex)")
         }
         Spacer()
         Button("Copy for Figma") { copyPaletteImageToClipboard(shown) }
           .font(.caption)
+          .foregroundStyle(.white.opacity(0.7))
       }
     }
   }
@@ -267,67 +362,35 @@ struct BaseAssetDetailView: View {
     )
   }
 
-  private func factRow(_ label: String, _ value: String) -> some View {
-    GridRow {
-      Text(label).foregroundStyle(.secondary).gridColumnAlignment(.leading)
-      Text(value).textSelection(.enabled)
-    }
-  }
-
-  // MARK: - Editor (user-owned)
+  // MARK: - Facts
 
   @ViewBuilder
-  private func editor(_ detail: AssetDetail) -> some View {
-    VStack(alignment: .leading, spacing: 14) {
-      labeled("Title") {
-        TextField(detail.asset.originalFileName, text: Binding(
-          get: { edit.customTitle ?? "" },
-          set: { edit.customTitle = $0.isEmpty ? nil : $0 }
-        ))
+  private func factsSection(_ detail: AssetDetail) -> some View {
+    Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 4) {
+      factRow("Kind", detail.asset.kind.rawValue.capitalized)
+      if let w = detail.asset.pixelWidth, let h = detail.asset.pixelHeight {
+        factRow("Dimensions", "\(w) × \(h)")
       }
-
-      labeled("Notes — why I saved it") {
-        TextEditor(text: Binding(get: { edit.notes ?? "" }, set: { edit.notes = $0.isEmpty ? nil : $0 }))
-          .frame(height: 120).font(.body)
+      if let d = detail.asset.durationSeconds {
+        factRow("Duration", String(format: "%.1fs", d))
       }
-
-      labeled("My tags") {
-        VStack(alignment: .leading, spacing: 6) {
-          if !edit.manualTags.isEmpty { FlowTags(tags: edit.manualTags) }
-          HStack {
-            TextField("Add tag", text: $manualTagText)
-              .onSubmit { addTag() }
-            Button("Add") { addTag() }.disabled(manualTagText.trimmingCharacters(in: .whitespaces).isEmpty)
-          }
-        }
-      }
-
-      Toggle("Favorite", isOn: $edit.isFavorite)
-      Toggle("Archived", isOn: $edit.isArchived)
-
-      HStack {
-        Button("Save", action: save).buttonStyle(.borderedProminent)
-        Button("Delete", role: .destructive) {
-          try? store.delete(id: assetID, hard: true)
-          dismiss()
-        }
-      }
-      Spacer(minLength: 0)
+      factRow("Size", ByteCountFormatter.string(fromByteCount: detail.asset.byteSize, countStyle: .file))
+      factRow("Source", detail.asset.sourceKind.rawValue.capitalized)
+      if let domain = detail.asset.sourceDomain { factRow("From", domain) }
     }
-    .padding(16)
-    .textFieldStyle(.roundedBorder)
+    .font(.caption)
   }
 
-  private func addTag() {
-    let tag = manualTagText.trimmingCharacters(in: .whitespaces)
-    guard !tag.isEmpty, !edit.manualTags.contains(tag) else { return }
-    edit.manualTags.append(tag)
-    manualTagText = ""
+  private func factRow(_ label: String, _ value: String) -> some View {
+    GridRow {
+      Text(label).foregroundStyle(.white.opacity(0.35)).gridColumnAlignment(.leading)
+      Text(value).foregroundStyle(.white.opacity(0.75)).textSelection(.enabled)
+    }
   }
 
   private func labeled(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text(title).font(.caption).foregroundStyle(.secondary)
+      Text(title).font(.caption).foregroundStyle(.white.opacity(0.4))
       content()
     }
   }
@@ -342,8 +405,9 @@ private struct FlowTags: View {
       ForEach(tags, id: \.self) { tag in
         Text(tag)
           .font(.caption)
+          .foregroundStyle(.white.opacity(0.8))
           .padding(.horizontal, 7).padding(.vertical, 2)
-          .background(Capsule().fill(Color.secondary.opacity(0.15)))
+          .background(Capsule().fill(Color.white.opacity(0.1)))
       }
     }
   }
