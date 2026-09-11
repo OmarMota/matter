@@ -8,6 +8,7 @@
 //
 
 import AppKit
+import AVKit
 import SwiftUI
 
 struct BaseAssetDetailView: View {
@@ -20,6 +21,8 @@ struct BaseAssetDetailView: View {
   @State private var detail: AssetDetail?
   @State private var edit = AssetUserMetadataEdit(from: nil)
   @State private var manualTagText = ""
+  @State private var player: AVPlayer?
+  @State private var paletteCount = 4
 
   private var siblingIndex: Int? { siblings.firstIndex(of: assetID) }
 
@@ -69,6 +72,7 @@ struct BaseAssetDetailView: View {
   }
 
   private func load() {
+    player = nil
     detail = try? store.assetDetail(id: assetID) ?? nil
     edit = AssetUserMetadataEdit(from: detail?.user)
     // "Notes" and "Why I saved it" used to be two fields; unify them into one
@@ -84,6 +88,11 @@ struct BaseAssetDetailView: View {
     detail = try? store.assetDetail(id: assetID) ?? nil
   }
 
+  private func ensurePlayer(url: URL) {
+    guard player == nil else { return }
+    player = AVPlayer(url: url)
+  }
+
   private func save() {
     try? store.setUserMetadata(id: assetID, edit)
     load()
@@ -97,7 +106,13 @@ struct BaseAssetDetailView: View {
     VStack(alignment: .leading, spacing: 12) {
       ZStack {
         RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .quaternaryLabelColor))
-        if let root, let img = NSImage(contentsOf: root.appendingPathComponent(detail.asset.storedRelativePath)) {
+        if detail.asset.kind == .video, let root {
+          // VideoPlayer's control bar already gives play/pause, a volume
+          // slider (mute included), and a fullscreen button — no custom
+          // transport controls needed.
+          VideoPlayer(player: player)
+            .onAppear { ensurePlayer(url: root.appendingPathComponent(detail.asset.storedRelativePath)) }
+        } else if let root, let img = NSImage(contentsOf: root.appendingPathComponent(detail.asset.storedRelativePath)) {
           Image(nsImage: img).resizable().aspectRatio(contentMode: .fit).padding(8)
         } else if let root, let rel = detail.asset.thumbnailRelativePath,
                   let img = NSImage(contentsOf: root.appendingPathComponent(rel)) {
@@ -132,13 +147,7 @@ struct BaseAssetDetailView: View {
       .font(.caption)
 
       if !detail.asset.dominantColors.isEmpty {
-        HStack(spacing: 4) {
-          ForEach(detail.asset.dominantColors, id: \.self) { hex in
-            RoundedRectangle(cornerRadius: 3)
-              .fill(Color(hex: hex) ?? .clear)
-              .frame(width: 22, height: 22)
-          }
-        }
+        paletteSection(detail)
       }
 
       if let ocr = detail.ocrText, !ocr.isEmpty {
@@ -174,6 +183,88 @@ struct BaseAssetDetailView: View {
     } else {
       pb.writeObjects([url as NSURL])
     }
+  }
+
+  /// A counter starting at 4 (per the request) reveals more of the already
+  /// computed, most-to-least-dominant colors; click a swatch to copy its hex,
+  /// or "Copy for Figma" to copy a small labeled-swatch image that pastes in
+  /// as an actual image node.
+  @ViewBuilder
+  private func paletteSection(_ detail: AssetDetail) -> some View {
+    let all = detail.asset.dominantColors
+    let lower = min(4, all.count)
+    let shown = Array(all.prefix(max(lower, min(paletteCount, all.count))))
+    VStack(alignment: .leading, spacing: 6) {
+      HStack {
+        Text("Palette").font(.caption).foregroundStyle(.secondary)
+        Spacer()
+        Stepper(value: $paletteCount, in: lower...max(lower, all.count)) {
+          Text("\(shown.count)").font(.caption).monospacedDigit()
+        }
+        .labelsHidden()
+      }
+      HStack(spacing: 6) {
+        ForEach(shown, id: \.self) { hex in
+          RoundedRectangle(cornerRadius: 5)
+            .fill(Color(hex: hex) ?? .clear)
+            .frame(width: 30, height: 30)
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.primary.opacity(0.1)))
+            .onTapGesture { copyHexToClipboard(hex) }
+            .help("Click to copy \(hex)")
+        }
+        Spacer()
+        Button("Copy for Figma") { copyPaletteImageToClipboard(shown) }
+          .font(.caption)
+      }
+    }
+  }
+
+  private func copyHexToClipboard(_ hex: String) {
+    let pb = NSPasteboard.general
+    pb.clearContents()
+    pb.setString(hex, forType: .string)
+  }
+
+  /// Renders N rounded, hex-labeled squares into one image and copies that
+  /// image — pasting into Figma (or anywhere else) drops it in as an image.
+  private func copyPaletteImageToClipboard(_ hexes: [String]) {
+    guard !hexes.isEmpty else { return }
+    let swatch: CGFloat = 96
+    let labelHeight: CGFloat = 22
+    let spacing: CGFloat = 12
+    let width = CGFloat(hexes.count) * swatch + CGFloat(hexes.count - 1) * spacing
+    let height = swatch + labelHeight
+    let image = NSImage(size: NSSize(width: width, height: height))
+    image.lockFocus()
+    NSColor.white.setFill()
+    NSRect(x: 0, y: 0, width: width, height: height).fill()
+    for (i, hex) in hexes.enumerated() {
+      let x = CGFloat(i) * (swatch + spacing)
+      let rect = NSRect(x: x, y: labelHeight, width: swatch, height: swatch)
+      nsColor(fromHex: hex).setFill()
+      NSBezierPath(roundedRect: rect, xRadius: 10, yRadius: 10).fill()
+      let text = hex as NSString
+      let attrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor,
+      ]
+      let size = text.size(withAttributes: attrs)
+      text.draw(at: NSPoint(x: x + (swatch - size.width) / 2, y: (labelHeight - size.height) / 2), withAttributes: attrs)
+    }
+    image.unlockFocus()
+    let pb = NSPasteboard.general
+    pb.clearContents()
+    pb.writeObjects([image])
+  }
+
+  private func nsColor(fromHex hex: String) -> NSColor {
+    let s = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+    guard s.count == 6, let v = UInt64(s, radix: 16) else { return .gray }
+    return NSColor(
+      red: CGFloat((v >> 16) & 0xFF) / 255,
+      green: CGFloat((v >> 8) & 0xFF) / 255,
+      blue: CGFloat(v & 0xFF) / 255,
+      alpha: 1
+    )
   }
 
   private func factRow(_ label: String, _ value: String) -> some View {

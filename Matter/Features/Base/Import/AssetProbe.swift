@@ -116,9 +116,13 @@ enum AssetProbe {
     if let h = props[kCGImagePropertyPixelHeight] as? Int { result.pixelHeight = h }
 
     if let cgImage = CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceThumbnailMaxPixelSize: 64, kCGImageSourceCreateThumbnailFromImageAlways: true] as CFDictionary) {
-      result.dominantColorsJSON = AssetAIMetadata.encodeStringArray(dominantColors(from: cgImage))
+      result.dominantColorsJSON = AssetAIMetadata.encodeStringArray(dominantColors(from: cgImage, count: paletteExtractionCount))
     }
   }
+
+  /// Extracted eagerly so the detail view's palette counter (starts at 4) can
+  /// reveal more without recomputing anything.
+  private static let paletteExtractionCount = 8
 
   // MARK: - Movie
 
@@ -142,6 +146,16 @@ enum AssetProbe {
     let oriented = size.applying(transform)
     result.pixelWidth = Int(abs(oriented.width))
     result.pixelHeight = Int(abs(oriented.height))
+
+    // A representative frame stands in for "the" palette — good enough for a
+    // deterministic, no-AI pass; a real scene-aware palette is future work.
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.appliesPreferredTrackTransform = true
+    let midpoint = min(0.5, (result.durationSeconds ?? 1) / 2)
+    let time = CMTime(seconds: midpoint, preferredTimescale: 600)
+    if let frame = try? await generator.image(at: time).image {
+      result.dominantColorsJSON = AssetAIMetadata.encodeStringArray(dominantColors(from: frame, count: paletteExtractionCount))
+    }
   }
 
   // MARK: - Palette (deterministic, coarse)
