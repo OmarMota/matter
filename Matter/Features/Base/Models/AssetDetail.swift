@@ -27,6 +27,8 @@ struct AssetListItem: Identifiable, Equatable {
   let pixelWidth: Int?
   let pixelHeight: Int?
   let sourceDomain: String?
+  let sourceURLString: String?
+  let isLinkPreview: Bool
   /// Lowercased haystack for the gallery's text filter (title, summary, tags,
   /// OCR, notes, source).
   let searchText: String
@@ -88,6 +90,8 @@ struct AssetDetail: Identifiable, Equatable {
       pixelWidth: asset.pixelWidth,
       pixelHeight: asset.pixelHeight,
       sourceDomain: asset.sourceDomain,
+      sourceURLString: asset.sourceURLString,
+      isLinkPreview: asset.isLinkPreview,
       searchText: searchableText
     )
   }

@@ -147,6 +147,9 @@ final class BaseLibraryStore: ObservableObject {
     var pixelWidth: Int?
     var pixelHeight: Int?
     var sourceDomain: String?
+    var sourceURLString: String?
+    var sourceKind: String
+    var sourceTitle: String?
     var searchBlob: String?
 
     var listItem: AssetListItem {
@@ -167,6 +170,8 @@ final class BaseLibraryStore: ObservableObject {
         pixelWidth: pixelWidth,
         pixelHeight: pixelHeight,
         sourceDomain: sourceDomain,
+        sourceURLString: sourceURLString,
+        isLinkPreview: sourceKind == AssetSourceKind.url.rawValue && (sourceTitle?.isEmpty == false),
         searchText: (searchBlob ?? "").lowercased()
       )
     }
@@ -174,7 +179,7 @@ final class BaseLibraryStore: ObservableObject {
 
   private static let listSQL = """
     SELECT a.id, a.kind, a.thumbnailRelativePath, a.storedRelativePath, a.originalFileName,
-           a.pixelWidth, a.pixelHeight, a.sourceDomain,
+           a.pixelWidth, a.pixelHeight, a.sourceDomain, a.sourceURLString, a.sourceKind, a.sourceTitle,
            ai.title AS aiTitle,
            u.customTitle AS customTitle,
            COALESCE(u.isFavorite, 0) AS isFavorite,

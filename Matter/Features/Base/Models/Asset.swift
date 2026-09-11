@@ -64,6 +64,12 @@ struct Asset: Identifiable, Codable, Equatable, FetchableRecord, PersistableReco
     else { return [] }
     return colors
   }
+
+  /// True when the stored file is a *stand-in preview* for a web page
+  /// (an Open Graph image `URLAssetImporter` downloaded), not the actual
+  /// media — e.g. a pasted YouTube or X link. `URLAssetImporter` only sets
+  /// a title on that scrape path; a direct image/video URL never does.
+  var isLinkPreview: Bool { sourceKind == .url && (sourceTitle?.isEmpty == false) }
 }
 
 extension Asset {

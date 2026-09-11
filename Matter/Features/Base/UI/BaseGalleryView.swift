@@ -227,8 +227,8 @@ struct BaseGalleryView: View {
     } else {
       ScrollView {
         MasonryGrid(items: visible, spacing: 14, minColumnWidth: cardWidth) { item in
-          BaseAssetCard(item: item, root: store.location?.root)
-            .onTapGesture { selectedID = item.id }
+          BaseAssetCard(item: item, root: store.location?.root, onShowDetail: { selectedID = item.id })
+            .onTapGesture { openCard(item) }
             .contextMenu { cardMenu(for: item) }
         }
         .padding(16)
@@ -262,6 +262,17 @@ struct BaseGalleryView: View {
     }
     Button("Delete from Base", role: .destructive) {
       try? store.delete(id: item.id, hard: true)
+    }
+  }
+
+  /// A link-preview card only holds a stand-in thumbnail, not real media —
+  /// clicking it opens the original page instead of the (mostly empty)
+  /// detail sheet. Everything else opens the detail sheet, as before.
+  private func openCard(_ item: AssetListItem) {
+    if item.isLinkPreview, let s = item.sourceURLString, let url = URL(string: s) {
+      NSWorkspace.shared.open(url)
+    } else {
+      selectedID = item.id
     }
   }
 
@@ -400,6 +411,9 @@ struct MasonryGrid<Item: Identifiable, Cell: View>: View {
 private struct BaseAssetCard: View {
   let item: AssetListItem
   let root: URL?
+  /// The card's own tap opens the source link for a link preview (see
+  /// `openCard`); this is the escape hatch back to the detail sheet for it.
+  let onShowDetail: () -> Void
 
   @State private var isHovering = false
 
@@ -420,6 +434,9 @@ private struct BaseAssetCard: View {
         }
         if item.kind == .video {
           videoBadge
+        } else if item.isLinkPreview {
+          linkProviderBadge
+          infoButton
         }
       }
       .aspectRatio(1 / item.aspectRatio, contentMode: .fit)
@@ -446,6 +463,51 @@ private struct BaseAssetCard: View {
     .opacity(isHovering ? 0 : 1)   // hovering already previews playback
   }
 
+  /// Distinct from `videoBadge` on purpose: this is just a *preview* of a
+  /// page, so it never claims to be playable — a provider glyph, not a play
+  /// button (YouTube's own red pill is the one exception; it mirrors what
+  /// the source page itself uses to mean "this opens a video elsewhere").
+  @ViewBuilder
+  private var linkProviderBadge: some View {
+    let provider = LinkProvider.detect(domain: item.sourceDomain)
+    Group {
+      switch provider {
+      case .youtube:
+        ZStack {
+          RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.9, green: 0.13, blue: 0.13))
+          Image(systemName: "play.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(.white)
+        }
+        .frame(width: 22, height: 16)
+      case .x:
+        ZStack {
+          RoundedRectangle(cornerRadius: 4).fill(.black)
+          Text("X").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+        }
+        .frame(width: 18, height: 18)
+      case .generic:
+        ZStack {
+          Circle().fill(.black.opacity(0.55))
+          Image(systemName: "link").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+        }
+        .frame(width: 20, height: 20)
+      }
+    }
+    .padding(7)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+  }
+
+  private var infoButton: some View {
+    Button(action: onShowDetail) {
+      Image(systemName: "info.circle.fill")
+        .font(.system(size: 15))
+        .foregroundStyle(.white, .black.opacity(0.45))
+    }
+    .buttonStyle(.plain)
+    .padding(6)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .help("Notes, tags, and details")
+  }
+
   private var thumbnail: NSImage? {
     guard let root, let rel = item.thumbnailRelativePath else { return nil }
     return NSImage(contentsOf: root.appendingPathComponent(rel))
@@ -454,6 +516,19 @@ private struct BaseAssetCard: View {
   private var videoURL: URL? {
     guard let root else { return nil }
     return root.appendingPathComponent(item.storedRelativePath)
+  }
+}
+
+/// Coarse provider recognition by domain, purely cosmetic (a badge glyph) —
+/// no network calls, no brand assets, just a handful of known hosts.
+private enum LinkProvider {
+  case youtube, x, generic
+
+  static func detect(domain: String?) -> LinkProvider {
+    guard let d = domain?.lowercased() else { return .generic }
+    if d.contains("youtube.com") || d.contains("youtu.be") { return .youtube }
+    if d.contains("x.com") || d.contains("twitter.com") { return .x }
+    return .generic
   }
 }
 
