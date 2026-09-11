@@ -137,6 +137,7 @@ final class BaseLibraryStore: ObservableObject {
     var id: String
     var kind: String
     var thumbnailRelativePath: String?
+    var storedRelativePath: String
     var originalFileName: String
     var aiTitle: String?
     var customTitle: String?
@@ -158,6 +159,7 @@ final class BaseLibraryStore: ObservableObject {
         id: id,
         kind: AssetKind(rawValue: kind) ?? .image,
         thumbnailRelativePath: thumbnailRelativePath,
+        storedRelativePath: storedRelativePath,
         effectiveTitle: title,
         isFavorite: isFavorite,
         isArchived: isArchived,
@@ -171,7 +173,7 @@ final class BaseLibraryStore: ObservableObject {
   }
 
   private static let listSQL = """
-    SELECT a.id, a.kind, a.thumbnailRelativePath, a.originalFileName,
+    SELECT a.id, a.kind, a.thumbnailRelativePath, a.storedRelativePath, a.originalFileName,
            a.pixelWidth, a.pixelHeight, a.sourceDomain,
            ai.title AS aiTitle,
            u.customTitle AS customTitle,

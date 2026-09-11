@@ -79,7 +79,7 @@ enum MenuBarItemKind: String, CaseIterable {
     case .openAnnotate: return L10n.Actions.openAnnotate
     case .combineImages: return L10n.Combine.open
     case .editVideo: return L10n.Menu.editVideo
-    case .openBase: return "Open Base"
+    case .openBase: return "Open Matter"
     case .openHistory: return L10n.Actions.openHistory
     case .shortcutList: return L10n.Menu.keyboardShortcuts
     }

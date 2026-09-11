@@ -54,6 +54,11 @@ struct BaseAssetDetailView: View {
     }
     .onAppear(perform: load)
     .onChange(of: assetID) { load() }
+    // Picks up AI annotation finishing while the sheet is already open, so
+    // title/summary/tags appear without closing and reopening. Only the
+    // read-only detail refreshes here — the in-progress edit form is left
+    // alone so a background AI update never clobbers unsaved typing.
+    .onChange(of: store.items) { refreshDetail() }
   }
 
   private func step(_ delta: Int) {
@@ -66,6 +71,17 @@ struct BaseAssetDetailView: View {
   private func load() {
     detail = try? store.assetDetail(id: assetID) ?? nil
     edit = AssetUserMetadataEdit(from: detail?.user)
+    // "Notes" and "Why I saved it" used to be two fields; unify them into one
+    // going forward. Fold any legacy whySaved text into notes and stop
+    // writing to whySaved from here on.
+    if let why = detail?.user?.whySaved, !why.isEmpty {
+      edit.notes = [edit.notes, why].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n\n")
+      edit.whySaved = nil
+    }
+  }
+
+  private func refreshDetail() {
+    detail = try? store.assetDetail(id: assetID) ?? nil
   }
 
   private func save() {
@@ -139,10 +155,25 @@ struct BaseAssetDetailView: View {
         Button("Reveal in Finder") {
           if let root { NSWorkspace.shared.activateFileViewerSelecting([root.appendingPathComponent(detail.asset.storedRelativePath)]) }
         }
+        Button("Copy") { copyToClipboard(detail) }
       }
       Spacer(minLength: 0)
     }
     .padding(16)
+  }
+
+  /// Images copy as real image data so they can be pasted anywhere; videos
+  /// (no universal "copy as data" convention) copy as a file reference.
+  private func copyToClipboard(_ detail: AssetDetail) {
+    guard let root = store.location?.root else { return }
+    let url = root.appendingPathComponent(detail.asset.storedRelativePath)
+    let pb = NSPasteboard.general
+    pb.clearContents()
+    if detail.asset.kind != .video, let image = NSImage(contentsOf: url) {
+      pb.writeObjects([image])
+    } else {
+      pb.writeObjects([url as NSURL])
+    }
   }
 
   private func factRow(_ label: String, _ value: String) -> some View {
@@ -164,14 +195,9 @@ struct BaseAssetDetailView: View {
         ))
       }
 
-      labeled("Notes") {
+      labeled("Notes — why I saved it") {
         TextEditor(text: Binding(get: { edit.notes ?? "" }, set: { edit.notes = $0.isEmpty ? nil : $0 }))
-          .frame(height: 80).font(.body)
-      }
-
-      labeled("Why I saved it") {
-        TextEditor(text: Binding(get: { edit.whySaved ?? "" }, set: { edit.whySaved = $0.isEmpty ? nil : $0 }))
-          .frame(height: 60).font(.body)
+          .frame(height: 120).font(.body)
       }
 
       labeled("My tags") {

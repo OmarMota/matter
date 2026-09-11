@@ -19,7 +19,7 @@ final class BaseWindowController: NSWindowController, NSWindowDelegate {
       backing: .buffered,
       defer: false
     )
-    window.title = "Base"
+    window.title = "Matter"
     window.titlebarAppearsTransparent = false
     window.isReleasedWhenClosed = false
     window.setFrameAutosaveName("MatterBaseWindow")

@@ -8,6 +8,7 @@
 //
 
 import AppKit
+import AVFoundation
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -30,6 +31,8 @@ struct BaseGalleryView: View {
   @State private var isTargetedForDrop = false
   @State private var renamingCollectionID: String?
   @State private var renameText = ""
+  @State private var cardWidth: CGFloat = 200
+  @AppStorage("base.colorSchemeOverride") private var appearanceOverride = "system"
 
   private var visible: [AssetListItem] {
     let inScope: (AssetListItem) -> Bool = { item in
@@ -52,6 +55,22 @@ struct BaseGalleryView: View {
     Array(Set(store.items.compactMap { $0.sourceDomain })).sorted()
   }
 
+  private var appearanceIconName: String {
+    switch appearanceOverride {
+    case "light": return "sun.max.fill"
+    case "dark": return "moon.fill"
+    default: return "circle.lefthalf.filled"
+    }
+  }
+
+  private var preferredColorScheme: ColorScheme? {
+    switch appearanceOverride {
+    case "light": return .light
+    case "dark": return .dark
+    default: return nil
+    }
+  }
+
   var body: some View {
     HSplitView {
       sidebar
@@ -60,6 +79,7 @@ struct BaseGalleryView: View {
         .frame(minWidth: 420)
     }
     .frame(minWidth: 720, minHeight: 460)
+    .preferredColorScheme(preferredColorScheme)
     .sheet(item: Binding(get: { selectedID.map(Identified.init) }, set: { selectedID = $0?.id })) { sel in
       BaseAssetDetailView(
         store: store,
@@ -165,7 +185,20 @@ struct BaseGalleryView: View {
       Toggle(isOn: $showArchived) { Image(systemName: "archivebox") }
         .toggleStyle(.button).help("Show archived")
 
+      Divider().frame(height: 16)
+
+      Image(systemName: "square.grid.3x3").font(.caption).foregroundStyle(.secondary)
+      Slider(value: $cardWidth, in: 120...340).frame(width: 90).help("Card size")
+      Image(systemName: "square").font(.caption).foregroundStyle(.secondary)
+
       Spacer(minLength: 8)
+
+      Button {
+        appearanceOverride = appearanceOverride == "system" ? "light" : appearanceOverride == "light" ? "dark" : "system"
+      } label: {
+        Image(systemName: appearanceIconName)
+      }
+      .help("Appearance: \(appearanceOverride.capitalized) (click to change)")
 
       Menu {
         Toggle("Send new captures to the Base", isOn: Binding(
@@ -193,7 +226,7 @@ struct BaseGalleryView: View {
       emptyState("line.3.horizontal.decrease.circle", "Nothing matches", "Adjust the filter, search, or collection.")
     } else {
       ScrollView {
-        MasonryGrid(items: visible, spacing: 14, minColumnWidth: 200) { item in
+        MasonryGrid(items: visible, spacing: 14, minColumnWidth: cardWidth) { item in
           BaseAssetCard(item: item, root: store.location?.root)
             .onTapGesture { selectedID = item.id }
             .contextMenu { cardMenu(for: item) }
@@ -368,11 +401,15 @@ private struct BaseAssetCard: View {
   let item: AssetListItem
   let root: URL?
 
+  @State private var isHovering = false
+
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       ZStack {
         RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .quaternaryLabelColor))
-        if let image = thumbnail {
+        if item.kind == .video, isHovering, let videoURL {
+          HoverVideoPreview(url: videoURL)
+        } else if let image = thumbnail {
           Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
         } else {
           Image(systemName: item.kind.systemIconName).font(.system(size: 26)).foregroundStyle(.secondary)
@@ -381,10 +418,14 @@ private struct BaseAssetCard: View {
           Image(systemName: "star.fill").foregroundStyle(.yellow).shadow(radius: 1)
             .padding(7).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         }
+        if item.kind == .video {
+          videoBadge
+        }
       }
       .aspectRatio(1 / item.aspectRatio, contentMode: .fit)
       .clipShape(RoundedRectangle(cornerRadius: 10))
       .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.08)))
+      .onHover { isHovering = $0 }
 
       Text(item.effectiveTitle).font(.callout).lineLimit(2)
         .foregroundStyle(item.isArchived ? .secondary : .primary)
@@ -394,10 +435,70 @@ private struct BaseAssetCard: View {
     }
   }
 
+  private var videoBadge: some View {
+    ZStack {
+      Circle().fill(.black.opacity(0.55))
+      Image(systemName: "play.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+    }
+    .frame(width: 20, height: 20)
+    .padding(7)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+    .opacity(isHovering ? 0 : 1)   // hovering already previews playback
+  }
+
   private var thumbnail: NSImage? {
     guard let root, let rel = item.thumbnailRelativePath else { return nil }
     return NSImage(contentsOf: root.appendingPathComponent(rel))
   }
+
+  private var videoURL: URL? {
+    guard let root else { return nil }
+    return root.appendingPathComponent(item.storedRelativePath)
+  }
+}
+
+/// Silent, looping preview used while hovering a video card — mirrors the
+/// FigJam/Pinterest hover-to-play convention. Playback controls live in the
+/// detail view; this is preview-only.
+private struct HoverVideoPreview: NSViewRepresentable {
+  let url: URL
+
+  final class Coordinator {
+    var looper: AVPlayerLooper?
+  }
+
+  func makeCoordinator() -> Coordinator { Coordinator() }
+
+  func makeNSView(context: Context) -> PlayerLayerView {
+    let view = PlayerLayerView()
+    let item = AVPlayerItem(url: url)
+    let player = AVQueuePlayer()
+    player.isMuted = true
+    context.coordinator.looper = AVPlayerLooper(player: player, templateItem: item)
+    view.player = player
+    player.play()
+    return view
+  }
+
+  func updateNSView(_ nsView: PlayerLayerView, context: Context) {}
+}
+
+private final class PlayerLayerView: NSView {
+  private let playerLayer = AVPlayerLayer()
+
+  var player: AVQueuePlayer? {
+    get { playerLayer.player as? AVQueuePlayer }
+    set { playerLayer.player = newValue }
+  }
+
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    wantsLayer = true
+    layer = playerLayer
+    playerLayer.videoGravity = .resizeAspectFill
+  }
+
+  required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 }
 
 // MARK: - Helpers

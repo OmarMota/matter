@@ -19,6 +19,7 @@ struct AssetListItem: Identifiable, Equatable {
   let id: String
   let kind: AssetKind
   let thumbnailRelativePath: String?
+  let storedRelativePath: String
   let effectiveTitle: String
   let isFavorite: Bool
   let isArchived: Bool
@@ -79,6 +80,7 @@ struct AssetDetail: Identifiable, Equatable {
       id: asset.id,
       kind: asset.kind,
       thumbnailRelativePath: asset.thumbnailRelativePath,
+      storedRelativePath: asset.storedRelativePath,
       effectiveTitle: effectiveTitle,
       isFavorite: isFavorite,
       isArchived: isArchived,

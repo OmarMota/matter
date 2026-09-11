@@ -668,7 +668,7 @@ final class AppStatusBarController: ObservableObject {
 
     case .openBase:
       let item = NSMenuItem(
-        title: "Open Base",
+        title: "Open Matter",
         action: #selector(openBaseAction),
         keyEquivalent: ""
       )
