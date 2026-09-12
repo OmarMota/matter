@@ -151,6 +151,12 @@ struct BaseGalleryView: View {
     }
     .frame(minWidth: 720, minHeight: 460)
     .preferredColorScheme(preferredColorScheme)
+    // `.preferredColorScheme` only tells SwiftUI how to resolve its own
+    // colors — it doesn't touch the hosting NSWindow's `appearance`, which is
+    // what the sidebar's AppKit vibrancy material actually follows. Without
+    // this, the sidebar can render in the system's light material even while
+    // everything else draws dark, which reads as "the sidebar is missing."
+    .background(WindowAppearanceSync(scheme: preferredColorScheme))
     .sheet(item: Binding(get: { selectedID.map(Identified.init) }, set: { selectedID = $0?.id })) { sel in
       BaseAssetDetailView(
         store: store,
@@ -669,6 +675,32 @@ private final class PlayerLayerView: NSView {
 }
 
 // MARK: - Helpers
+
+/// Bridges the toolbar's light/dark choice to the actual NSWindow, since
+/// SwiftUI's `.preferredColorScheme` doesn't do that on its own (see the call
+/// site in `body`).
+private struct WindowAppearanceSync: NSViewRepresentable {
+  let scheme: ColorScheme?
+
+  func makeNSView(context: Context) -> NSView {
+    let view = NSView(frame: .zero)
+    DispatchQueue.main.async { apply(to: view) }
+    return view
+  }
+
+  func updateNSView(_ nsView: NSView, context: Context) {
+    apply(to: nsView)
+  }
+
+  private func apply(to view: NSView) {
+    guard let window = view.window else { return }
+    switch scheme {
+    case .dark: window.appearance = NSAppearance(named: .darkAqua)
+    case .light: window.appearance = NSAppearance(named: .aqua)
+    case nil: window.appearance = nil   // follow the system
+    }
+  }
+}
 
 private struct Identified: Identifiable { let id: String }
 

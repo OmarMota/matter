@@ -99,6 +99,15 @@ final class BaseLibraryStore: ObservableObject {
     }
   }
 
+  /// Re-runs AI annotation for one asset on demand — the "Analyze with AI"
+  /// button for content imported before the AI worker existed, or whose
+  /// previous run failed/never completed.
+  func runAIAnnotation(id: String) throws {
+    guard let location else { throw BaseUnavailableError() }
+    guard let asset = try requirePool().read({ db in try Asset.fetchOne(db, key: id) }) else { return }
+    annotateAsset(assetID: id, fileURL: location.url(forRelativePath: asset.storedRelativePath), kind: asset.kind)
+  }
+
   /// Run each AI annotator as its own job and merge results into the asset's AI
   /// row as they arrive. Best-effort — a failure leaves the asset intact.
   private func annotateAsset(assetID: String, fileURL: URL, kind: AssetKind) {
@@ -129,6 +138,9 @@ final class BaseLibraryStore: ObservableObject {
       record.errorMessage = error
       try record.save(db)
     }
+    // So a detail sheet already open (watching store.items) picks up the
+    // "running" state right away instead of only when the result lands.
+    refresh()
   }
 
   // MARK: - Observation

@@ -146,6 +146,50 @@ final class BaseLibraryStoreTests: XCTestCase {
     XCTAssertTrue(item.hasTags, "AI tags count too, not just manual ones")
   }
 
+  /// The "Analyze with AI" button's backing call: re-runs annotation for an
+  /// asset whose first pass failed (or, equivalently, content imported before
+  /// the AI worker existed and so never got a first pass at all).
+  func testRunAIAnnotation_recoversAnAssetWhoseFirstPassFailed() async throws {
+    final class FailThenSucceedAnnotator: AssetAIAnnotator, @unchecked Sendable {
+      private(set) var callCount = 0
+      func annotate(assetID: String, fileURL: URL, kind: AssetKind) async throws -> AIAnnotation? {
+        callCount += 1
+        if callCount == 1 { throw URLError(.badServerResponse) }
+        return AIAnnotation(title: "Recovered title", tags: ["recovered"])
+      }
+    }
+
+    let root = tempRoot.appendingPathComponent("retry", isDirectory: true)
+    let location = BaseLocation(root: root)
+    try location.ensureDirectoryTree()
+    let annotator = FailThenSucceedAnnotator()
+    let retryStore = BaseLibraryStore(location: location, annotators: [annotator])
+
+    let fixture = try writeFixturePNG()
+    guard case .success(.inserted(let assetID)) = (await retryStore.importFiles([fixture]))[0] else {
+      return XCTFail("import failed")
+    }
+
+    // First pass (triggered automatically by import) fails.
+    for _ in 0..<40 {
+      try await Task.sleep(nanoseconds: 100_000_000)
+      if try retryStore.assetDetail(id: assetID)?.ai?.status == .failed { break }
+    }
+    XCTAssertEqual(try retryStore.assetDetail(id: assetID)?.ai?.status, .failed)
+
+    // The manual re-run succeeds and updates the same row.
+    try retryStore.runAIAnnotation(id: assetID)
+    var detail: AssetDetail?
+    for _ in 0..<40 {
+      try await Task.sleep(nanoseconds: 100_000_000)
+      detail = try retryStore.assetDetail(id: assetID)
+      if detail?.ai?.status == .succeeded { break }
+    }
+    XCTAssertEqual(detail?.ai?.status, .succeeded)
+    XCTAssertEqual(detail?.effectiveTitle, "Recovered title")
+    XCTAssertEqual(annotator.callCount, 2)
+  }
+
   func testImport_runsVisionOCRThroughTheAnnotatorBoundary() async throws {
     // A PNG with legible text, imported through the real pipeline (which the
     // shared store wires to VisionOCRAssetAnnotator by default).

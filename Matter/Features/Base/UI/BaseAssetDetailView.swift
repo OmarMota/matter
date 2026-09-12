@@ -26,6 +26,7 @@ struct BaseAssetDetailView: View {
   @State private var manualTagText = ""
   @State private var player: AVPlayer?
   @State private var paletteCount = 4
+  @State private var isAnalyzing = false
 
   private var siblingIndex: Int? { siblings.firstIndex(of: assetID) }
 
@@ -58,7 +59,7 @@ struct BaseAssetDetailView: View {
     // title/summary/tags appear without closing and reopening. Only the
     // read-only detail refreshes here — the in-progress edit form is left
     // alone so a background AI update never clobbers unsaved typing.
-    .onChange(of: store.items) { refreshDetail() }
+    .onChange(of: store.items) { refreshDetail(); isAnalyzing = false }
   }
 
   private var topBar: some View {
@@ -150,6 +151,8 @@ struct BaseAssetDetailView: View {
           .font(.caption).foregroundStyle(.white.opacity(0.35))
       }
 
+      aiAnalysisRow(detail)
+
       if !detail.effectiveTags.isEmpty {
         FlowTags(tags: detail.effectiveTags)
       }
@@ -174,6 +177,30 @@ struct BaseAssetDetailView: View {
         }
         .tint(.white.opacity(0.8))
       }
+    }
+  }
+
+  /// A manual re-run for content imported before the AI worker existed, or
+  /// whose previous pass failed/never finished. Hidden once a result exists.
+  @ViewBuilder
+  private func aiAnalysisRow(_ detail: AssetDetail) -> some View {
+    if isAnalyzing || detail.ai?.status == .running {
+      HStack(spacing: 6) {
+        ProgressView().controlSize(.small).tint(.white)
+        Text("Analyzing…").font(.caption).foregroundStyle(.white.opacity(0.5))
+      }
+    } else if detail.ai?.status != .succeeded {
+      Button {
+        isAnalyzing = true
+        try? store.runAIAnnotation(id: assetID)
+      } label: {
+        Label("Analyze with AI", systemImage: "sparkles")
+          .font(.caption.weight(.medium))
+      }
+      .buttonStyle(.plain)
+      .padding(.horizontal, 10).padding(.vertical, 6)
+      .background(Capsule().fill(Color.white.opacity(0.1)))
+      .foregroundStyle(.white.opacity(0.85))
     }
   }
 
@@ -398,16 +425,25 @@ struct BaseAssetDetailView: View {
 
 // MARK: - Small helpers
 
+/// A soft teal "glow" pill — tinted background, matching-hue border ring, a
+/// small glyph, bold-ish colored text. Same treatment for every tag; nothing
+/// here encodes status the way the reference badges' colors did.
 private struct FlowTags: View {
   let tags: [String]
+
+  private static let tint = Color(red: 0.36, green: 0.94, blue: 0.82)
+
   var body: some View {
-    LazyVGrid(columns: [GridItem(.adaptive(minimum: 60), spacing: 4, alignment: .leading)], alignment: .leading, spacing: 4) {
+    LazyVGrid(columns: [GridItem(.adaptive(minimum: 70), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
       ForEach(tags, id: \.self) { tag in
-        Text(tag)
-          .font(.caption)
-          .foregroundStyle(.white.opacity(0.8))
-          .padding(.horizontal, 7).padding(.vertical, 2)
-          .background(Capsule().fill(Color.white.opacity(0.1)))
+        HStack(spacing: 4) {
+          Image(systemName: "number").font(.system(size: 9, weight: .bold))
+          Text(tag).font(.caption.weight(.medium))
+        }
+        .foregroundStyle(Self.tint)
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .background(Capsule().fill(Self.tint.opacity(0.14)))
+        .overlay(Capsule().strokeBorder(Self.tint.opacity(0.4), lineWidth: 1))
       }
     }
   }
