@@ -29,6 +29,10 @@ struct AssetListItem: Identifiable, Equatable {
   let sourceDomain: String?
   let sourceURLString: String?
   let isLinkPreview: Bool
+  let byteSize: Int64
+  /// No AI tags and no manual tags — used by the "Unorganized" smart filter
+  /// alongside collection membership (which the store tracks separately).
+  let hasTags: Bool
   /// Lowercased haystack for the gallery's text filter (title, summary, tags,
   /// OCR, notes, source).
   let searchText: String
@@ -92,6 +96,8 @@ struct AssetDetail: Identifiable, Equatable {
       sourceDomain: asset.sourceDomain,
       sourceURLString: asset.sourceURLString,
       isLinkPreview: asset.isLinkPreview,
+      byteSize: asset.byteSize,
+      hasTags: !effectiveTags.isEmpty,
       searchText: searchableText
     )
   }

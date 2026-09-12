@@ -126,6 +126,26 @@ final class BaseLibraryStoreTests: XCTestCase {
     XCTAssertTrue(detail.effectiveTags.contains("new"))
   }
 
+  /// Backs the Wall's sort-by-size and "Unorganized" smart filter.
+  func testListItem_reportsByteSizeAndHasTagsForSortAndSmartFilters() async throws {
+    let fixture = try writeFixturePNG()
+    let expectedSize = try Int64(FileManager.default.attributesOfItem(atPath: fixture.path)[.size] as? Int ?? -1)
+    let assetID: String
+    if case .success(.inserted(let id)) = (await store.importFiles([fixture]))[0] {
+      assetID = id
+    } else {
+      return XCTFail("import failed")
+    }
+
+    var item = try XCTUnwrap(store.items.first { $0.id == assetID })
+    XCTAssertEqual(item.byteSize, expectedSize)
+    XCTAssertFalse(item.hasTags, "freshly imported, untagged asset")
+
+    try store.applyAIAnnotation(id: assetID, AIAnnotation(tags: ["ui"]))
+    item = try XCTUnwrap(store.items.first { $0.id == assetID })
+    XCTAssertTrue(item.hasTags, "AI tags count too, not just manual ones")
+  }
+
   func testImport_runsVisionOCRThroughTheAnnotatorBoundary() async throws {
     // A PNG with legible text, imported through the real pipeline (which the
     // shared store wires to VisionOCRAssetAnnotator by default).

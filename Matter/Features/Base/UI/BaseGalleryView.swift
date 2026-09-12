@@ -15,7 +15,60 @@ import UniformTypeIdentifiers
 enum BaseScope: Hashable {
   case all
   case favorites
+  /// Nothing filed away yet: no collection, no AI tags, no manual tags. A
+  /// quick way to find what still needs organizing.
+  case unorganized
   case collection(String)
+}
+
+enum BaseSortOption: String, CaseIterable, Identifiable {
+  case newest, oldest, largest, titleAZ
+  var id: String { rawValue }
+
+  var label: String {
+    switch self {
+    case .newest: return "Newest first"
+    case .oldest: return "Oldest first"
+    case .largest: return "Largest file"
+    case .titleAZ: return "Title A–Z"
+    }
+  }
+
+  var systemImage: String {
+    switch self {
+    case .newest: return "arrow.down"
+    case .oldest: return "arrow.up"
+    case .largest: return "arrow.down.to.line"
+    case .titleAZ: return "textformat"
+    }
+  }
+}
+
+/// Relative date buckets — simpler and faster to use than a full custom
+/// range picker for a personal library.
+enum BaseDateFilter: String, CaseIterable, Identifiable {
+  case any, today, thisWeek, thisMonth, thisYear
+  var id: String { rawValue }
+
+  var label: String {
+    switch self {
+    case .any: return "Any time"
+    case .today: return "Today"
+    case .thisWeek: return "This week"
+    case .thisMonth: return "This month"
+    case .thisYear: return "This year"
+    }
+  }
+
+  func matches(_ date: Date, calendar: Calendar = .current, now: Date = Date()) -> Bool {
+    switch self {
+    case .any: return true
+    case .today: return calendar.isDate(date, inSameDayAs: now)
+    case .thisWeek: return calendar.isDate(date, equalTo: now, toGranularity: .weekOfYear)
+    case .thisMonth: return calendar.isDate(date, equalTo: now, toGranularity: .month)
+    case .thisYear: return calendar.isDate(date, equalTo: now, toGranularity: .year)
+    }
+  }
 }
 
 struct BaseGalleryView: View {
@@ -32,6 +85,8 @@ struct BaseGalleryView: View {
   @State private var renamingCollectionID: String?
   @State private var renameText = ""
   @State private var cardWidth: CGFloat = 200
+  @State private var sortOption: BaseSortOption = .newest
+  @State private var dateFilter: BaseDateFilter = .any
   // Dark by default — an edge-to-edge visual wall reads better dark; still
   // fully toggleable from the toolbar.
   @AppStorage("base.colorSchemeOverride") private var appearanceOverride = "dark"
@@ -41,15 +96,29 @@ struct BaseGalleryView: View {
       switch scope {
       case .all: return true
       case .favorites: return item.isFavorite
+      case .unorganized: return !item.hasTags && !store.membership.values.contains { $0.contains(item.id) }
       case .collection(let id): return store.membership[id]?.contains(item.id) ?? false
       }
     }
-    return store.items.filter { item in
+    let filtered = store.items.filter { item in
       inScope(item)
         && (showArchived || !item.isArchived)
         && (kindFilter == nil || item.kind == kindFilter)
         && (sourceFilter == nil || item.sourceDomain == sourceFilter)
+        && dateFilter.matches(item.importedAt)
         && item.matches(query)
+    }
+    return sorted(filtered)
+  }
+
+  /// `store.items` already comes back newest-first (the SQL's ORDER BY), so
+  /// "oldest" is just that list reversed — no need for a second query.
+  private func sorted(_ items: [AssetListItem]) -> [AssetListItem] {
+    switch sortOption {
+    case .newest: return items
+    case .oldest: return items.reversed()
+    case .largest: return items.sorted { $0.byteSize > $1.byteSize }
+    case .titleAZ: return items.sorted { $0.effectiveTitle.localizedCaseInsensitiveCompare($1.effectiveTitle) == .orderedAscending }
     }
   }
 
@@ -100,6 +169,7 @@ struct BaseGalleryView: View {
       Section {
         Label("All", systemImage: "square.grid.2x2").tag(BaseScope.all)
         Label("Favorites", systemImage: "star").tag(BaseScope.favorites)
+        Label("Unorganized", systemImage: "tray").tag(BaseScope.unorganized)
       }
       Section("Collections") {
         ForEach(store.collections) { coll in
@@ -183,6 +253,26 @@ struct BaseGalleryView: View {
         }
         .frame(maxWidth: 130).labelsHidden()
       }
+
+      Menu {
+        Picker("Sort", selection: $sortOption) {
+          ForEach(BaseSortOption.allCases) { option in
+            Label(option.label, systemImage: option.systemImage).tag(option)
+          }
+        }
+      } label: { Image(systemName: "arrow.up.arrow.down") }
+        .menuStyle(.borderlessButton).fixedSize()
+        .help("Sort: \(sortOption.label)")
+
+      Menu {
+        Picker("Date", selection: $dateFilter) {
+          ForEach(BaseDateFilter.allCases) { filter in
+            Text(filter.label).tag(filter)
+          }
+        }
+      } label: { Image(systemName: dateFilter == .any ? "calendar" : "calendar.badge.clock") }
+        .menuStyle(.borderlessButton).fixedSize()
+        .help("Date: \(dateFilter.label)")
 
       Toggle(isOn: $showArchived) { Image(systemName: "archivebox") }
         .toggleStyle(.button).help("Show archived")

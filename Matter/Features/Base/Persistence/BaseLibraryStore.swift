@@ -150,6 +150,8 @@ final class BaseLibraryStore: ObservableObject {
     var sourceURLString: String?
     var sourceKind: String
     var sourceTitle: String?
+    var byteSize: Int64
+    var hasTags: Bool
     var searchBlob: String?
 
     var listItem: AssetListItem {
@@ -172,6 +174,8 @@ final class BaseLibraryStore: ObservableObject {
         sourceDomain: sourceDomain,
         sourceURLString: sourceURLString,
         isLinkPreview: sourceKind == AssetSourceKind.url.rawValue && (sourceTitle?.isEmpty == false),
+        byteSize: byteSize,
+        hasTags: hasTags,
         searchText: (searchBlob ?? "").lowercased()
       )
     }
@@ -180,10 +184,12 @@ final class BaseLibraryStore: ObservableObject {
   private static let listSQL = """
     SELECT a.id, a.kind, a.thumbnailRelativePath, a.storedRelativePath, a.originalFileName,
            a.pixelWidth, a.pixelHeight, a.sourceDomain, a.sourceURLString, a.sourceKind, a.sourceTitle,
+           a.byteSize,
            ai.title AS aiTitle,
            u.customTitle AS customTitle,
            COALESCE(u.isFavorite, 0) AS isFavorite,
            COALESCE(u.isArchived, 0) AS isArchived,
+           (ai.tagsJSON IS NOT NULL OR u.manualTagsJSON IS NOT NULL) AS hasTags,
            a.importedAt,
            COALESCE(u.customTitle,'') || ' ' || COALESCE(ai.title,'') || ' ' ||
            COALESCE(ai.summary,'') || ' ' || COALESCE(ai.ocrRawText,'') || ' ' ||
