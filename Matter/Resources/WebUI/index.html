@@ -8,67 +8,68 @@
 </head>
 <body>
 <div id="app">
-  <aside id="sidebar">
-    <div class="sidebar-section">
-      <button class="nav-row" data-scope="all"><span class="nav-icon">▦</span><span>All</span></button>
-      <button class="nav-row" data-scope="favorites"><span class="nav-icon">★</span><span>Favorites</span></button>
-      <button class="nav-row" data-scope="unorganized"><span class="nav-icon">◇</span><span>Unorganized</span></button>
+  <aside id="sidebar" class="rail">
+    <button class="rail-toggle" id="railToggle" title="Expand sidebar">☰</button>
+    <div class="rail-section">
+      <button class="rail-item" data-scope="all" title="All"><span class="rail-icon">▦</span><span class="rail-label">All</span></button>
+      <button class="rail-item" data-scope="favorites" title="Favorites"><span class="rail-icon">★</span><span class="rail-label">Favorites</span></button>
+      <button class="rail-item" data-scope="unorganized" title="Unorganized"><span class="rail-icon">◇</span><span class="rail-label">Unorganized</span></button>
     </div>
-    <div class="sidebar-section">
-      <div class="sidebar-heading">Collections</div>
-      <div id="collectionsList"></div>
-      <button class="nav-row nav-row--muted" id="newCollectionBtn"><span class="nav-icon">+</span><span>New Collection</span></button>
-    </div>
+    <div class="rail-section" id="collectionsRail"></div>
+    <button class="rail-item rail-item--muted" id="newCollectionBtn" title="New Collection"><span class="rail-icon">+</span><span class="rail-label">New Collection</span></button>
   </aside>
 
   <main id="main">
     <header id="toolbar">
+      <span class="brand" title="Matter">◐</span>
       <button class="icon-btn" id="importBtn" title="Import files…">＋</button>
       <button class="icon-btn" id="pasteBtn" title="Paste (⌘V)">⎘</button>
       <button class="icon-btn" id="urlBtn" title="Save from a URL…">🔗</button>
       <span class="spinner" id="importSpinner" hidden></span>
 
-      <div class="divider"></div>
-
-      <div class="segmented" id="kindFilter">
-        <button data-kind="" class="active" title="All kinds">▦</button>
-        <button data-kind="image" title="Images">▧</button>
-        <button data-kind="video" title="Videos">▶</button>
-        <button data-kind="gif" title="GIFs">▨</button>
-      </div>
-
-      <select id="sourceFilter" class="select" title="Source"><option value="">Any source</option></select>
-      <select id="sortSelect" class="select" title="Sort">
-        <option value="newest">Newest first</option>
-        <option value="oldest">Oldest first</option>
-        <option value="largest">Largest file</option>
-        <option value="titleAZ">Title A–Z</option>
-      </select>
-      <select id="dateSelect" class="select" title="Date">
-        <option value="any">Any time</option>
-        <option value="today">Today</option>
-        <option value="thisWeek">This week</option>
-        <option value="thisMonth">This month</option>
-        <option value="thisYear">This year</option>
-      </select>
-      <button class="icon-btn toggle-btn" id="archivedToggle" title="Show archived">🗄</button>
-
-      <div class="divider"></div>
-      <span class="size-icon">▪▪▪</span>
-      <input type="range" id="cardSize" min="120" max="340" value="200" class="slider">
-      <span class="size-icon">▪</span>
+      <input type="search" id="searchInput" class="search-input" placeholder="Search">
 
       <div class="spacer"></div>
 
+      <div class="menu-wrap">
+        <button class="icon-btn" id="filtersBtn" title="Filters">☷</button>
+        <div class="menu menu--filters" id="filtersPopover" hidden>
+          <div class="segmented" id="kindFilter">
+            <button data-kind="" class="active" title="All kinds">▦</button>
+            <button data-kind="image" title="Images">▧</button>
+            <button data-kind="video" title="Videos">▶</button>
+            <button data-kind="gif" title="GIFs">▨</button>
+          </div>
+          <select id="sourceFilter" class="select" title="Source"><option value="">Any source</option></select>
+          <select id="sortSelect" class="select" title="Sort">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="largest">Largest file</option>
+            <option value="titleAZ">Title A–Z</option>
+          </select>
+          <select id="dateSelect" class="select" title="Date">
+            <option value="any">Any time</option>
+            <option value="today">Today</option>
+            <option value="thisWeek">This week</option>
+            <option value="thisMonth">This month</option>
+            <option value="thisYear">This year</option>
+          </select>
+          <label class="menu-item"><input type="checkbox" id="archivedToggle"> Show archived</label>
+          <div class="menu-item size-row">
+            <span class="size-icon">▪▪▪</span>
+            <input type="range" id="cardSize" min="120" max="340" value="200" class="slider">
+            <span class="size-icon">▪</span>
+          </div>
+        </div>
+      </div>
       <button class="icon-btn" id="themeToggle" title="Appearance">◐</button>
+      <span class="ai-pill" id="aiPill"></span>
       <div class="menu-wrap">
         <button class="icon-btn" id="moreBtn" title="More">⋯</button>
         <div class="menu" id="moreMenu" hidden>
           <label class="menu-item"><input type="checkbox" id="autoImportCheck"> Send new captures to the Base</label>
         </div>
       </div>
-      <span class="ai-pill" id="aiPill"></span>
-      <input type="search" id="searchInput" class="search-input" placeholder="Search">
     </header>
 
     <div id="content">

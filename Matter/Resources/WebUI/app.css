@@ -54,47 +54,52 @@ input, select { cursor: text; }
 
 #app { display: flex; height: 100vh; }
 
-/* ---------- Sidebar ---------- */
+/* ---------- Sidebar: an icon rail by default (collapsed), matching a
+   minimal edge-to-edge visual library rather than a labeled file-manager
+   pane — expandable when a collection's name actually needs reading. ---------- */
 
-#sidebar {
-  width: 210px; min-width: 180px; max-width: 280px; flex-shrink: 0;
+#sidebar.rail {
+  width: 56px; flex-shrink: 0;
   background: var(--bg);
-  border-right: 1px solid var(--border);
-  padding: 12px 8px;
-  overflow-y: auto;
+  padding: 10px 6px;
+  overflow-y: auto; overflow-x: hidden;
+  display: flex; flex-direction: column; gap: 4px;
+  transition: width 0.15s ease;
 }
+#sidebar.rail.expanded { width: 220px; }
 
-.sidebar-section { margin-bottom: 18px; }
-
-.sidebar-heading {
-  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
-  color: var(--text-tertiary);
-  padding: 4px 10px; margin-top: 4px;
+.rail-toggle {
+  width: 100%; height: 28px; border: none; background: transparent; color: var(--text-tertiary);
+  border-radius: 6px; font-size: 13px; margin-bottom: 6px; flex-shrink: 0;
 }
+.rail-toggle:hover { background: var(--bg-hover); color: var(--text); }
 
-.nav-row {
-  display: flex; align-items: center; gap: 8px;
-  width: 100%; text-align: left;
-  padding: 6px 10px; border-radius: 6px; border: none; background: transparent;
-  color: var(--text); font-size: 13px;
-  cursor: pointer;
-}
-.nav-row:hover { background: var(--bg-hover); }
-.nav-row.active { background: var(--bg-pressed); font-weight: 600; }
-.nav-row--muted { color: var(--text-secondary); }
-.nav-icon { width: 16px; text-align: center; opacity: 0.8; font-size: 12px; }
+.rail-section { display: flex; flex-direction: column; gap: 2px; }
+.rail-section:not(:last-child) { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
 
-.collection-row {
-  display: flex; align-items: center; gap: 8px;
-  padding: 6px 10px; border-radius: 6px; cursor: pointer; position: relative;
+.rail-item {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; text-align: left; white-space: nowrap; overflow: hidden;
+  padding: 7px; border-radius: 8px; border: none; background: transparent;
+  color: var(--text); font-size: 13px; position: relative;
 }
-.collection-row:hover { background: var(--bg-hover); }
-.collection-row.active { background: var(--bg-pressed); font-weight: 600; }
-.collection-row .collection-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.collection-row .collection-count { color: var(--text-tertiary); font-size: 11px; }
-.collection-row input.rename-field {
+.rail-item:hover { background: var(--bg-hover); }
+.rail-item.active { background: var(--bg-pressed); }
+.rail-item--muted { color: var(--text-tertiary); }
+.rail-icon {
+  width: 24px; height: 24px; flex-shrink: 0; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center; font-size: 13px;
+}
+.rail-icon--letter { background: var(--bg-hover); font-weight: 600; font-size: 11px; }
+.rail-label {
+  overflow: hidden; text-overflow: ellipsis; flex: 1;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+}
+#sidebar.rail:not(.expanded) .rail-label { display: none; }
+.rail-count { color: var(--text-tertiary); font-size: 11px; }
+.rail-item input.rename-field {
   flex: 1; background: var(--bg-elevated); border: 1px solid var(--accent-border);
-  border-radius: 4px; padding: 2px 6px; color: var(--text);
+  border-radius: 4px; padding: 2px 6px; color: var(--text); min-width: 0;
 }
 
 .context-menu {
@@ -126,6 +131,8 @@ input, select { cursor: text; }
 #toolbar > * { flex-shrink: 0; }
 #toolbar > .spacer { flex-shrink: 1; }
 
+.brand { font-size: 15px; color: var(--accent); margin-right: 2px; }
+
 .icon-btn {
   width: 28px; height: 26px; display: inline-flex; align-items: center; justify-content: center;
   border-radius: 6px; border: none; background: transparent; color: var(--text-secondary);
@@ -133,8 +140,6 @@ input, select { cursor: text; }
 }
 .icon-btn:hover { background: var(--bg-hover); color: var(--text); }
 .icon-btn.toggle-btn.active { background: var(--accent-bg); color: var(--accent); }
-
-.divider { width: 1px; height: 16px; background: var(--border-strong); }
 
 .segmented { display: flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; }
 .segmented button {
@@ -147,7 +152,7 @@ input, select { cursor: text; }
 
 .select {
   background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: 6px;
-  padding: 4px 6px; max-width: 130px; color: var(--text);
+  padding: 4px 6px; color: var(--text);
 }
 
 .slider { width: 90px; }
@@ -175,6 +180,10 @@ input, select { cursor: text; }
   padding: 8px; min-width: 220px; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
 }
 .menu-item { display: flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
+.menu--filters { display: flex; flex-direction: column; gap: 8px; min-width: 190px; }
+.menu--filters .select, .menu--filters .segmented { width: 100%; }
+.size-row { gap: 8px; }
+.size-row .slider { flex: 1; }
 
 .spinner {
   width: 12px; height: 12px; border-radius: 50%;
@@ -185,39 +194,53 @@ input, select { cursor: text; }
 
 /* ---------- Grid ---------- */
 
-#content { flex: 1; overflow-y: auto; padding: 12px; position: relative; }
+#content { flex: 1; overflow-y: auto; padding: 2px; position: relative; }
 
-.masonry { column-width: var(--card-width); column-gap: 8px; }
+/* JS-computed round-robin columns, not CSS multi-column: with few items
+   (a young or heavily filtered library) `column-width` reserves column
+   slots it can't fill, leaving a dead gap on the right — round-robin
+   packs every column regardless of item count. */
+.masonry { display: flex; align-items: flex-start; gap: 2px; }
+.masonry-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 
 .card {
-  break-inside: avoid; margin-bottom: 8px; cursor: pointer; position: relative;
+  break-inside: avoid; margin-bottom: 2px; cursor: pointer; position: relative;
 }
 .card-media {
-  position: relative; border-radius: var(--radius); overflow: hidden;
-  background: var(--bg-elevated); border: 1px solid var(--border);
+  position: relative; border-radius: 2px; overflow: hidden;
+  background: var(--bg-elevated);
 }
 .card-media img, .card-media video {
   width: 100%; display: block; object-fit: cover;
 }
+
+/* Title/domain live as a gradient overlay at the bottom of the image,
+   revealed on hover — the grid itself stays pure images at rest. */
+.card-caption {
+  position: absolute; inset: auto 0 0 0; padding: 22px 9px 8px;
+  background: linear-gradient(to top, rgba(0,0,0,0.78), transparent);
+  opacity: 0; transition: opacity 0.12s ease; pointer-events: none;
+}
+.card-media:hover .card-caption { opacity: 1; }
 .card-title {
-  font-size: 12px; margin-top: 5px; line-height: 1.3;
+  font-size: 12px; line-height: 1.3; color: #fff;
   overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
 }
-.card.archived .card-title { color: var(--text-tertiary); }
-.card-domain { font-size: 10.5px; color: var(--text-tertiary); margin-top: 2px; }
+.card.archived .card-title { color: rgba(255,255,255,0.5); }
+.card-domain { font-size: 10.5px; color: rgba(255,255,255,0.65); margin-top: 2px; }
 
 .badge-favorite {
-  position: absolute; top: 7px; right: 7px; color: var(--favorite); font-size: 13px;
+  position: absolute; top: 7px; right: 7px; z-index: 3; color: var(--favorite); font-size: 13px;
   filter: drop-shadow(0 1px 1px rgba(0,0,0,0.6));
 }
 .badge-play {
-  position: absolute; bottom: 7px; left: 7px;
+  position: absolute; bottom: 7px; left: 7px; z-index: 3;
   width: 20px; height: 20px; border-radius: 50%; background: rgba(0,0,0,0.55);
   display: flex; align-items: center; justify-content: center; color: white; font-size: 9px;
 }
 .badge-play.hidden { opacity: 0; }
 .badge-link {
-  position: absolute; bottom: 7px; left: 7px;
+  position: absolute; bottom: 7px; left: 7px; z-index: 3;
   display: flex; align-items: center; justify-content: center;
   color: white; font-size: 9px; font-weight: 700;
 }
@@ -225,9 +248,10 @@ input, select { cursor: text; }
 .badge-link.x { width: 18px; height: 18px; border-radius: 4px; background: #000; }
 .badge-link.generic { width: 20px; height: 20px; border-radius: 50%; background: rgba(0,0,0,0.55); }
 .badge-info {
-  position: absolute; top: 6px; left: 6px;
+  position: absolute; top: 6px; left: 6px; z-index: 3;
   width: 20px; height: 20px; border-radius: 50%; background: rgba(0,0,0,0.45);
   display: flex; align-items: center; justify-content: center; color: white; font-size: 11px;
+  border: none; pointer-events: auto;
 }
 
 .empty-state {

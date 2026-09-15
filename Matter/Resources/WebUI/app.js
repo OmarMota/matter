@@ -125,16 +125,17 @@ function visibleItems() {
 // ---------- Sidebar ----------
 
 function renderSidebar() {
-  for (const row of document.querySelectorAll('#sidebar .nav-row[data-scope]')) {
+  for (const row of document.querySelectorAll('#sidebar .rail-item[data-scope]')) {
     row.classList.toggle("active", state.scope.kind === row.dataset.scope);
   }
-  const list = document.getElementById("collectionsList");
+  const list = document.getElementById("collectionsRail");
   list.innerHTML = "";
   for (const coll of state.collections) {
-    const row = document.createElement("div");
-    row.className = "collection-row" + (state.scope.kind === "collection" && state.scope.id === coll.id ? " active" : "");
+    const row = document.createElement("button");
+    row.className = "rail-item" + (state.scope.kind === "collection" && state.scope.id === coll.id ? " active" : "");
+    row.title = coll.name;
     if (state.renamingCollectionID === coll.id) {
-      row.innerHTML = `<input class="rename-field" value="${escapeAttr(coll.name)}">`;
+      row.innerHTML = `<span class="rail-icon"></span><input class="rename-field" value="${escapeAttr(coll.name)}">`;
       const input = row.querySelector("input");
       input.addEventListener("keydown", (e) => {
         if (e.key === "Enter") commitRename(coll.id, input.value);
@@ -143,7 +144,8 @@ function renderSidebar() {
       input.addEventListener("blur", () => commitRename(coll.id, input.value));
       queueMicrotask(() => { input.focus(); input.select(); });
     } else {
-      row.innerHTML = `<span class="collection-name">${escapeHTML(coll.name)}</span><span class="collection-count">${coll.count}</span>`;
+      const initial = coll.name.trim().charAt(0).toUpperCase() || "?";
+      row.innerHTML = `<span class="rail-icon rail-icon--letter">${escapeHTML(initial)}</span><span class="rail-label"><span class="collection-name">${escapeHTML(coll.name)}</span><span class="rail-count">${coll.count}</span></span>`;
       row.addEventListener("click", () => { state.scope = { kind: "collection", id: coll.id }; renderSidebar(); renderGrid(); });
       row.addEventListener("contextmenu", (e) => {
         e.preventDefault();
@@ -168,8 +170,15 @@ async function commitRename(id, name) {
   loadAll();
 }
 
-document.querySelectorAll('#sidebar .nav-row[data-scope]').forEach(row => {
+document.querySelectorAll('#sidebar .rail-item[data-scope]').forEach(row => {
   row.addEventListener("click", () => { state.scope = { kind: row.dataset.scope }; renderSidebar(); renderGrid(); });
+});
+
+const railEl = document.getElementById("sidebar");
+if (localStorage.getItem("matter.railExpanded") === "1") railEl.classList.add("expanded");
+document.getElementById("railToggle").addEventListener("click", () => {
+  railEl.classList.toggle("expanded");
+  localStorage.setItem("matter.railExpanded", railEl.classList.contains("expanded") ? "1" : "0");
 });
 
 document.getElementById("newCollectionBtn").addEventListener("click", async () => {
@@ -238,8 +247,16 @@ function renderGrid() {
   }
   grid.hidden = false; empty.hidden = true;
   grid.innerHTML = "";
-  for (const item of visible) grid.appendChild(buildCard(item));
+  const gap = 2;
+  const count = Math.max(1, Math.floor((grid.clientWidth + gap) / (state.cardWidth + gap)));
+  const columns = Array.from({ length: count }, () => document.createElement("div"));
+  columns.forEach(col => { col.className = "masonry-col"; grid.appendChild(col); });
+  visible.forEach((item, i) => columns[i % count].appendChild(buildCard(item)));
 }
+
+// Column count depends on the grid's actual width, so a window resize (or
+// the rail expanding/collapsing) needs a re-layout, not just a style tweak.
+new ResizeObserver(() => renderGrid()).observe(document.getElementById("content"));
 
 function buildCard(item) {
   const card = document.createElement("div");
@@ -296,17 +313,15 @@ function buildCard(item) {
     media.appendChild(info);
   }
 
+  // Title/domain live as a hover-revealed overlay on the image itself —
+  // the grid stays pure images at rest.
+  const caption = document.createElement("div");
+  caption.className = "card-caption";
+  caption.innerHTML = `<div class="card-title">${escapeHTML(item.title)}</div>` +
+    (item.sourceDomain ? `<div class="card-domain">${escapeHTML(item.sourceDomain)}</div>` : "");
+  media.appendChild(caption);
+
   card.appendChild(media);
-
-  const title = document.createElement("div");
-  title.className = "card-title"; title.textContent = item.title;
-  card.appendChild(title);
-
-  if (item.sourceDomain) {
-    const domain = document.createElement("div");
-    domain.className = "card-domain"; domain.textContent = item.sourceDomain;
-    card.appendChild(domain);
-  }
 
   card.addEventListener("click", () => {
     if (isLinkPreview && item.sourceURL) {
@@ -376,14 +391,13 @@ document.querySelectorAll("#kindFilter button").forEach(btn => {
 document.getElementById("sourceFilter").addEventListener("change", (e) => { state.sourceFilter = e.target.value; renderGrid(); });
 document.getElementById("sortSelect").addEventListener("change", (e) => { state.sort = e.target.value; renderGrid(); });
 document.getElementById("dateSelect").addEventListener("change", (e) => { state.dateFilter = e.target.value; renderGrid(); });
-document.getElementById("archivedToggle").addEventListener("click", (e) => {
-  state.showArchived = !state.showArchived;
-  e.currentTarget.classList.toggle("active", state.showArchived);
+document.getElementById("archivedToggle").addEventListener("change", (e) => {
+  state.showArchived = e.target.checked;
   renderGrid();
 });
 document.getElementById("cardSize").addEventListener("input", (e) => {
   state.cardWidth = Number(e.target.value);
-  document.documentElement.style.setProperty("--card-width", state.cardWidth + "px");
+  renderGrid();
 });
 document.getElementById("searchInput").addEventListener("input", (e) => { state.query = e.target.value; renderGrid(); });
 
@@ -396,6 +410,10 @@ document.getElementById("themeToggle").addEventListener("click", () => {
 const moreBtn = document.getElementById("moreBtn"), moreMenu = document.getElementById("moreMenu");
 moreBtn.addEventListener("click", (e) => { e.stopPropagation(); moreMenu.hidden = !moreMenu.hidden; });
 document.addEventListener("click", (e) => { if (!moreMenu.hidden && !moreMenu.contains(e.target) && e.target !== moreBtn) moreMenu.hidden = true; });
+
+const filtersBtn = document.getElementById("filtersBtn"), filtersPopover = document.getElementById("filtersPopover");
+filtersBtn.addEventListener("click", (e) => { e.stopPropagation(); filtersPopover.hidden = !filtersPopover.hidden; });
+document.addEventListener("click", (e) => { if (!filtersPopover.hidden && !filtersPopover.contains(e.target) && e.target !== filtersBtn) filtersPopover.hidden = true; });
 document.getElementById("autoImportCheck").addEventListener("change", (e) => {
   api.post("/api/preferences/auto-import", { enabled: e.target.checked });
 });
