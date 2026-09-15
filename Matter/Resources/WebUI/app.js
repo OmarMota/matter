@@ -410,13 +410,31 @@ document.getElementById("themeToggle").addEventListener("click", () => {
   document.documentElement.setAttribute("data-theme", state.theme === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : state.theme);
 });
 
-const moreBtn = document.getElementById("moreBtn"), moreMenu = document.getElementById("moreMenu");
-moreBtn.addEventListener("click", (e) => { e.stopPropagation(); moreMenu.hidden = !moreMenu.hidden; });
-document.addEventListener("click", (e) => { if (!moreMenu.hidden && !moreMenu.contains(e.target) && e.target !== moreBtn) moreMenu.hidden = true; });
+// #toolbar clips overflow (needed for its own horizontal-scroll fallback),
+// which was silently clipping these dropdowns too since they were
+// positioned relative to an ancestor inside it. Moving each to <body> and
+// placing it with `fixed` from the trigger's actual screen position sidesteps
+// that ancestor entirely — the same trick showCardContextMenu already uses.
+function wireDropdown(btn, menu) {
+  function place() {
+    document.body.appendChild(menu);
+    menu.hidden = false;
+    const rect = btn.getBoundingClientRect();
+    const width = menu.offsetWidth;
+    menu.style.top = (rect.bottom + 6) + "px";
+    menu.style.left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)) + "px";
+  }
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!menu.hidden) { menu.hidden = true; return; }
+    place();
+  });
+  document.addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== btn) menu.hidden = true; });
+  window.addEventListener("resize", () => { if (!menu.hidden) place(); });
+}
 
-const filtersBtn = document.getElementById("filtersBtn"), filtersPopover = document.getElementById("filtersPopover");
-filtersBtn.addEventListener("click", (e) => { e.stopPropagation(); filtersPopover.hidden = !filtersPopover.hidden; });
-document.addEventListener("click", (e) => { if (!filtersPopover.hidden && !filtersPopover.contains(e.target) && e.target !== filtersBtn) filtersPopover.hidden = true; });
+wireDropdown(document.getElementById("moreBtn"), document.getElementById("moreMenu"));
+wireDropdown(document.getElementById("filtersBtn"), document.getElementById("filtersPopover"));
 document.getElementById("autoImportCheck").addEventListener("change", (e) => {
   api.post("/api/preferences/auto-import", { enabled: e.target.checked });
 });

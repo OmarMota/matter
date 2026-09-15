@@ -196,8 +196,11 @@ input, select { cursor: text; }
 .ai-pill[data-state="notInstalled"], .ai-pill[data-state="unavailable"] { color: var(--favorite); }
 
 .menu-wrap { position: relative; }
+/* Positioned in JS (wireDropdown) once it's moved to <body> — escapes
+   #toolbar's overflow:hidden (needed for its own horizontal-scroll
+   fallback), which was clipping these when they lived inside it. */
 .menu {
-  position: absolute; right: 0; top: 34px; z-index: 40;
+  position: fixed; z-index: 40;
   background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
   padding: 8px; min-width: 220px; box-shadow: var(--shadow-lg);
 }
