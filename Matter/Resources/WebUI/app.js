@@ -37,6 +37,9 @@ const api = {
 
 document.documentElement.setAttribute("data-theme", state.theme);
 
+// Every static [data-icon] placeholder gets its Lucide markup once, up front.
+document.querySelectorAll("[data-icon]").forEach(el => { el.innerHTML = icon(el.dataset.icon); });
+
 async function loadAll() {
   const [items, collections, membership] = await Promise.all([
     api.get("/api/items"), api.get("/api/collections"), api.get("/api/membership"),
@@ -272,18 +275,18 @@ function buildCard(item) {
     img.loading = "lazy";
     media.appendChild(img);
   } else {
-    media.innerHTML = `<div class="placeholder-icon" style="display:flex;align-items:center;justify-content:center;height:120px;color:var(--text-tertiary);">${item.kind === "video" ? "▶" : "▧"}</div>`;
+    media.innerHTML = `<div class="placeholder-icon">${icon(item.kind === "video" ? "film" : "image")}</div>`;
   }
 
   if (item.isFavorite) {
     const star = document.createElement("span");
-    star.className = "badge-favorite"; star.textContent = "★";
+    star.className = "badge-favorite"; star.innerHTML = icon("star", "icon-filled");
     media.appendChild(star);
   }
 
   if (item.kind === "video") {
     const badge = document.createElement("span");
-    badge.className = "badge-play"; badge.textContent = "▶";
+    badge.className = "badge-play"; badge.innerHTML = icon("play", "icon-filled");
     media.appendChild(badge);
 
     let video = null;
@@ -303,11 +306,11 @@ function buildCard(item) {
     const provider = linkProvider(item.sourceDomain);
     const badge = document.createElement("span");
     badge.className = "badge-link " + provider;
-    badge.textContent = provider === "youtube" ? "▶" : provider === "x" ? "X" : "🔗";
+    badge.innerHTML = provider === "youtube" ? icon("play", "icon-filled") : provider === "x" ? "X" : icon("link");
     media.appendChild(badge);
 
     const info = document.createElement("button");
-    info.className = "badge-info"; info.textContent = "i";
+    info.className = "badge-info"; info.innerHTML = icon("info");
     info.title = "Notes, tags, and details";
     info.addEventListener("click", (e) => { e.stopPropagation(); openDetail(item.id); });
     media.appendChild(info);
@@ -514,12 +517,12 @@ function renderDetail() {
     <div id="aiRow"></div>
     ${d.tags.length ? `<div class="tag-list">${d.tags.map(t => `<span class="tag-pill"><span class="tag-hash">#</span>${escapeHTML(t)}</span>`).join("")}</div>` : ""}
     <div class="icon-row">
-      <button id="favBtn" class="${d.isFavorite ? "active-favorite" : ""}" title="${d.isFavorite ? "Remove favorite" : "Favorite"}">${d.isFavorite ? "♥" : "♡"}</button>
-      <button id="copyBtn" title="Copy">⧉</button>
-      <button id="openBtn" title="Open Original">↗</button>
-      <button id="revealBtn" title="Reveal in Finder">▤</button>
+      <button id="favBtn" class="${d.isFavorite ? "active-favorite" : ""}" title="${d.isFavorite ? "Remove favorite" : "Favorite"}">${icon("heart", d.isFavorite ? "icon-filled" : "")}</button>
+      <button id="copyBtn" title="Copy">${icon("copy")}</button>
+      <button id="openBtn" title="Open Original">${icon("external-link")}</button>
+      <button id="revealBtn" title="Reveal in Finder">${icon("folder-open")}</button>
       <span class="spacer"></span>
-      <button id="deleteBtn" class="danger" title="Delete">🗑</button>
+      <button id="deleteBtn" class="danger" title="Delete">${icon("trash-2")}</button>
     </div>
     <hr class="detail-hr">
     <div>
@@ -546,14 +549,14 @@ function renderDetail() {
       <div class="palette-header">
         <span class="field-label">Palette</span>
         <div class="stepper">
-          <button id="paletteDown" ${paletteCount <= Math.min(4, d.dominantColors.length) ? "disabled" : ""}>−</button>
+          <button id="paletteDown" ${paletteCount <= Math.min(4, d.dominantColors.length) ? "disabled" : ""}>${icon("minus")}</button>
           <span id="paletteCountLabel">${shownColors.length}</span>
-          <button id="paletteUp" ${paletteCount >= d.dominantColors.length ? "disabled" : ""}>+</button>
+          <button id="paletteUp" ${paletteCount >= d.dominantColors.length ? "disabled" : ""}>${icon("plus")}</button>
         </div>
       </div>
       <div class="palette-swatches" id="paletteSwatches">
         ${shownColors.map(hex => `<div class="swatch" data-hex="${hex}" style="background:${hex}" title="Click to copy ${hex}"></div>`).join("")}
-        <button class="figma-copy-btn" id="figmaCopyBtn">Copy for Figma</button>
+        <button class="figma-copy-btn" id="figmaCopyBtn">${icon("copy")} Copy for Figma</button>
       </div>
     </div>` : ""}
     <hr class="detail-hr">
@@ -578,9 +581,9 @@ function renderAIRow() {
   if (!row) return;
   const d = state.detail;
   if (analyzing || d.aiStatus === "running") {
-    row.innerHTML = `<div class="ai-analyzing"><span class="spinner"></span>Analyzing…</div>`;
+    row.innerHTML = `<div class="ai-analyzing">${icon("loader-circle", "icon-spin")}Analyzing…</div>`;
   } else if (d.aiStatus !== "succeeded") {
-    row.innerHTML = `<button class="ai-analyze-btn" id="analyzeBtn">✦ Analyze with AI</button>`;
+    row.innerHTML = `<button class="ai-analyze-btn" id="analyzeBtn">${icon("sparkles")} Analyze with AI</button>`;
     document.getElementById("analyzeBtn").addEventListener("click", async () => {
       analyzing = true; renderAIRow();
       await api.post(`/api/analyze/${d.id}`);

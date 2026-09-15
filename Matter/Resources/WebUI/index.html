@@ -9,36 +9,36 @@
 <body>
 <div id="app">
   <aside id="sidebar" class="rail">
-    <button class="rail-toggle" id="railToggle" title="Expand sidebar">☰</button>
+    <button class="rail-toggle" id="railToggle" title="Expand sidebar" data-icon="panel-left"></button>
     <div class="rail-section">
-      <button class="rail-item" data-scope="all" title="All"><span class="rail-icon">▦</span><span class="rail-label">All</span></button>
-      <button class="rail-item" data-scope="favorites" title="Favorites"><span class="rail-icon">★</span><span class="rail-label">Favorites</span></button>
-      <button class="rail-item" data-scope="unorganized" title="Unorganized"><span class="rail-icon">◇</span><span class="rail-label">Unorganized</span></button>
+      <button class="rail-item" data-scope="all" title="All"><span class="rail-icon" data-icon="grid-3x3"></span><span class="rail-label">All</span></button>
+      <button class="rail-item" data-scope="favorites" title="Favorites"><span class="rail-icon" data-icon="star"></span><span class="rail-label">Favorites</span></button>
+      <button class="rail-item" data-scope="unorganized" title="Unorganized"><span class="rail-icon" data-icon="shapes"></span><span class="rail-label">Unorganized</span></button>
     </div>
     <div class="rail-section" id="collectionsRail"></div>
-    <button class="rail-item rail-item--muted" id="newCollectionBtn" title="New Collection"><span class="rail-icon">+</span><span class="rail-label">New Collection</span></button>
+    <button class="rail-item rail-item--muted" id="newCollectionBtn" title="New Collection"><span class="rail-icon" data-icon="folder-plus"></span><span class="rail-label">New Collection</span></button>
   </aside>
 
   <main id="main">
     <header id="toolbar">
-      <span class="brand" title="Matter">◐</span>
-      <button class="icon-btn" id="importBtn" title="Import files…">＋</button>
-      <button class="icon-btn" id="pasteBtn" title="Paste (⌘V)">⎘</button>
-      <button class="icon-btn" id="urlBtn" title="Save from a URL…">🔗</button>
-      <span class="spinner" id="importSpinner" hidden></span>
+      <span class="brand" title="Matter"><span class="brand-dot"></span>Matter</span>
+      <button class="icon-btn" id="importBtn" title="Import files…" data-icon="upload"></button>
+      <button class="icon-btn" id="pasteBtn" title="Paste (⌘V)" data-icon="clipboard-paste"></button>
+      <button class="icon-btn" id="urlBtn" title="Save from a URL…" data-icon="link"></button>
+      <span class="spinner" id="importSpinner" hidden data-icon="loader-circle"></span>
 
       <input type="search" id="searchInput" class="search-input" placeholder="Search">
 
       <div class="spacer"></div>
 
       <div class="menu-wrap">
-        <button class="icon-btn" id="filtersBtn" title="Filters">☷</button>
+        <button class="icon-btn" id="filtersBtn" title="Filters" data-icon="sliders-horizontal"></button>
         <div class="menu menu--filters" id="filtersPopover" hidden>
           <div class="segmented" id="kindFilter">
-            <button data-kind="" class="active" title="All kinds">▦</button>
-            <button data-kind="image" title="Images">▧</button>
-            <button data-kind="video" title="Videos">▶</button>
-            <button data-kind="gif" title="GIFs">▨</button>
+            <button data-kind="" class="active" title="All kinds" data-icon="grid-3x3"></button>
+            <button data-kind="image" title="Images" data-icon="image"></button>
+            <button data-kind="video" title="Videos" data-icon="film"></button>
+            <button data-kind="gif" title="GIFs" data-icon="images"></button>
           </div>
           <select id="sourceFilter" class="select" title="Source"><option value="">Any source</option></select>
           <select id="sortSelect" class="select" title="Sort">
@@ -54,18 +54,18 @@
             <option value="thisMonth">This month</option>
             <option value="thisYear">This year</option>
           </select>
-          <label class="menu-item"><input type="checkbox" id="archivedToggle"> Show archived</label>
+          <label class="menu-item"><input type="checkbox" id="archivedToggle"><span class="menu-icon" data-icon="archive"></span> Show archived</label>
           <div class="menu-item size-row">
-            <span class="size-icon">▪▪▪</span>
+            <span class="size-icon size-icon--small" data-icon="grid-3x3"></span>
             <input type="range" id="cardSize" min="120" max="340" value="200" class="slider">
-            <span class="size-icon">▪</span>
+            <span class="size-icon" data-icon="square"></span>
           </div>
         </div>
       </div>
-      <button class="icon-btn" id="themeToggle" title="Appearance">◐</button>
+      <button class="icon-btn" id="themeToggle" title="Appearance" data-icon="sun-moon"></button>
       <span class="ai-pill" id="aiPill"></span>
       <div class="menu-wrap">
-        <button class="icon-btn" id="moreBtn" title="More">⋯</button>
+        <button class="icon-btn" id="moreBtn" title="More" data-icon="more-horizontal"></button>
         <div class="menu" id="moreMenu" hidden>
           <label class="menu-item"><input type="checkbox" id="autoImportCheck"> Send new captures to the Base</label>
         </div>
@@ -75,7 +75,7 @@
     <div id="content">
       <div id="grid" class="masonry"></div>
       <div id="emptyState" class="empty-state" hidden>
-        <div class="empty-icon">▦</div>
+        <div class="empty-icon" data-icon="grid-3x3"></div>
         <div class="empty-title" id="emptyTitle">Your Base is empty</div>
         <div class="empty-subtitle" id="emptySubtitle">Drag images or videos here, or use Import.</div>
       </div>
@@ -85,10 +85,10 @@
 
 <div id="detailOverlay" class="detail-overlay" hidden>
   <div class="detail-topbar">
-    <button class="icon-btn detail-icon" id="detailClose">✕</button>
+    <button class="icon-btn detail-icon" id="detailClose" data-icon="x"></button>
     <div class="spacer"></div>
-    <button class="icon-btn detail-icon" id="detailPrev">‹</button>
-    <button class="icon-btn detail-icon" id="detailNext">›</button>
+    <button class="icon-btn detail-icon" id="detailPrev" data-icon="chevron-left"></button>
+    <button class="icon-btn detail-icon" id="detailNext" data-icon="chevron-right"></button>
   </div>
   <div class="detail-body">
     <div class="detail-media" id="detailMedia"></div>
@@ -114,6 +114,7 @@
 
 <div id="toastHost"></div>
 
+<script src="/icons.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

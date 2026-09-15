@@ -50,6 +50,8 @@ final class WallAPI {
       return serveAsset(named: "app", ext: "css", contentType: "text/css; charset=utf-8")
     case ("GET", "/app.js"):
       return serveAsset(named: "app", ext: "js", contentType: "text/javascript; charset=utf-8")
+    case ("GET", "/icons.js"):
+      return serveAsset(named: "icons", ext: "js", contentType: "text/javascript; charset=utf-8")
 
     case ("GET", "/api/items"):
       return .json(store.items.map(ItemDTO.init))
