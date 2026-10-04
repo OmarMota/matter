@@ -1893,7 +1893,11 @@ final class AnnotateState: ObservableObject {
     }
   }
 
-  func autoRedactSensitiveData() {
+  /// How detected sensitive regions are covered: the blur tool's current
+  /// effect, or Censor's solid black bars.
+  enum SensitiveRedactionStyle { case blur, censor }
+
+  func autoRedactSensitiveData(style: SensitiveRedactionStyle = .blur) {
     guard !isSensitiveRedactionScanning else { return }
     guard let image = effectiveSourceImage else {
       showSensitiveRedactionToast(message: L10n.AnnotateUI.autoRedactionImageUnavailable, style: .warning)
@@ -1923,7 +1927,7 @@ final class AnnotateState: ObservableObject {
         isSensitiveRedactionScanning = false
         activeSensitiveRedactionOperationID = nil
 
-        let insertedCount = applySensitiveRedactionRegions(result.regions)
+        let insertedCount = applySensitiveRedactionRegions(result.regions, style: style)
         if insertedCount == 0 {
           updateSensitiveRedactionToast(message: L10n.AnnotateUI.autoRedactionNoMatches, style: .warning)
         } else {
@@ -1951,7 +1955,10 @@ final class AnnotateState: ObservableObject {
   }
 
   @discardableResult
-  func applySensitiveRedactionRegions(_ regions: [AnnotateSensitiveRedactionRegion]) -> Int {
+  func applySensitiveRedactionRegions(
+    _ regions: [AnnotateSensitiveRedactionRegion],
+    style: SensitiveRedactionStyle = .blur
+  ) -> Int {
     let clampedRegions = regions
       .map { region in
         AnnotateSensitiveRedactionRegion(
@@ -1967,12 +1974,16 @@ final class AnnotateState: ObservableObject {
     saveState()
     let blurProperties = annotationCreationProperties(for: .blur)
     let redactionBlurType = blurType
+    let censorProperties = AnnotationProperties(
+      strokeColor: .black, fillColor: .black, strokeWidth: 0, cornerRadius: 2
+    )
     let newAnnotations = clampedRegions.map { region in
-      AnnotationItem(
-        type: .blur(redactionBlurType),
-        bounds: region.bounds,
-        properties: blurProperties
-      )
+      switch style {
+      case .blur:
+        return AnnotationItem(type: .blur(redactionBlurType), bounds: region.bounds, properties: blurProperties)
+      case .censor:
+        return AnnotationItem(type: .filledRectangle, bounds: region.bounds, properties: censorProperties)
+      }
     }
 
     annotations.append(contentsOf: newAnnotations)

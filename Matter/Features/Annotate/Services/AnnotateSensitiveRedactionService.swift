@@ -19,6 +19,9 @@ enum AnnotateSensitiveDataKind: String, CaseIterable, Sendable {
   case paymentCardholderName
   case credential
   case accessToken
+  case iban
+  /// Italian codice fiscale (16 chars, e.g. RSSMRA85T10A562S).
+  case taxCode
 }
 
 struct AnnotateSensitiveTextMatch: Equatable, Sendable {
@@ -81,6 +84,12 @@ struct AnnotateSensitiveDataDetector {
     #"\bAuthorization\s*:\s*Bearer\s+([A-Za-z0-9._~+/=-]{10,})"#,
     options: [.caseInsensitive]
   )
+  /// IBAN: country code, 2 check digits, 11–30 alphanumerics, optionally in groups of 4.
+  private static let ibanRegex = makeRegex(#"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){2,7}(?:[ ]?[A-Z0-9]{1,4})?\b"#)
+  private static let taxCodeRegex = makeRegex(
+    #"\b[A-Z]{6}\d{2}[A-EHLMPR-T]\d{2}[A-Z]\d{3}[A-Z]\b"#,
+    options: [.caseInsensitive]
+  )
   private static let accessTokenRegexes: [NSRegularExpression] = [
     makeRegex(#"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"#),
     makeRegex(#"\bgh[pousr]_[A-Za-z0-9_]{20,}\b"#),
@@ -114,6 +123,9 @@ struct AnnotateSensitiveDataDetector {
       fullRange: fullRange,
       to: &matches
     )
+
+    appendRegexMatches(Self.ibanRegex, kind: .iban, confidence: 0.95, in: text, fullRange: fullRange, to: &matches)
+    appendRegexMatches(Self.taxCodeRegex, kind: .taxCode, confidence: 0.95, in: text, fullRange: fullRange, to: &matches)
 
     for regex in Self.accessTokenRegexes {
       appendRegexMatches(regex, kind: .accessToken, confidence: 0.98, in: text, fullRange: fullRange, to: &matches)

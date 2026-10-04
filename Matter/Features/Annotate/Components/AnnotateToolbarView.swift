@@ -202,6 +202,17 @@ struct AnnotateToolbarView: View {
 
   private var annotateActionButtons: some View {
     HStack(spacing: 8) {
+      // Censor: finds emails, phone numbers, links, card numbers, IBANs,
+      // tax codes and secrets in the image and covers each with a black bar.
+      Button {
+        state.autoRedactSensitiveData(style: .censor)
+      } label: {
+        Label("Censor", systemImage: state.isSensitiveRedactionScanning ? "hourglass" : "eye.slash")
+      }
+      .buttonStyle(.liquidGlass(emphasis: .secondary, capsule: true))
+      .disabled(!state.hasImage || state.isSensitiveRedactionScanning || state.editorMode != .annotate)
+      .help("Cover sensitive data (emails, phones, links, cards, IBAN, tax codes, secrets) with black bars")
+
       Button(L10n.Common.saveAs) {
         saveAs()
       }
