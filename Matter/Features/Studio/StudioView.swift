@@ -74,13 +74,13 @@ struct StudioView: View {
 
       presetPicker
 
-      Text("REC \(Int(output.width))×\(Int(output.height))")
+      Text(verbatim: "REC \(Int(output.width))×\(Int(output.height))")
         .font(Umbra.mono)
         .tracking(0.6)
         .foregroundStyle(isFullResolution ? Umbra.ink60 : Color.orange.opacity(0.85))
         .help(isFullResolution
-              ? "The recording will be \(Int(output.width))×\(Int(output.height)) pixels."
-              : "Make the window larger to record at the full \(Int(state.preset.width))×\(Int(state.preset.height)).")
+              ? String(describing: "The recording will be \(Int(output.width))×\(Int(output.height)) pixels.")
+              : String(describing: "Make the window larger to record at the full \(state.preset.label)."))
 
       Button {
         if let window = window() { state.startRecording(window: window) }
