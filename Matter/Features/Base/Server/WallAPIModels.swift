@@ -166,19 +166,23 @@ struct StorageDTO: Encodable {
 
   static func measure(_ folder: URL) async -> StorageDTO {
     await Task.detached(priority: .utility) {
-      var bytes: Int64 = 0
-      var files = 0
-      let keys: [URLResourceKey] = [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileSizeKey]
-      if let enumerator = FileManager.default.enumerator(
-        at: folder, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants]
-      ) {
-        for case let url as URL in enumerator {
-          guard let values = try? url.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
-          bytes += Int64(values.fileSize ?? values.totalFileAllocatedSize ?? 0)
-          files += 1
-        }
-      }
+      let (bytes, files) = walk(folder)
       return StorageDTO(folderName: folder.lastPathComponent, path: folder.path, bytes: bytes, files: files)
     }.value
+  }
+
+  nonisolated private static func walk(_ folder: URL) -> (bytes: Int64, files: Int) {
+    var bytes: Int64 = 0
+    var files = 0
+    let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey]
+    guard let enumerator = FileManager.default.enumerator(
+      at: folder, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants]
+    ) else { return (0, 0) }
+    for case let url as URL in enumerator {
+      guard let values = try? url.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
+      bytes += Int64(values.fileSize ?? 0)
+      files += 1
+    }
+    return (bytes, files)
   }
 }
