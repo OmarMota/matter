@@ -46,6 +46,11 @@ final class CaptureToBaseBridge {
     else { return }
     let url = record.fileURL
     let type = record.captureType
-    Task { _ = await BaseLibraryStore.shared.importCapture(fileURL: url, captureType: type) }
+    Task {
+      let result = await BaseLibraryStore.shared.importCapture(fileURL: url, captureType: type)
+      if case .success(.inserted(let assetID)) = result {
+        CaptureFileNamer.shared.track(assetID: assetID, fileURL: url)
+      }
+    }
   }
 }

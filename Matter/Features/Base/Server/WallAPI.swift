@@ -93,6 +93,13 @@ final class WallAPI {
       return aiStatus()
     case ("GET", "/api/preferences/auto-import"):
       return .json(["enabled": CaptureToBaseBridge.shared.isEnabled])
+    case ("GET", "/api/preferences/auto-name"):
+      return .json(["enabled": CaptureFileNamer.shared.isEnabled])
+    case ("POST", "/api/preferences/auto-name"):
+      if let enabled: Bool = decode(request.body, key: "enabled") {
+        CaptureFileNamer.shared.isEnabled = enabled
+      }
+      return .json(OKDTO())
     case ("POST", "/api/preferences/auto-import"):
       if let enabled: Bool = decode(request.body, key: "enabled") {
         CaptureToBaseBridge.shared.isEnabled = enabled

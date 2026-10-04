@@ -492,6 +492,9 @@ final class BaseLibraryStore: ObservableObject {
       try Self.touch(db, assetID: id, at: now)
     }
     refresh()
+    if let title = annotation.title, !title.isEmpty {
+      NotificationCenter.default.post(name: .baseAssetTitled, object: nil, userInfo: ["assetID": id, "title": title])
+    }
   }
 
   // MARK: - Delete / archive

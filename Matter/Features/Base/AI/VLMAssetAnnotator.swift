@@ -7,8 +7,10 @@
 //  AssetAIAnnotator boundary sees.
 //
 
+import AVFoundation
 import Foundation
 import ImageIO
+import UniformTypeIdentifiers
 
 struct VLMAssetAnnotator: AssetAIAnnotator {
   let engine: VLMEngine
@@ -20,11 +22,18 @@ struct VLMAssetAnnotator: AssetAIAnnotator {
   }
 
   func annotate(assetID: String, fileURL: URL, kind: AssetKind) async throws -> AIAnnotation? {
-    guard kind == .image || kind == .gif else { return nil }
+    guard kind == .image || kind == .gif || kind == .video else { return nil }
     guard await engine.isAvailable else { return nil }
 
-    // First frame only for a GIF; images pass through.
-    let inputURL = fileURL
+    // First frame only for a GIF; images pass through; a video is read from
+    // one representative frame (a third of the way in, past intros/fades).
+    var frameURL: URL?
+    if kind == .video {
+      frameURL = await Self.representativeFrame(of: fileURL)
+      guard frameURL != nil else { return nil }
+    }
+    defer { if let frameURL { try? FileManager.default.removeItem(at: frameURL) } }
+    let inputURL = frameURL ?? fileURL
 
     let prompt = VLMPrompt(
       imageURL: inputURL,
@@ -48,6 +57,24 @@ struct VLMAssetAnnotator: AssetAIAnnotator {
       visualCategories: structured.visualCategories ?? [],
       modelIdentifier: modelIdentifier
     )
+  }
+}
+
+extension VLMAssetAnnotator {
+  static func representativeFrame(of videoURL: URL) async -> URL? {
+    let asset = AVURLAsset(url: videoURL)
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.appliesPreferredTrackTransform = true
+    generator.maximumSize = CGSize(width: 1280, height: 1280)
+    let duration = (try? await asset.load(.duration)).map(CMTimeGetSeconds) ?? 0
+    let time = CMTime(seconds: max(0, duration / 3), preferredTimescale: 600)
+    guard let image = try? await generator.image(at: time).image else { return nil }
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("matter-frame-\(UUID().uuidString).png")
+    guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+      return nil
+    }
+    CGImageDestinationAddImage(destination, image, nil)
+    return CGImageDestinationFinalize(destination) ? url : nil
   }
 }
 

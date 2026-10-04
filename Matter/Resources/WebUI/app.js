@@ -69,6 +69,8 @@ async function loadAutoImport() {
   try {
     const { enabled } = await api.get("/api/preferences/auto-import");
     document.getElementById("autoImportCheck").checked = enabled;
+    const naming = await api.get("/api/preferences/auto-name");
+    document.getElementById("autoNameCheck").checked = naming.enabled;
   } catch {}
 }
 
@@ -445,6 +447,9 @@ wireDropdown(document.getElementById("moreBtn"), document.getElementById("moreMe
 wireDropdown(document.getElementById("filtersBtn"), document.getElementById("filtersPopover"));
 document.getElementById("autoImportCheck").addEventListener("change", (e) => {
   api.post("/api/preferences/auto-import", { enabled: e.target.checked });
+});
+document.getElementById("autoNameCheck").addEventListener("change", (e) => {
+  api.post("/api/preferences/auto-name", { enabled: e.target.checked });
 });
 
 // ---------- Drag & drop upload ----------
