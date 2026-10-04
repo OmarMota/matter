@@ -152,10 +152,10 @@ struct MatterOnboardingInstructionPanel: View {
       .padding(.horizontal, MatterSpace.xxl + MatterSpace.xs)
       .padding(.vertical, MatterSpace.xxl)
       .background(
-        RoundedRectangle(cornerRadius: MatterRadius.control, style: .continuous)
+        Radius.rect(MatterRadius.card)
           .fill(Color.white.opacity(0.07))
           .overlay(
-            RoundedRectangle(cornerRadius: MatterRadius.control, style: .continuous)
+            Radius.rect(MatterRadius.card)
               .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
           )
       )
@@ -241,7 +241,7 @@ private struct MatterPromptCardButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .overlay(
-        RoundedRectangle(cornerRadius: MatterRadius.control, style: .continuous)
+        Radius.rect(MatterRadius.card)
           .fill(Color.white.opacity(configuration.isPressed ? 0.06 : (isHovered ? 0.04 : 0)))
       )
       .scaleEffect(configuration.isPressed ? 0.99 : 1.0)

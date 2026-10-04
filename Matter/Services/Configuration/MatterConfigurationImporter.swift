@@ -75,7 +75,7 @@ enum MatterConfigurationImporter {
     collectMenuBar(&reader, mutations: &mutations)
     collectCapture(&reader, defaults: defaults, keychainStore: keychainStore, mutations: &mutations)
     collectRecording(&reader, defaults: defaults, mutations: &mutations)
-    collectQuickAccess(&reader, mutations: &mutations)
+    collectQuickAccess(&reader, defaults: defaults, mutations: &mutations)
     collectHistory(&reader, defaults: defaults, mutations: &mutations)
     collectCloud(&reader, defaults: defaults, mutations: &mutations)
     collectAnnotate(&reader, defaults: defaults, mutations: &mutations)
@@ -110,6 +110,9 @@ enum MatterConfigurationImporter {
         return
       }
       mutations.append { ThemeManager.shared.preferredAppearance = mode }
+    }
+    collectBool(&reader, "general", "use_liquid_glass", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.useLiquidGlass)
     }
     collectBool(&reader, "general", "play_sounds", mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.playSounds)
@@ -210,6 +213,13 @@ enum MatterConfigurationImporter {
     collectBool(&reader, "capture", "screenshot", "freeze_area", mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.screenshotFreezeArea)
     }
+    if let seconds = reader.int("capture", "screenshot", "delayed_capture_seconds") {
+      guard let option = CaptureDelayOption(rawValue: seconds) else {
+        reader.error("capture.screenshot.delayed_capture_seconds must be 3, 5, or 10")
+        return
+      }
+      mutations.append { defaults.set(option.seconds, forKey: PreferencesKeys.screenshotDelayedCaptureSeconds) }
+    }
     collectBool(&reader, "capture", "screenshot", "show_selection_area_overlay", mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.screenshotShowSelectionAreaOverlay)
     }
@@ -249,6 +259,9 @@ enum MatterConfigurationImporter {
     }
     collectEnumString(&reader, "recording", "quality", allowed: VideoQuality.allCases.map(\.rawValue), mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.recordingQuality)
+    }
+    collectEnumString(&reader, "recording", "max_resolution", allowed: RecordingMaxResolution.allCases.map(\.rawValue), mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.recordingMaxResolution)
     }
     collectInt(&reader, "recording", "fps", range: 1...120, mutations: &mutations) {
       defaults.set($0, forKey: PreferencesKeys.recordingFPS)
@@ -330,10 +343,14 @@ enum MatterConfigurationImporter {
 
   private static func collectQuickAccess(
     _ reader: inout MatterConfigurationReader,
+    defaults: UserDefaults,
     mutations: inout [() -> Void]
   ) {
     let manager = QuickAccessManager.shared
     collectBool(&reader, "quick_access", "enabled", mutations: &mutations) { manager.isEnabled = $0 }
+    collectBool(&reader, "quick_access", "play_sounds", mutations: &mutations) {
+      defaults.set($0, forKey: PreferencesKeys.quickAccessPlaySounds)
+    }
     if let position = reader.string("quick_access", "position") {
       guard let value = QuickAccessPosition(rawValue: position) else {
         reader.error("quick_access.position is invalid")

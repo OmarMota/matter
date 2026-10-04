@@ -84,6 +84,22 @@ final class MatterConfigurationServiceTests: XCTestCase {
     XCTAssertEqual(document.value(at: "quick_access", "two_finger_swipe_to_dismiss")?.boolValue, false)
   }
 
+  func testDefaultDocumentIncludesQuickAccessSoundSetting() throws {
+    let document = try SimpleTOMLParser.parse(MatterConfigurationDefaultDocument.toml())
+
+    XCTAssertEqual(document.value(at: "quick_access", "play_sounds")?.boolValue, true)
+  }
+
+  func testExportIncludesQuickAccessSoundSetting() throws {
+    let defaults = UserDefaultsFactory.make()
+    defaults.set(false, forKey: PreferencesKeys.quickAccessPlaySounds)
+
+    let source = MatterConfigurationExporter.exportTOML(defaults: defaults)
+    let document = try SimpleTOMLParser.parse(source)
+
+    XCTAssertEqual(document.value(at: "quick_access", "play_sounds")?.boolValue, false)
+  }
+
   func testEnsureConfigExistsDoesNotOverwriteExistingFile() throws {
     let homeDirectory = temporaryHomeDirectory()
     defer { try? FileManager.default.removeItem(at: homeDirectory) }

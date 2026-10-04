@@ -10,6 +10,7 @@ import SwiftUI
 struct QuickAccessSettingsView: View {
   @ObservedObject private var manager = QuickAccessManager.shared
   @ObservedObject private var trackpadSwipeModeStore = QuickAccessTrackpadSwipeModeStore.shared
+  @AppStorage(PreferencesKeys.quickAccessPlaySounds) private var playSounds = true
 
   @State private var positionIsLeft: Bool = false
 
@@ -74,6 +75,11 @@ struct QuickAccessSettingsView: View {
           .frame(width: 150, alignment: .trailing)
         }
 
+        SettingRow(icon: "speaker.wave.2", title: L10n.PreferencesQuickAccess.soundEffectsTitle, description: L10n.PreferencesQuickAccess.soundEffectsDescription) {
+          Toggle("", isOn: $playSounds)
+            .labelsHidden()
+        }
+
         if manager.autoDismissEnabled {
           HStack(spacing: 12) {
             Image(systemName: "clock")
@@ -129,7 +135,7 @@ struct QuickAccessSettingsView: View {
       }
 
       if manager.twoFingerSwipeToDismissEnabled {
-        Section(L10n.PreferencesQuickAccess.trackpadSwipeModeTitle) {
+        Section(L10n.PreferencesQuickAccess.swipeActionsSection) {
           SettingRow(
             icon: "arrow.left.arrow.right",
             title: L10n.PreferencesQuickAccess.trackpadSwipeModeTitle,

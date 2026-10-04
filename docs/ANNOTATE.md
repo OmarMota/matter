@@ -68,6 +68,7 @@ The `.accessory` activation-policy revert is deferred to a later runloop turn (s
 - `ArrowGeometry` (`Models/AnnotateAnnotationItem.swift`): `ArrowStyle` = straight / curvedRight / curvedLeft; `ArrowType` = classic / tapered / outlined.
 - Double-sided heads: `ArrowEndpointStyle` `startHead` / `endHead` (commit `b299bad`); applies to `.classic` — tapered/outlined bake the head into the body.
 - Figma-style endpoint dragging for arrows + lines (commit `22766cb`).
+- Curved arrows expose an external Bezier control-point handle while a single arrow is selected with the Selection tool. Dashed guides connect the handle to both endpoints; dragging it changes curvature without moving endpoints, clamps to the active drawing bounds, and synchronizes `curvedLeft` / `curvedRight` when it crosses the endpoint chord. Endpoint drags preserve the curve's normalized shape, straight arrows expose no control handle, and the existing persisted `controlPoint` field requires no schema migration.
 
 ## Blur / Pixelate
 
@@ -77,7 +78,7 @@ The `.accessory` activation-policy revert is deferred to a later runloop turn (s
 
 ## Spotlight
 
-- `AnnotateSpotlightCompositor` — dim-with-holes compositing via transparency layers + clear blend mode; overlapping regions union.
+- `AnnotateSpotlightCompositor` — dim-with-holes compositing via transparency layers + clear blend mode; overlapping regions union. Each spotlight can optionally draw a rectangle-style border using its stroke color, width, corner radius, and line style; the border is transparent by default and stays below regular annotations. Choosing `None` is a Spotlight-local opt-out, even when shared tool defaults are enabled.
 - Single global dim opacity clamped 0.1–0.9 (default 0.5), sourced from first committed region.
 
 ## Counter, Highlighter, Watermark, Crop
@@ -157,7 +158,8 @@ source image.
 
 ## Bottom Bar
 
-- Left: zoom picker + mode segmented toggle (annotate/mockup/preview).
+- Left: quiet Liquid Glass zoom picker + mode segmented toggle (annotate/mockup/preview), both at
+  the shared 28pt bottom-bar control height; the neutral active glass keeps focus on the canvas.
 - Center: drag handle (compacts when tight).
 - Right: new window, share (`NSSharingServicePicker`), cloud upload, pin (⌃⌘P), copy&close (⌘⇧C), delete (confirm; clears history record + sidecar + QA card, trashes file).
 - Cloud button gated by `CloudManager.shared.isConfigured && QuickAccessActionConfigurationStore.shared.isEnabled(.uploadToCloud)`; ⌘U posts `annotateCloudUpload`; overwrite confirmation when item has a `cloudKey` and is stale. Note: commit `dd4ccd5` removed only the after-capture auto-upload preference — manual uploads here stay.
@@ -179,7 +181,7 @@ flowchart TD
     B --> C["InlineAreaAnnotateCoordinator.start -> InlineAreaAnnotatePanel per display (.screenSaver)"]
     C --> D["Phase selecting: drag rect"]
     D --> E["Phase annotating: canvas + toolbar + quick properties + action rail"]
-    E --> F["Space-drag move / 8 resize handles (annotations preserved via offset)"]
+    E --> F["Space-drag move / resize handles / curved-arrow control handle (annotations preserved via offset)"]
     E --> G["Pin: save + open pinned window"]
     E --> H{"Finish"}
     H -->|⌘S / Enter / Done| I["AnnotateExporter.renderFinalImage"]

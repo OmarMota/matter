@@ -12,6 +12,14 @@ import SwiftUI
 struct MatterOnboardingPermissionsView: View {
   @ObservedObject var state: MatterOnboardingState
 
+  /// Height of the per-row grant button. The frame and the shape both derive from it.
+  static let grantButtonHeight: CGFloat = 32
+  /// Grant button shape. A labelled action, so it is a pill; the pill derives its own radius
+  /// from the button's height, so the frame and the shape cannot drift.
+  static var grantButtonShape: Capsule {
+    Capsule(style: .continuous)
+  }
+
   @ObservedObject private var screenCaptureManager = ScreenCaptureManager.shared
   @ObservedObject private var identityManager = AppIdentityManager.shared
   private let fileAccessManager = SandboxFileAccessManager.shared
@@ -160,10 +168,10 @@ struct MatterOnboardingPermissionsView: View {
     .padding(MatterSpace.xxl)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(
-      RoundedRectangle(cornerRadius: MatterRadius.card + 2, style: .continuous)
+      Radius.rect(MatterRadius.card)
         .fill(Color.white.opacity(0.035))
         .overlay(
-          RoundedRectangle(cornerRadius: MatterRadius.card + 2, style: .continuous)
+          Radius.rect(MatterRadius.card)
             .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
         )
     )
@@ -208,16 +216,12 @@ struct MatterOnboardingPermissionsView: View {
   private func startProbeTimer() {
     stopProbeTimer()
     guard !screenCaptureManager.hasPermission else { return }
-    probeTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak screenCaptureManager] timer in
-      guard let screenCaptureManager else {
-        timer.invalidate()
-        return
-      }
-      if screenCaptureManager.hasPermission {
-        timer.invalidate()
-        return
-      }
+    probeTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { _ in
       Task { @MainActor in
+        if screenCaptureManager.hasPermission {
+          stopProbeTimer()
+          return
+        }
         await refreshPermissions()
       }
     }
@@ -283,17 +287,19 @@ private struct PermissionCard: View {
             .foregroundStyle(MatterGlassInk.body)
         }
       } else {
+        let shape = MatterOnboardingPermissionsView.grantButtonShape
+
         Button(action: onAction) {
           Text(actionTitle)
             .font(.system(size: MatterOnboardingType.body, weight: .semibold))
             .foregroundStyle(MatterGlassInk.primary)
             .padding(.horizontal, MatterSpace.xl)
-            .frame(height: 32)
+            .frame(height: MatterOnboardingPermissionsView.grantButtonHeight)
             .background(
-              RoundedRectangle(cornerRadius: MatterRadius.control, style: .continuous)
+              shape
                 .fill(Color.white.opacity(0.14))
                 .overlay(
-                  RoundedRectangle(cornerRadius: MatterRadius.control, style: .continuous)
+                  shape
                     .strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5)
                 )
             )
@@ -304,10 +310,10 @@ private struct PermissionCard: View {
     .padding(MatterSpace.xxl)
     .frame(maxWidth: .infinity, minHeight: 250, alignment: .topLeading)
     .background(
-      RoundedRectangle(cornerRadius: MatterRadius.card + 2, style: .continuous)
+      Radius.rect(MatterRadius.card)
         .fill(Color.white.opacity(0.05))
         .overlay(
-          RoundedRectangle(cornerRadius: MatterRadius.card + 2, style: .continuous)
+          Radius.rect(MatterRadius.card)
             .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
         )
     )
@@ -339,7 +345,7 @@ private struct PrivacyPromise: View {
         .foregroundStyle(MatterGlassInk.body)
         .frame(width: 26, height: 26)
         .background(
-          RoundedRectangle(cornerRadius: 7, style: .continuous)
+          Radius.rect(Radius.tile)
             .fill(Color.white.opacity(0.10))
         )
 

@@ -1,2 +1,3 @@
 "NSMicrophoneUsageDescription" = "Matter benötigt Mikrofonzugriff, um Audio mit Ihren Bildschirmaufnahmen aufzunehmen.";
+"NSCameraUsageDescription" = "Matter benötigt Kamerazugriff, um Ihren Bildschirmaufnahmen ein Kamerabild hinzuzufügen.";
 "NSScreenCaptureUsageDescription" = "Matter benötigt die Berechtigung zur Bildschirmaufzeichnung, um Screenshots aufzunehmen und Ihren Bildschirm aufzuzeichnen.";

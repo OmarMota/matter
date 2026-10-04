@@ -53,7 +53,11 @@ By default it writes `AppIcon.appiconset` next to the input `.icon` package. To 
 ### Development Build
 
 ```bash
-xcodebuild -project Matter.xcodeproj -scheme Matter -configuration Debug build
+xcodebuild -project Matter.xcodeproj \
+  -scheme Matter \
+  -configuration Debug \
+  -destination "platform=macOS,arch=$(uname -m)" \
+  build
 ```
 
 Output: `~/Library/Developer/Xcode/DerivedData/Matter-*/Build/Products/Debug/Matter.app`
