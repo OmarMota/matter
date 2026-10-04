@@ -90,6 +90,8 @@ struct MatterDeepLinkHandler {
       NSApp.activate(ignoringOtherApps: true)
     case .openBase:
       BaseWindowController.shared.toggle()
+    case .openStudio(let url):
+      StudioWindowController.shared.show(url: url)
     case .openHistory:
       HistoryFloatingManager.shared.toggle()
     case .showShortcuts:
@@ -125,6 +127,7 @@ enum MatterDeepLinkAction: Equatable {
   case openCombine([URL])
   case openVideoEditor
   case openBase
+  case openStudio(URL?)
   case openHistory
   case showShortcuts
   case openSettings(PreferencesTab?)
@@ -177,6 +180,8 @@ enum MatterDeepLinkAction: Equatable {
       self = .openBase
     case "open/liquid-glass-playground", "open/liquid-glass-preview", "open/liquid-glass", "liquid-glass-playground", "liquid-glass":
       self = .openLiquidGlassPlayground
+    case "studio", "open/studio", "browser-studio":
+      self = .openStudio(components?.queryItems?.first { $0.name == "url" }?.value.flatMap(StudioState.url(from:)))
     case "open/history", "history", "capture-history":
       self = .openHistory
     case "show/shortcuts", "shortcuts", "keyboard-shortcuts", "show-shortcuts":
@@ -211,6 +216,7 @@ enum MatterDeepLinkAction: Equatable {
     case .openCombine(let fileURLs): return "openCombine(\(fileURLs.count))"
     case .openVideoEditor: return "openVideoEditor"
     case .openBase: return "openBase"
+    case .openStudio: return "openStudio"
     case .openHistory: return "openHistory"
     case .showShortcuts: return "showShortcuts"
     case .openSettings(let tab): return "openSettings(\(String(describing: tab)))"

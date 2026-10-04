@@ -702,6 +702,17 @@ final class AppStatusBarController: ObservableObject {
       item.isEnabled = true
       return item
 
+    case .browserStudio:
+      let item = NSMenuItem(
+        title: "Browser Studio…",
+        action: #selector(browserStudioAction),
+        keyEquivalent: ""
+      )
+      item.target = self
+      item.image = NSImage(systemSymbolName: "play.rectangle", accessibilityDescription: nil)
+      item.isEnabled = true
+      return item
+
     case .compressPDF:
       let item = NSMenuItem(
         title: "Compress PDF…",
@@ -841,6 +852,11 @@ final class AppStatusBarController: ObservableObject {
   @objc private func editFileAction() {
     logMenuAction("editFile")
     MediaOpenRouter.presentOpenPanel()
+  }
+
+  @objc private func browserStudioAction() {
+    logMenuAction("browserStudio")
+    StudioWindowController.shared.show()
   }
 
   @objc private func compressPDFAction() {

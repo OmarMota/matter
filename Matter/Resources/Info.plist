@@ -64,6 +64,14 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<!-- Browser Studio loads any page, including http://localhost dev servers. -->
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Matter needs microphone access to record audio with your screen recordings.</string>
 	<key>NSCameraUsageDescription</key>

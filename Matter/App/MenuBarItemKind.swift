@@ -41,6 +41,7 @@ enum MenuBarItemKind: String, CaseIterable {
   case combineImages
   case editVideo
   case editFile
+  case browserStudio
   case compressPDF
   case openBase
   case openHistory
@@ -54,7 +55,7 @@ enum MenuBarItemKind: String, CaseIterable {
       return .capture
     case .recordScreen, .recordApplication:
       return .recording
-    case .openAnnotate, .combineImages, .editVideo, .editFile, .compressPDF, .openBase, .openHistory, .shortcutList:
+    case .openAnnotate, .combineImages, .editVideo, .editFile, .browserStudio, .compressPDF, .openBase, .openHistory, .shortcutList:
       return .tools
     }
   }
@@ -84,6 +85,7 @@ enum MenuBarItemKind: String, CaseIterable {
     case .combineImages: return L10n.Combine.open
     case .editVideo: return L10n.Menu.editVideo
     case .editFile: return "Edit a File…"
+    case .browserStudio: return "Browser Studio…"
     case .compressPDF: return "Compress PDF…"
     case .openBase: return "Open Matter"
     case .openHistory: return L10n.Actions.openHistory
@@ -110,6 +112,7 @@ enum MenuBarItemKind: String, CaseIterable {
     case .combineImages: return "rectangle.3.group"
     case .editVideo: return "film"
     case .editFile: return "square.and.pencil"
+    case .browserStudio: return "play.rectangle"
     case .compressPDF: return "doc.zipper"
     case .openBase: return "square.grid.2x2"
     case .openHistory: return "clock.arrow.circlepath"
