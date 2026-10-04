@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Matter needs microphone access to record audio with your screen recordings.";
+"NSScreenCaptureUsageDescription" = "Matter needs screen recording permission to capture screenshots and record your screen.";

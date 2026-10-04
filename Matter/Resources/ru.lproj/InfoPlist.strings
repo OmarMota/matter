@@ -1,0 +1,2 @@
+"NSMicrophoneUsageDescription" = "Matter требуется доступ к микрофону для записи звука вместе с записями экрана.";
+"NSScreenCaptureUsageDescription" = "Matter требуется разрешение на запись экрана, чтобы делать снимки экрана и записывать ваш экран.";

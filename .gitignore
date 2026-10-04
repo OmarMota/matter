@@ -1,0 +1,19 @@
+.claude
+.agents
+.agent1
+
+sparkle_private_key.pem
+
+# Packages/**/*.build
+.build
+/build
+
+/tmp/
+
+# Secrets - never commit
+Matter/Config/Secrets.xcconfig
+*.xcuserstate
+
+/plans
+
+.codex
