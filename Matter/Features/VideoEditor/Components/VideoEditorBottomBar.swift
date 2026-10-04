@@ -13,49 +13,58 @@ struct VideoEditorBottomBar: View {
   var onCancel: () -> Void
   var onConvert: () -> Void
 
+  @State private var expandedSettingsTab: VideoEditorExportSettingsTab?
+
   var body: some View {
     VStack(spacing: 0) {
       Divider()
 
-      HStack(spacing: 12) {
-        Button(L10n.Common.cancel, action: onCancel)
-          .buttonStyle(.bordered)
+      VStack(spacing: 0) {
+        // Settings drawer — expands above the pill row. It renders OUTSIDE the row's
+        // glass group: a conditional insert inside a `GlassEffectContainer` re-composites
+        // the merged glass pass and erases the sibling buttons' labels during the animation.
+        // Top gap matches the row's bottom padding so the block is vertically balanced.
+        if let settingsTab = expandedSettingsTab {
+          VideoEditorExportSettingsDrawer(
+            state: state,
+            tab: settingsTab,
+            onClose: {
+              withAnimation(LiquidGlassTokens.settleSpring) {
+                expandedSettingsTab = nil
+              }
+            }
+          )
+          .padding(.horizontal, WindowSpacingConfiguration.default.toolbarHPadding)
+          .padding(.top, 12)
+          .transition(
+            .opacity
+              .combined(with: .move(edge: .bottom))
+          )
+        }
 
-        Spacer()
+        HStack(spacing: 12) {
+          // Cancel button (left)
+          Button(L10n.Common.cancel, action: onCancel)
+            .buttonStyle(.liquidGlass(emphasis: .secondary, capsule: true))
 
-        Button(primaryActionTitle, action: onConvert)
-          .buttonStyle(.borderedProminent)
-          .keyboardShortcut("s", modifiers: [.command])
+          // Export settings pills (Quality / Dimensions / Audio for video,
+          // Dimensions / GIF Info for GIF) — each toggles its drawer section.
+          VideoEditorExportSettingsBar(state: state, expandedTab: $expandedSettingsTab)
+
+          Spacer()
+
+          // Primary action button (right) - always enabled
+          Button(primaryActionTitle, action: onConvert)
+            .buttonStyle(.liquidGlass(emphasis: .primary, capsule: true))
+            .keyboardShortcut("s", modifiers: [.command])
+        }
+        .padding(.horizontal, WindowSpacingConfiguration.default.toolbarHPadding)
+        .padding(.vertical, 12)
+        // One effect container for the row, so the glass is evaluated in a single pass.
+        // Stable content only — the drawer stays outside it (see comment above).
+        .liquidGlassGroup(spacing: Spacing.sm)
       }
-      .padding(.horizontal, WindowSpacingConfiguration.default.toolbarHPadding)
-      .padding(.vertical, 12)
     }
-  }
-}
-
-// MARK: - VideoEditorBottomBarButton
-
-struct VideoEditorBottomBarButton: View {
-  let icon: String
-  let tooltip: String
-  let action: () -> Void
-
-  @State private var isHovering = false
-
-  var body: some View {
-    Button(action: action) {
-      Image(systemName: icon)
-        .font(.system(size: 14))
-        .foregroundColor(.primary)
-        .frame(width: 28, height: 28)
-        .background(
-          RoundedRectangle(cornerRadius: 6)
-            .fill(isHovering ? Color.primary.opacity(0.15) : Color.clear)
-        )
-    }
-    .buttonStyle(.plain)
-    .onHover { isHovering = $0 }
-    .help(tooltip)
   }
 }
 

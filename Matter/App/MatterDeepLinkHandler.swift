@@ -55,6 +55,8 @@ struct MatterDeepLinkHandler {
       screenCaptureViewModel.captureArea()
     case .captureRepeatArea:
       screenCaptureViewModel.captureRepeatArea()
+    case .captureDelayed:
+      screenCaptureViewModel.captureDelayed()
     case .captureApplication:
       screenCaptureViewModel.captureApplication()
     case .captureActiveWindow:
@@ -94,6 +96,13 @@ struct MatterDeepLinkHandler {
       ShortcutOverlayManager.shared.toggle()
     case .openSettings(let tab):
       AppStatusBarController.shared.openPreferencesWindow(tab: tab)
+    case .openLiquidGlassPlayground:
+      #if DEBUG
+      LiquidGlassPlaygroundWindowController.shared.show()
+      NSApp.activate(ignoringOtherApps: true)
+      #else
+      DiagnosticLogger.shared.log(.info, .preferences, "Liquid Glass Playground is only available in debug builds.")
+      #endif
     }
   }
 }
@@ -102,6 +111,7 @@ enum MatterDeepLinkAction: Equatable {
   case captureFullscreen
   case captureArea
   case captureRepeatArea
+  case captureDelayed
   case captureApplication
   case captureActiveWindow
   case captureAreaAnnotate
@@ -118,6 +128,7 @@ enum MatterDeepLinkAction: Equatable {
   case openHistory
   case showShortcuts
   case openSettings(PreferencesTab?)
+  case openLiquidGlassPlayground
 
   init?(url: URL) {
     guard url.scheme?.lowercased() == "matter" else { return nil }
@@ -135,6 +146,8 @@ enum MatterDeepLinkAction: Equatable {
       self = .captureArea
     case "capture/repeat-area", "repeat-area", "capture-repeat-area", "screenshot/repeat-area":
       self = .captureRepeatArea
+    case "capture/delayed", "delayed-capture", "capture-delayed", "screenshot/delayed":
+      self = .captureDelayed
     case "capture/application", "capture/window", "application-capture", "window-capture", "screenshot/window":
       self = .captureApplication
     case "capture/active-window", "capture/focused-window", "active-window-capture",
@@ -162,6 +175,8 @@ enum MatterDeepLinkAction: Equatable {
       self = .openVideoEditor
     case "open/base", "base", "library", "open-base":
       self = .openBase
+    case "open/liquid-glass-playground", "open/liquid-glass-preview", "open/liquid-glass", "liquid-glass-playground", "liquid-glass":
+      self = .openLiquidGlassPlayground
     case "open/history", "history", "capture-history":
       self = .openHistory
     case "show/shortcuts", "shortcuts", "keyboard-shortcuts", "show-shortcuts":
@@ -182,6 +197,7 @@ enum MatterDeepLinkAction: Equatable {
     case .captureFullscreen: return "captureFullscreen"
     case .captureArea: return "captureArea"
     case .captureRepeatArea: return "captureRepeatArea"
+    case .captureDelayed: return "captureDelayed"
     case .captureApplication: return "captureApplication"
     case .captureActiveWindow: return "captureActiveWindow"
     case .captureAreaAnnotate: return "captureAreaAnnotate"
@@ -198,6 +214,7 @@ enum MatterDeepLinkAction: Equatable {
     case .openHistory: return "openHistory"
     case .showShortcuts: return "showShortcuts"
     case .openSettings(let tab): return "openSettings(\(String(describing: tab)))"
+    case .openLiquidGlassPlayground: return "openLiquidGlassPlayground"
     }
   }
 

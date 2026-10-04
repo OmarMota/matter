@@ -1,5 +1,5 @@
 //
-//  AboutSettingsView.swift
+//  PreferencesAboutSettingsView.swift
 //  Matter
 //
 
@@ -34,7 +34,7 @@ struct AboutSettingsView: View {
         .resizable()
         .aspectRatio(contentMode: .fit)
         .frame(width: 96, height: 96)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous)) // radius-lint:allow — clips the app icon bitmap; matches the icon's own corner
         .shadow(color: Color.black.opacity(0.18), radius: 14, x: 0, y: 6)
 
       VStack(spacing: 3) {
@@ -47,6 +47,12 @@ struct AboutSettingsView: View {
           .multilineTextAlignment(.center)
           .frame(maxWidth: 420)
       }
+
+      Text(appVersion)
+        .font(.system(size: 11))
+        .foregroundStyle(Color.secondary)
+        .textSelection(.enabled)
+      .padding(.top, 6)
     }
     .padding(.bottom, 4)
   }

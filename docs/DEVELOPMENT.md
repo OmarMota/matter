@@ -26,7 +26,11 @@ Build and run with `Cmd+R`.
 ## Build from the terminal
 
 ```bash
-xcodebuild -project Matter.xcodeproj -scheme Matter -configuration Debug build
+xcodebuild -project Matter.xcodeproj \
+  -scheme Matter \
+  -configuration Debug \
+  -destination "platform=macOS,arch=$(uname -m)" \
+  build
 ```
 
 Output: `~/Library/Developer/Xcode/DerivedData/Matter-*/Build/Products/Debug/Matter.app`
@@ -41,6 +45,8 @@ The script builds the Debug app at
 `.build/xcode-derived-data/Build/Products/Debug/Matter Debug.app`. This local
 build uses app name `Matter Debug` and bundle ID `com.omarmootamri.matter.debug`
 so macOS Privacy permissions stay separate from the published `Matter` app.
+The helper targets the host architecture explicitly to avoid Xcode's multiple-
+destination warning; set `DESTINATION` to override it when needed.
 
 Reset local Debug permissions with:
 
@@ -60,7 +66,11 @@ Unit tests live in `MatterTests/`, a peer folder of `Matter/`. Keep XCTest files
 there so they belong to the `MatterTests` target instead of the app target.
 
 ```bash
-xcodebuild test -project Matter.xcodeproj -scheme Matter -configuration Debug
+xcodebuild test \
+  -project Matter.xcodeproj \
+  -scheme Matter \
+  -configuration Debug \
+  -destination "platform=macOS,arch=$(uname -m)"
 ```
 
 The shared `Matter` scheme uses `Matter.xctestplan`, which includes the

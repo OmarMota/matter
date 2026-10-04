@@ -2,9 +2,9 @@ name: CI Build Check
 
 on:
   push:
-    branches: [master]
+    branches: [master, beta]
   pull_request:
-    branches: [master]
+    branches: [master, beta]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -34,6 +34,8 @@ jobs:
         env:
           # The following tests crash on GitHub Actions macOS runners (Swift concurrency /
           # headless CGS), so they are skipped in CI and run locally instead.
+          # The timeline suites also abort intermittently on the headless runner with a
+          # malloc error; they remain covered by local CI.
           MATTER_CI_SKIP_TESTS: |
             MatterTests/GoogleDriveTests
             MatterTests/DatabaseManagerTests
@@ -53,7 +55,11 @@ jobs:
             MatterTests/SandboxOffDataMigrationServiceTests
             MatterTests/AppStatusBarControllerTests
             MatterTests/RecordingAudioLevelMeterTests
+            MatterTests/RecordingToolbarInteractionTests/testRecordButton_dispatchesFromPaddedSurface
             MatterTests/RecordingToolbarWindowTests/testShowRecordingStatusBar_alreadyVisibleWindow_enablesBackgroundDragging
+            MatterTests/RecordingToolbarWindowTests/testShowRecordingStatusBar_reportsAnnotateButtonCenterInHostingWindow
+            MatterTests/RecordingToolbarWindowTests/testAnnotationPopover_centersOnReportedAnnotateButton
+            MatterTests/S3MultipartUploaderTests/testMultipartUpload_abortsOnFailure
             MatterTests/CaptureViewModelTests/testHiddenWindowSession_restore_postsSyntheticMouseMovedEvent
             MatterTests/AnnotateCreationTests/testCanExtractTextRequiresNormalAnnotateSourceImage
             MatterTests/AnnotateExportSaveTests/testCopyToClipboardRunsWithoutCrashing
@@ -80,6 +86,10 @@ jobs:
             MatterTests/HotkeyUnregistrationTests
             MatterTests/RecordingSessionShortcutGatingTests
             MatterTests/RecordingSessionHotkeyRegistrationTests
+            MatterTests/MatterOnboardingStateTests/testStep2ScreenRecordingWorkflow
+            MatterTests/VideoEditorSessionStoreTests/testEditorHostingReplay_preservesFinalZoomAndSpeedValues
+            MatterTests/VideoEditorTimelineViewportTests
+            MatterTests/VideoEditorTimelineScrollCatcherTests
         run: |
           set -euo pipefail
           mkdir -p build

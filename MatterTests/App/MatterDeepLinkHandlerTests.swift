@@ -15,6 +15,7 @@ final class MatterDeepLinkHandlerTests: XCTestCase {
       ("matter://capture/fullscreen", .captureFullscreen),
       ("matter://capture/area", .captureArea),
       ("matter://capture/repeat-area", .captureRepeatArea),
+      ("matter://capture/delayed", .captureDelayed),
       ("matter://capture/application", .captureApplication),
       ("matter://capture/area-annotate", .captureAreaAnnotate),
       ("matter://capture/scrolling", .captureScrolling),

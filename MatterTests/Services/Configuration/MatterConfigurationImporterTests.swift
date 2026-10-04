@@ -10,6 +10,17 @@ import XCTest
 
 @MainActor
 final class MatterConfigurationImporterTests: XCTestCase {
+  func testImportingDefaultDocumentResetsDelayedCaptureCountdown() {
+    let defaults = UserDefaultsFactory.make()
+    defaults.set(10, forKey: PreferencesKeys.screenshotDelayedCaptureSeconds)
+
+    let source = MatterConfigurationDefaultDocument.toml()
+    let result = MatterConfigurationImporter.importTOML(source, defaults: defaults)
+
+    XCTAssertFalse(result.hasErrors)
+    XCTAssertEqual(defaults.integer(forKey: PreferencesKeys.screenshotDelayedCaptureSeconds), 3)
+  }
+
   func testImportAppliesCaptureAndRecordingSettingsToProvidedDefaults() {
     let defaults = UserDefaultsFactory.make()
     let source = """
@@ -30,6 +41,36 @@ final class MatterConfigurationImporterTests: XCTestCase {
     XCTAssertEqual(defaults.string(forKey: PreferencesKeys.screenshotFormat), "webp")
     XCTAssertEqual(defaults.object(forKey: PreferencesKeys.screenshotShowCursor) as? Bool, true)
     XCTAssertEqual(defaults.object(forKey: PreferencesKeys.recordingFPS) as? Int, 60)
+  }
+
+  func testImportAppliesRecordingMaxResolution() {
+    let defaults = UserDefaultsFactory.make()
+    let source = """
+    schema_version = 1
+
+    [recording]
+    max_resolution = "fhd1080"
+    """
+
+    let result = MatterConfigurationImporter.importTOML(source, defaults: defaults)
+
+    XCTAssertFalse(result.hasErrors)
+    XCTAssertEqual(defaults.string(forKey: PreferencesKeys.recordingMaxResolution), "fhd1080")
+  }
+
+  func testImportRejectsInvalidRecordingMaxResolution() {
+    let defaults = UserDefaultsFactory.make()
+    let source = """
+    schema_version = 1
+
+    [recording]
+    max_resolution = "8k"
+    """
+
+    let result = MatterConfigurationImporter.importTOML(source, defaults: defaults)
+
+    XCTAssertTrue(result.hasErrors)
+    XCTAssertNil(defaults.string(forKey: PreferencesKeys.recordingMaxResolution))
   }
 
   func testImportRejectsUnsupportedSchemaBeforeMutatingDefaults() {
@@ -311,6 +352,7 @@ final class MatterConfigurationImporterTests: XCTestCase {
 
     [capture.screenshot]
     freeze_area = true
+    delayed_capture_seconds = 5
     show_selection_area_overlay = false
     reverse_magnifier_zoom_direction = true
     show_magnifier_by_default = true
@@ -324,6 +366,7 @@ final class MatterConfigurationImporterTests: XCTestCase {
     remember_last_tool = true
 
     [quick_access]
+    play_sounds = false
     trackpad_swipe_mode = "natural"
     swipe_left_action = "pinToScreen"
     swipe_right_action = "none"
@@ -340,6 +383,7 @@ final class MatterConfigurationImporterTests: XCTestCase {
     
     // capture.screenshot
     XCTAssertEqual(defaults.object(forKey: PreferencesKeys.screenshotFreezeArea) as? Bool, true)
+    XCTAssertEqual(defaults.object(forKey: PreferencesKeys.screenshotDelayedCaptureSeconds) as? Int, 5)
     XCTAssertEqual(defaults.object(forKey: PreferencesKeys.screenshotShowSelectionAreaOverlay) as? Bool, false)
     XCTAssertEqual(defaults.object(forKey: PreferencesKeys.screenshotReverseMagnifierZoomDirection) as? Bool, true)
     XCTAssertEqual(defaults.object(forKey: PreferencesKeys.screenshotShowMagnifierByDefault) as? Bool, true)
@@ -353,6 +397,7 @@ final class MatterConfigurationImporterTests: XCTestCase {
     XCTAssertEqual(defaults.object(forKey: PreferencesKeys.annotateRememberLastTool) as? Bool, true)
     
     // quick access
+    XCTAssertEqual(defaults.object(forKey: PreferencesKeys.quickAccessPlaySounds) as? Bool, false)
     XCTAssertEqual(QuickAccessTrackpadSwipeModeStore.shared.mode, .natural)
     XCTAssertEqual(QuickAccessSwipeActionStore.shared.swipeLeftAction, .pinToScreen)
     XCTAssertNil(QuickAccessSwipeActionStore.shared.swipeRightAction)

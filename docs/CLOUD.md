@@ -2,7 +2,7 @@
 
 Bring-your-own-storage cloud uploads for captures: AWS S3, Cloudflare R2, Google Drive. No Matter servers, no telemetry — files go straight from the Mac to the user's bucket/drive.
 
-Verified against `Matter/Services/Cloud/`, `Matter/Features/Preferences/Components/PreferencesCloud*.swift`, and upload call sites at HEAD (`v1.32.0-beta.10`).
+Verified against `Matter/Services/Cloud/`, `Matter/Features/Preferences/Components/PreferencesCloud*.swift`, and upload call sites at HEAD (`v2.1.0-beta.1`).
 
 ## Current state (as of `dd4ccd5`)
 

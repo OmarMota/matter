@@ -46,6 +46,7 @@ nonisolated enum L10n {
     ("gif.", "Recording"),
     ("keystroke-position.", "Recording"),
     ("microphone.", "Recording"),
+    ("camera.", "Recording"),
     ("recording.", "Recording"),
     ("recording-annotation.", "Recording"),
     ("recording-toolbar.", "Recording"),
@@ -104,7 +105,7 @@ nonisolated enum L10n {
     _ key: String,
     defaultValue: String,
     localeIdentifier: String,
-    comment: String
+    comment _: String
   ) -> String {
     let lookupBundle = bundle(for: localeIdentifier)
     return lookupBundle.localizedString(
@@ -304,6 +305,7 @@ nonisolated enum L10n {
     static func logRetentionDescription(_ days: Int) -> String {
       PreferencesGeneral.logRetentionDescription(days)
     }
+
     static let openFolderButton = PreferencesGeneral.openFolderButton
     static let calculating = PreferencesGeneral.calculating
     static let noLogs = PreferencesGeneral.noLogs
@@ -425,6 +427,7 @@ nonisolated enum L10n {
         time
       )
     }
+
     static func configSyncSyncedDescription(_ time: String) -> String {
       format(
         "preferences-advanced.config-sync-synced-description",
@@ -433,6 +436,7 @@ nonisolated enum L10n {
         time
       )
     }
+
     static let configAccessWarningTitle = string(
       "preferences-advanced.config-access-warning-title",
       defaultValue: "Config folder access needed",
@@ -446,6 +450,7 @@ nonisolated enum L10n {
         path
       )
     }
+
     static let grantConfigAccessButton = string(
       "preferences-advanced.grant-config-access-button",
       defaultValue: "Grant Access",
@@ -470,16 +475,6 @@ nonisolated enum L10n {
       "preferences-advanced.open-config-succeeded",
       defaultValue: "config.toml opened.",
       comment: "Toast shown after config.toml is opened"
-    )
-    static let configSyncing = string(
-      "preferences-advanced.config-syncing",
-      defaultValue: "Syncing config.toml...",
-      comment: "Toast shown while Matter syncs current settings into config.toml"
-    )
-    static let configSynced = string(
-      "preferences-advanced.config-synced",
-      defaultValue: "config.toml synced.",
-      comment: "Toast shown after Matter syncs current settings into config.toml"
     )
     static let configSyncNeedsConfirmation = string(
       "preferences-advanced.config-sync-needs-confirmation",
@@ -549,6 +544,7 @@ nonisolated enum L10n {
         path
       )
     }
+
     static let configDirectoryPanelPrompt = string(
       "preferences-advanced.config-directory-panel-prompt",
       defaultValue: "Grant Access",
@@ -562,6 +558,7 @@ nonisolated enum L10n {
         path
       )
     }
+
     static func configDirectoryMismatch(_ path: String) -> String {
       format(
         "preferences-advanced.config-directory-mismatch",
@@ -570,6 +567,7 @@ nonisolated enum L10n {
         path
       )
     }
+
     static func exported(_ path: String) -> String {
       format(
         "preferences-advanced.exported",
@@ -578,38 +576,7 @@ nonisolated enum L10n {
         path
       )
     }
-    static func openedConfig(_ path: String) -> String {
-      format(
-        "preferences-advanced.opened-config",
-        defaultValue: "Opened config.toml from %@",
-        comment: "Config file opened success message",
-        path
-      )
-    }
-    static func configAccessGranted(_ path: String) -> String {
-      format(
-        "preferences-advanced.config-access-granted",
-        defaultValue: "Config folder access granted. config.toml is ready at %@",
-        comment: "Config folder access success message. %@ is the config file path.",
-        path
-      )
-    }
-    static func openConfigMissing(_ path: String) -> String {
-      format(
-        "preferences-advanced.open-config-missing",
-        defaultValue: "No config file exists at %@. Export a backup first, then open it here.",
-        comment: "Config file missing warning message",
-        path
-      )
-    }
-    static func openConfigFailed(_ path: String) -> String {
-      format(
-        "preferences-advanced.open-config-failed",
-        defaultValue: "macOS could not open %@.",
-        comment: "Config file open failure message",
-        path
-      )
-    }
+
     static let exportFailed = string(
       "preferences-advanced.export-failed",
       defaultValue: "Config export failed.",
@@ -643,6 +610,7 @@ nonisolated enum L10n {
         count
       )
     }
+
     static func imported(_ count: Int) -> String {
       format(
         "preferences-advanced.imported",
@@ -651,6 +619,7 @@ nonisolated enum L10n {
         count
       )
     }
+
     static func importedWithWarnings(_ count: Int, _ warningCount: Int) -> String {
       format(
         "preferences-advanced.imported-with-warnings",
@@ -672,6 +641,11 @@ nonisolated enum L10n {
       "action.capture-repeat-area",
       defaultValue: "Repeat Area Screenshot",
       comment: "Action title for repeating the last area screenshot"
+    )
+    static let captureDelayed = string(
+      "action.capture-delayed",
+      defaultValue: "Delayed Capture",
+      comment: "Action title for capturing an area after a countdown"
     )
     static let captureAreaAnnotate = string(
       "action.capture-area-annotate",
@@ -766,6 +740,15 @@ nonisolated enum L10n {
   }
 
   enum Menu {
+    static func delayedCapture(_ seconds: Int) -> String {
+      format(
+        "menu.delayed-capture",
+        defaultValue: "Delayed Capture (%ds)",
+        comment: "Status bar menu item title for Delayed Capture. %d is the countdown length in seconds.",
+        seconds
+      )
+    }
+
     static func stopRecording(_ duration: String) -> String {
       format(
         "menu.stop-recording",
@@ -814,36 +797,84 @@ nonisolated enum L10n {
 
   enum Combine {
     static let mode = string("combine.mode", defaultValue: "Combine mode", comment: "Label for combine mode picker")
-    static let autoStitch = string("combine.auto-stitch", defaultValue: "Auto Stitch", comment: "Automatic image stitching mode")
-    static let freeCanvas = string("combine.free-canvas", defaultValue: "Free Canvas", comment: "Free image arrangement mode")
-    static let arrangement = string("combine.arrangement", defaultValue: "Arrangement", comment: "Combine arrangement section title")
+    static let autoStitch = string(
+      "combine.auto-stitch",
+      defaultValue: "Auto Stitch",
+      comment: "Automatic image stitching mode"
+    )
+    static let freeCanvas = string(
+      "combine.free-canvas",
+      defaultValue: "Free Canvas",
+      comment: "Free image arrangement mode"
+    )
+    static let arrangement = string(
+      "combine.arrangement",
+      defaultValue: "Arrangement",
+      comment: "Combine arrangement section title"
+    )
     static let spacing = string("combine.spacing", defaultValue: "Spacing", comment: "Combine spacing section title")
     static let imageGap = string("combine.image-gap", defaultValue: "Image Gap", comment: "Gap between combined images")
     static let images = string("combine.images", defaultValue: "Images", comment: "Combined image list title")
     static func image(_ index: Int) -> String {
       format("combine.image-index", defaultValue: "Image %d", comment: "Combined image list item", index)
     }
-    static let moveEarlier = string("combine.move-earlier", defaultValue: "Move Earlier", comment: "Move combined image earlier")
-    static let moveLater = string("combine.move-later", defaultValue: "Move Later", comment: "Move combined image later")
+
+    static let moveEarlier = string(
+      "combine.move-earlier",
+      defaultValue: "Move Earlier",
+      comment: "Move combined image earlier"
+    )
+    static let moveLater = string(
+      "combine.move-later",
+      defaultValue: "Move Later",
+      comment: "Move combined image later"
+    )
     static let smart = string("combine.smart", defaultValue: "Smart", comment: "Smart combine direction")
-    static let horizontal = string("combine.horizontal", defaultValue: "Horizontal", comment: "Horizontal combine direction")
+    static let horizontal = string(
+      "combine.horizontal",
+      defaultValue: "Horizontal",
+      comment: "Horizontal combine direction"
+    )
     static let vertical = string("combine.vertical", defaultValue: "Vertical", comment: "Vertical combine direction")
     static let open = string("combine.open", defaultValue: "Combine Images", comment: "Open combine images action")
-    static let pickerTitle = string("combine.picker-title", defaultValue: "Choose Images to Combine", comment: "Combine image picker title")
-    static let pickerMessage = string("combine.picker-message", defaultValue: "Select two or more images.", comment: "Combine image picker message")
-    static let pickerConfirm = string("combine.picker-confirm", defaultValue: "Combine", comment: "Combine image picker confirmation")
-    static let saveTitle = string("combine.save-title", defaultValue: "Save Combined Image", comment: "Combine save dialog title")
-    static let saveMessage = string("combine.save-message", defaultValue: "Choose how to export the stitched result.", comment: "Combine save dialog message")
-    static let saveToFile = string("combine.save-to-file", defaultValue: "Save to File…", comment: "Save combined image to file")
-    static let copyToClipboard = string("combine.copy-to-clipboard", defaultValue: "Copy to Clipboard", comment: "Copy combined image to clipboard")
+    static let pickerTitle = string(
+      "combine.picker-title",
+      defaultValue: "Choose Images to Combine",
+      comment: "Combine image picker title"
+    )
+    static let pickerMessage = string(
+      "combine.picker-message",
+      defaultValue: "Select two or more images.",
+      comment: "Combine image picker message"
+    )
+    static let pickerConfirm = string(
+      "combine.picker-confirm",
+      defaultValue: "Combine",
+      comment: "Combine image picker confirmation"
+    )
+    static let saveTitle = string(
+      "combine.save-title",
+      defaultValue: "Save Combined Image",
+      comment: "Combine save dialog title"
+    )
+    static let saveMessage = string(
+      "combine.save-message",
+      defaultValue: "Choose how to export the stitched result.",
+      comment: "Combine save dialog message"
+    )
+    static let saveToFile = string(
+      "combine.save-to-file",
+      defaultValue: "Save to File…",
+      comment: "Save combined image to file"
+    )
+    static let copyToClipboard = string(
+      "combine.copy-to-clipboard",
+      defaultValue: "Copy to Clipboard",
+      comment: "Copy combined image to clipboard"
+    )
   }
 
   enum Common {
-    static let tryItOut = string(
-      "common.try-it-out",
-      defaultValue: "Try It Out",
-      comment: "Try it out button title"
-    )
     static let next = string(
       "common.next",
       defaultValue: "Next",
@@ -984,6 +1015,7 @@ nonisolated enum L10n {
       defaultValue: "Delete",
       comment: "Generic delete button title"
     )
+    static let delete = deleteAction
     static let overwrite = string(
       "common.overwrite",
       defaultValue: "Overwrite",
@@ -1013,6 +1045,11 @@ nonisolated enum L10n {
       "common.copy",
       defaultValue: "Copy",
       comment: "Generic copy button title"
+    )
+    static let edit = string(
+      "common.edit",
+      defaultValue: "Edit",
+      comment: "Generic edit button title"
     )
     static let open = string(
       "common.open",
@@ -1063,6 +1100,11 @@ nonisolated enum L10n {
       "common.size",
       defaultValue: "Size",
       comment: "Generic size field label"
+    )
+    static let scale = string(
+      "common.scale",
+      defaultValue: "Scale",
+      comment: "Generic scale field label"
     )
     static let format = string(
       "common.format",
@@ -1284,6 +1326,11 @@ nonisolated enum L10n {
       defaultValue: "Disabled",
       comment: "Generic disabled state label"
     )
+    static let options = string(
+      "common.options",
+      defaultValue: "Options",
+      comment: "Generic options menu title"
+    )
     static func withShortcut(_ title: String, _ shortcut: String) -> String {
       L10n.format(
         "common.with-shortcut",
@@ -1434,6 +1481,7 @@ nonisolated enum L10n {
         languageName
       )
     }
+
     static let languageApplyLater = string(
       "onboarding.language.apply-later",
       defaultValue: "Continue and Apply on Finish",
@@ -1752,8 +1800,7 @@ nonisolated enum L10n {
       comment: "Primary action on onboarding completion screen"
     )
 
-
-    // Action bar & hints
+    /// Action bar & hints
     static let actionSkip = string(
       "onboarding.action.skip",
       defaultValue: "Skip",
@@ -1785,7 +1832,7 @@ nonisolated enum L10n {
       comment: "Hint arrow pointing to continue button when step completed"
     )
 
-    // Chrome
+    /// Chrome
     static let chromeCloseAccessibility = string(
       "onboarding.chrome.close-accessibility",
       defaultValue: "Close onboarding",
@@ -1815,6 +1862,7 @@ nonisolated enum L10n {
         total
       )
     }
+
     static let demoOverline = string(
       "onboarding.demo.overline",
       defaultValue: "Interactive Demo",
@@ -1826,7 +1874,7 @@ nonisolated enum L10n {
       comment: "Tooltip for interactive simulation prompt card"
     )
 
-    // Step 1: Capture
+    /// Step 1: Capture
     static let stepCaptureShortTitle = string(
       "onboarding.step.capture.short-title",
       defaultValue: "Capture",
@@ -1868,7 +1916,7 @@ nonisolated enum L10n {
       comment: "Simulation prompt for Step 1 annotate window open"
     )
 
-    // Step 2: Recording
+    /// Step 2: Recording
     static let stepRecordingShortTitle = string(
       "onboarding.step.recording.short-title",
       defaultValue: "Recording",
@@ -1907,6 +1955,7 @@ nonisolated enum L10n {
         seconds
       )
     }
+
     static let stepRecordingPromptFloating = string(
       "onboarding.step.recording.prompt-floating",
       defaultValue: "Video in Quick Access! Click card or tap here to open Video Editor.",
@@ -1918,7 +1967,7 @@ nonisolated enum L10n {
       comment: "Simulation prompt for Step 2 video editor open"
     )
 
-    // Step 3: Shortcuts
+    /// Step 3: Shortcuts
     static let stepShortcutsShortTitle = string(
       "onboarding.step.shortcuts.short-title",
       defaultValue: "Shortcuts",
@@ -1950,7 +1999,7 @@ nonisolated enum L10n {
       comment: "Simulation prompt for Step 3 conflicts resolved"
     )
 
-    // Step 4: Permissions
+    /// Step 4: Permissions
     static let stepPermissionsShortTitle = string(
       "onboarding.step.permissions.short-title",
       defaultValue: "Permissions",
@@ -1972,7 +2021,7 @@ nonisolated enum L10n {
       comment: "Tip footer for Step 4 Permissions"
     )
 
-    // Challenges
+    /// Challenges
     static let challengeSelectArea = string(
       "onboarding.challenge.select-area",
       defaultValue: "Select an area on the screen.",
@@ -2039,7 +2088,7 @@ nonisolated enum L10n {
       comment: "Challenge label for grantAccessibility"
     )
 
-    // Permissions Grid & Assurances
+    /// Permissions Grid & Assurances
     static let permissionsAdjustAnytime = string(
       "onboarding.permissions.adjust-anytime",
       defaultValue: "Take them all or take some — you can adjust permissions in System Settings anytime.",
@@ -2171,7 +2220,7 @@ nonisolated enum L10n {
       comment: "Detail for revocable permissions guarantee"
     )
 
-    // Completion Card
+    /// Completion Card
     static let completionCardOverline = string(
       "onboarding.completion.card-overline",
       defaultValue: "SETUP COMPLETE",
@@ -2253,7 +2302,7 @@ nonisolated enum L10n {
       comment: "Hint for escaping back to previous steps from completion screen"
     )
 
-    // Interactive Mockups
+    /// Interactive Mockups
     static let mockPressToCapture = string(
       "onboarding.mock.press-to-capture",
       defaultValue: "Press ⇧⌘4 or Click to Capture",
@@ -2312,6 +2361,7 @@ nonisolated enum L10n {
         mode
       )
     }
+
     static let mockPortableConfig = string(
       "onboarding.mock.portable-config",
       defaultValue: "Portable plaintext settings",
@@ -2382,7 +2432,6 @@ nonisolated enum L10n {
       defaultValue: "Done",
       comment: "Done button in mock system settings window"
     )
-
   }
 
   enum ShortcutOverlay {
@@ -2444,6 +2493,7 @@ nonisolated enum L10n {
         shortcut
       )
     }
+
     static func applicationRecording(_ shortcut: String) -> String {
       format(
         "shortcut-overlay.application-recording",
@@ -2452,6 +2502,7 @@ nonisolated enum L10n {
         shortcut
       )
     }
+
     static let saveDone = string(
       "shortcut-overlay.save-done",
       defaultValue: "Save (Done)",
@@ -2681,6 +2732,16 @@ nonisolated enum L10n {
       defaultValue: "Choose your preferred appearance",
       comment: "General preferences setting description"
     )
+    static let liquidGlassTitle = string(
+      "preferences-general.liquid-glass-title",
+      defaultValue: "Liquid Glass Effect",
+      comment: "General preferences setting title"
+    )
+    static let liquidGlassDescription = string(
+      "preferences-general.liquid-glass-description",
+      defaultValue: "Use translucent Liquid Glass on macOS 26+. Turn off to use solid native controls.",
+      comment: "General preferences setting description"
+    )
     static let languageTitle = string(
       "preferences-general.language-title",
       defaultValue: "App Language",
@@ -2725,11 +2786,6 @@ nonisolated enum L10n {
       "preferences-general.save-location-title",
       defaultValue: "Save location",
       comment: "General preferences setting title"
-    )
-    static let saveLocationDescription = string(
-      "preferences-general.save-location-description",
-      defaultValue: "Where Matter stores captures",
-      comment: "General preferences setting description"
     )
     static let chooseButton = string(
       "preferences-general.choose-button",
@@ -2794,6 +2850,7 @@ nonisolated enum L10n {
         days
       )
     }
+
     static let openFolderButton = string(
       "preferences-general.open-folder-button",
       defaultValue: "Open Folder",
@@ -2817,6 +2874,7 @@ nonisolated enum L10n {
         destination
       )
     }
+
     static let restartOnboardingTitle = string(
       "preferences-general.restart-onboarding-title",
       defaultValue: "Restart Onboarding",
@@ -2855,6 +2913,7 @@ nonisolated enum L10n {
         folderName
       )
     }
+
     static let chooseSaveLocationMessage = string(
       "preferences-general.choose-save-location-message",
       defaultValue: "Choose where Matter saves captures",
@@ -2936,7 +2995,7 @@ nonisolated enum L10n {
       defaultValue: "Scale & Fade",
       comment: "Quick access animation style option"
     )
-    
+
     static let behaviorsSection = string(
       "preferences-quick-access.section-behaviors",
       defaultValue: "Behaviors",
@@ -2980,6 +3039,16 @@ nonisolated enum L10n {
     static let floatingOverlayDescription = string(
       "preferences-quick-access.floating-overlay-description",
       defaultValue: "Show preview after capture",
+      comment: "Quick access preferences setting description"
+    )
+    static let soundEffectsTitle = string(
+      "preferences-quick-access.sound-effects-title",
+      defaultValue: "Sound Effects",
+      comment: "Quick access preferences setting title"
+    )
+    static let soundEffectsDescription = string(
+      "preferences-quick-access.sound-effects-description",
+      defaultValue: "Play sounds when the overlay appears or an action completes",
       comment: "Quick access preferences setting description"
     )
     static let autoCloseTitle = string(
@@ -3060,6 +3129,7 @@ nonisolated enum L10n {
         seconds
       )
     }
+
     static let keepOpenUntilDismissed = string(
       "preferences-quick-access.keep-open",
       defaultValue: "Keep overlay open until dismissed",
@@ -3400,6 +3470,24 @@ nonisolated enum L10n {
       defaultValue: "Freeze the screen while selecting. Enable to hold a still snapshot.",
       comment: "Capture preferences setting description"
     )
+    static let delayedCaptureTitle = string(
+      "preferences-capture.delayed-capture-title",
+      defaultValue: "Delayed capture countdown",
+      comment: "Capture preferences setting title"
+    )
+    static let delayedCaptureDescription = string(
+      "preferences-capture.delayed-capture-description",
+      defaultValue: "How long Delayed Capture waits before freezing the screen for area selection. Open menus or hover states during the countdown.",
+      comment: "Capture preferences setting description"
+    )
+    static func delayedCaptureSeconds(_ seconds: Int) -> String {
+      format(
+        "preferences-capture.delayed-capture-seconds",
+        defaultValue: "%d seconds",
+        comment: "Delayed capture countdown option. %d is the number of seconds.",
+        seconds
+      )
+    }
     static let livePassthroughTitle = string(
       "preferences-capture.live-passthrough-title",
       defaultValue: "Hover passthrough",
@@ -3509,6 +3597,7 @@ nonisolated enum L10n {
         preview
       )
     }
+
     static func recordingPreview(_ preview: String) -> String {
       format(
         "preferences-capture.recording-preview",
@@ -3517,6 +3606,7 @@ nonisolated enum L10n {
         preview
       )
     }
+
     static let resetNamingDefaults = string(
       "preferences-capture.reset-naming-defaults",
       defaultValue: "Reset Naming Defaults",
@@ -3540,6 +3630,16 @@ nonisolated enum L10n {
     static let frameRateDescription = string(
       "preferences-capture.frame-rate-description",
       defaultValue: "Higher FPS for smoother motion",
+      comment: "Capture preferences setting description"
+    )
+    static let maxResolutionTitle = string(
+      "preferences-capture.max-resolution-title",
+      defaultValue: "Max Resolution",
+      comment: "Capture preferences setting title"
+    )
+    static let maxResolutionDescription = string(
+      "preferences-capture.max-resolution-description",
+      defaultValue: "Improves H.264 browser compatibility by limiting recording resolution.",
       comment: "Capture preferences setting description"
     )
     static let qualityTitle = string(
@@ -3595,6 +3695,7 @@ nonisolated enum L10n {
         pixels
       )
     }
+
     static let animationDurationTitle = string(
       "preferences-capture.animation-duration-title",
       defaultValue: "Animation Duration",
@@ -3608,6 +3709,7 @@ nonisolated enum L10n {
         seconds
       )
     }
+
     static let rippleCountTitle = string(
       "preferences-capture.ripple-count-title",
       defaultValue: "Ripple Count",
@@ -3641,6 +3743,7 @@ nonisolated enum L10n {
         percent
       )
     }
+
     static let fontSizeTitle = string(
       "preferences-capture.font-size-title",
       defaultValue: "Font Size",
@@ -3654,6 +3757,7 @@ nonisolated enum L10n {
         points
       )
     }
+
     static let positionTitle = string(
       "preferences-capture.position-title",
       defaultValue: "Position",
@@ -3677,6 +3781,7 @@ nonisolated enum L10n {
         seconds
       )
     }
+
     static let systemAudioTitle = string(
       "preferences-capture.system-audio-title",
       defaultValue: "System Audio",
@@ -3701,11 +3806,6 @@ nonisolated enum L10n {
       "preferences-capture.microphone-input-description",
       defaultValue: "Choose the built-in or external microphone used for recordings",
       comment: "Capture preferences setting description"
-    )
-    static let microphoneRequiresMacOS = string(
-      "preferences-capture.microphone-requires-macos",
-      defaultValue: "Requires macOS 15.0+",
-      comment: "Capture preferences description when microphone capture is unavailable on the current macOS version"
     )
     static let removeBackground = string(
       "preferences-capture.remove-background",
@@ -3818,6 +3918,7 @@ nonisolated enum L10n {
         modelName
       )
     }
+
     static let ocrModelAddCustom = string(
       "preferences-capture.ocr-model-add-custom",
       defaultValue: "Add Custom Model…",
@@ -3851,6 +3952,7 @@ nonisolated enum L10n {
         milliseconds
       )
     }
+
     static let ocrModelSheetAddTitle = string(
       "preferences-capture.ocr-model-sheet-add-title",
       defaultValue: "Add Custom Model",
@@ -4087,6 +4189,11 @@ nonisolated enum L10n {
       defaultValue: "Capture the previously selected area again",
       comment: "Description for repeat area capture shortcut"
     )
+    static let captureDelayedDescription = string(
+      "preferences-shortcuts.capture-delayed-description",
+      defaultValue: "Count down, then select an area on a frozen screen",
+      comment: "Description for delayed capture shortcut"
+    )
     static let captureAreaAnnotateDescription = string(
       "preferences-shortcuts.capture-area-annotate-description",
       defaultValue: "Select a region, annotate in place, then finish with ⌘S or Enter",
@@ -4249,8 +4356,8 @@ nonisolated enum L10n {
     )
     static let recorderHint = string(
       "preferences-shortcuts.recorder-hint",
-      defaultValue: "Click a shortcut button to record new keys. Use Backspace/Delete while recording to clear keys. Use the row toggle to turn a shortcut off. Press Esc to cancel.",
-      comment: "Hint text below editable shortcut recorder rows"
+      defaultValue: "Click a shortcut to record new keys. Press Backspace/Delete while recording to clear it. Press Esc to cancel.",
+      comment: "Hint explaining how shortcut recording works"
     )
     static let setShortcut = string(
       "preferences-shortcuts.set-shortcut",
@@ -4294,8 +4401,8 @@ nonisolated enum L10n {
     )
     static let singleKeyHint = string(
       "preferences-shortcuts.single-key-hint",
-      defaultValue: "Click to record. Use Backspace/Delete while recording to clear keys. Use the row toggle to turn a shortcut off. Esc to cancel.",
-      comment: "Hint text below single-key shortcut rows"
+      defaultValue: "Click to record. Press Backspace/Delete while recording to clear it. Press Esc to cancel.",
+      comment: "Hint explaining how single-key shortcut recording works"
     )
     static let referenceDescription = string(
       "preferences-shortcuts.reference-description",
@@ -4334,6 +4441,16 @@ nonisolated enum L10n {
       "preferences-about.view-all-contributors",
       defaultValue: "View all contributors on GitHub",
       comment: "Tooltip for GitHub contributors link"
+    )
+    static let seeMore = string(
+      "preferences-about.see-more",
+      defaultValue: "See more",
+      comment: "Button to expand all contributors in About"
+    )
+    static let seeLess = string(
+      "preferences-about.see-less",
+      defaultValue: "See less",
+      comment: "Button to collapse contributors in About"
     )
     static let appVersion = string(
       "preferences-about.app-version",
@@ -4486,6 +4603,7 @@ nonisolated enum L10n {
         count
       )
     }
+
     static let clearAllHistory = string(
       "preferences-cloud-history.clear-all-history",
       defaultValue: "Clear all history",
@@ -4540,6 +4658,7 @@ nonisolated enum L10n {
         message
       )
     }
+
     static func someFilesCouldNotBeDeleted(_ message: String) -> String {
       format(
         "preferences-cloud-history.some-files-could-not-be-deleted",
@@ -4548,6 +4667,7 @@ nonisolated enum L10n {
         message
       )
     }
+
     static let expired = string(
       "preferences-cloud-history.expired",
       defaultValue: "Expired",
@@ -4557,16 +4677,6 @@ nonisolated enum L10n {
       "preferences-cloud-history.copy-link",
       defaultValue: "Copy link",
       comment: "Tooltip for copying a cloud upload link"
-    )
-    static let openInBrowser = string(
-      "preferences-cloud-history.open-in-browser",
-      defaultValue: "Open in browser",
-      comment: "Tooltip for opening a cloud upload in the browser"
-    )
-    static let removeFromHistory = string(
-      "preferences-cloud-history.remove-from-history",
-      defaultValue: "Remove from history",
-      comment: "Tooltip for removing a cloud upload from history"
     )
   }
 
@@ -4596,20 +4706,10 @@ nonisolated enum L10n {
       defaultValue: "Do Not Use Microphone",
       comment: "Microphone menu option to disable microphone capture"
     )
-    static let unavailableVersion = string(
-      "microphone.unavailable-version",
-      defaultValue: "Microphone unavailable on this macOS version",
-      comment: "Accessibility label when microphone capture is unavailable on current macOS version"
-    )
     static let mute = string(
       "microphone.mute",
       defaultValue: "Mute microphone",
       comment: "Accessibility label for muting the microphone"
-    )
-    static let unmute = string(
-      "microphone.unmute",
-      defaultValue: "Unmute microphone",
-      comment: "Accessibility label for unmuting the microphone"
     )
     static let on = string(
       "microphone.on",
@@ -4631,11 +4731,6 @@ nonisolated enum L10n {
       defaultValue: "Choose a microphone input",
       comment: "Accessibility hint for the microphone options menu button"
     )
-    static let doubleTapToToggle = string(
-      "microphone.double-tap-toggle",
-      defaultValue: "Double-tap to toggle",
-      comment: "Accessibility hint for toggling microphone capture"
-    )
     static let systemDefault = string(
       "microphone.system-default",
       defaultValue: "System Default Microphone",
@@ -4645,6 +4740,119 @@ nonisolated enum L10n {
       "microphone.unavailable",
       defaultValue: "Unavailable",
       comment: "Microphone picker suffix for a stored input device that is not currently connected"
+    )
+  }
+
+  enum Camera {
+    static let accessRequiredTitle = string(
+      "camera.access-required-title",
+      defaultValue: "Camera Access Required",
+      comment: "Alert title when camera permission is missing"
+    )
+    static let preferencesMessage = string(
+      "camera.preferences-message",
+      defaultValue: "Matter needs camera permission. Please enable it in System Settings > Privacy & Security > Camera.",
+      comment: "Alert message when camera permission is missing from the recording toolbar"
+    )
+    static let recordingMessage = string(
+      "camera.recording-message",
+      defaultValue: "Matter needs camera permission to add camera video to the recording. Please grant access in System Settings.",
+      comment: "Alert message when camera permission is missing while starting a recording"
+    )
+    static let doNotUse = string(
+      "camera.do-not-use",
+      defaultValue: "Do Not Use Camera",
+      comment: "Camera menu option to disable camera capture"
+    )
+    static let disconnected = string(
+      "camera.disconnected",
+      defaultValue: "Camera disconnected. Waiting to reconnect…",
+      comment: "Message shown in the camera overlay while the selected camera is unavailable"
+    )
+    static let on = string(
+      "camera.on",
+      defaultValue: "Camera on",
+      comment: "Tooltip when camera capture is enabled"
+    )
+    static let off = string(
+      "camera.off",
+      defaultValue: "Camera off",
+      comment: "Tooltip when camera capture is disabled"
+    )
+    static let options = string(
+      "camera.options",
+      defaultValue: "Camera options",
+      comment: "Accessibility label for the camera options menu button"
+    )
+    static let chooseInput = string(
+      "camera.choose-input",
+      defaultValue: "Choose a camera input",
+      comment: "Accessibility hint for the camera options menu button"
+    )
+    static let systemDefault = string(
+      "camera.system-default",
+      defaultValue: "System Default Camera",
+      comment: "Camera picker option for the current macOS default video device"
+    )
+    static let unavailable = string(
+      "camera.unavailable",
+      defaultValue: "Unavailable",
+      comment: "Camera picker suffix for a stored video device that is not currently connected"
+    )
+    static let continuity = string(
+      "camera.continuity",
+      defaultValue: "Continuity Camera",
+      comment: "Camera picker suffix for an iPhone Continuity Camera device"
+    )
+    static let shape = string(
+      "camera.shape",
+      defaultValue: "Shape",
+      comment: "Camera shape menu section title"
+    )
+    static let shapeRectangle = string(
+      "camera.shape.rectangle",
+      defaultValue: "Default (Rectangle)",
+      comment: "Camera rectangle shape option"
+    )
+    static let shapeSquare = string(
+      "camera.shape.square",
+      defaultValue: "Square",
+      comment: "Camera square shape option"
+    )
+    static let shapeCircle = string(
+      "camera.shape.circle",
+      defaultValue: "Circle",
+      comment: "Camera circle shape option"
+    )
+    static let size = string(
+      "camera.size",
+      defaultValue: "Size",
+      comment: "Camera size menu section title"
+    )
+    static let sizeSmall = string(
+      "camera.size.small",
+      defaultValue: "Small",
+      comment: "Camera small size option"
+    )
+    static let sizeMedium = string(
+      "camera.size.medium",
+      defaultValue: "Medium",
+      comment: "Camera medium size option"
+    )
+    static let sizeLarge = string(
+      "camera.size.large",
+      defaultValue: "Large",
+      comment: "Camera large size option"
+    )
+    static let mirrorCamera = string(
+      "camera.mirror-camera",
+      defaultValue: "Mirror Camera",
+      comment: "Camera mirror horizontal toggle option"
+    )
+    static let turnOffCamera = string(
+      "camera.turn-off-camera",
+      defaultValue: "Turn Off Camera",
+      comment: "Action to turn off camera from overlay context menu"
     )
   }
 
@@ -4698,6 +4906,7 @@ nonisolated enum L10n {
         bucket
       )
     }
+
     static func minimumPassphrase(_ count: Int) -> String {
       format(
         "cloud-transfer.minimum-passphrase",
@@ -4706,6 +4915,7 @@ nonisolated enum L10n {
         count
       )
     }
+
     static let confirmPassphrase = string(
       "cloud-transfer.confirm-passphrase",
       defaultValue: "Confirm Passphrase",
@@ -4729,6 +4939,7 @@ nonisolated enum L10n {
         count
       )
     }
+
     static let passphrasesDoNotMatch = string(
       "cloud-transfer.passphrases-do-not-match",
       defaultValue: "Passphrases do not match.",
@@ -4752,6 +4963,7 @@ nonisolated enum L10n {
         path
       )
     }
+
     static let importedCredentialsLoaded = string(
       "cloud-transfer.imported-credentials-loaded",
       defaultValue: "Imported credentials loaded. Review the values, then click Save & Test to apply them.",
@@ -4765,6 +4977,7 @@ nonisolated enum L10n {
         minimumLength
       )
     }
+
     static let invalidArchive = string(
       "cloud-transfer.error.invalid-archive",
       defaultValue: "The selected file is not a valid Matter cloud credential archive.",
@@ -4778,6 +4991,7 @@ nonisolated enum L10n {
         version
       )
     }
+
     static let unsupportedArchiveFormat = string(
       "cloud-transfer.error.unsupported-archive-format",
       defaultValue: "This archive uses an unsupported encryption format.",
@@ -4876,6 +5090,7 @@ nonisolated enum L10n {
         message
       )
     }
+
     static func networkError(_ message: String) -> String {
       format(
         "cloud-operation.network-error",
@@ -4884,6 +5099,7 @@ nonisolated enum L10n {
         message
       )
     }
+
     static func fileNotFound(_ fileName: String) -> String {
       format(
         "cloud-operation.file-not-found",
@@ -4892,6 +5108,7 @@ nonisolated enum L10n {
         fileName
       )
     }
+
     static func signingFailed(_ reason: String) -> String {
       format(
         "cloud-operation.signing-failed",
@@ -4900,6 +5117,7 @@ nonisolated enum L10n {
         reason
       )
     }
+
     static let invalidResponse = string(
       "cloud-operation.invalid-response",
       defaultValue: "Invalid response from cloud provider.",
@@ -4913,6 +5131,7 @@ nonisolated enum L10n {
         reason
       )
     }
+
     static let bucketValidationFailed = string(
       "cloud-operation.bucket-validation-failed",
       defaultValue: "Bucket validation failed",
@@ -4926,6 +5145,7 @@ nonisolated enum L10n {
         body
       )
     }
+
     static func getLifecycleConfigFailed(_ body: String) -> String {
       format(
         "cloud-operation.get-lifecycle-config-failed",
@@ -4934,6 +5154,7 @@ nonisolated enum L10n {
         body
       )
     }
+
     static func setLifecycleConfigFailed(_ body: String) -> String {
       format(
         "cloud-operation.set-lifecycle-config-failed",
@@ -4942,6 +5163,7 @@ nonisolated enum L10n {
         body
       )
     }
+
     static func deleteLifecycleConfigFailed(_ body: String) -> String {
       format(
         "cloud-operation.delete-lifecycle-config-failed",
@@ -4950,6 +5172,7 @@ nonisolated enum L10n {
         body
       )
     }
+
     static let failedToEncodeKeychainValue = string(
       "cloud-operation.failed-to-encode-keychain-value",
       defaultValue: "Failed to encode keychain value",
@@ -4963,6 +5186,7 @@ nonisolated enum L10n {
         status
       )
     }
+
     static func secItemAddFailed(_ status: Int) -> String {
       format(
         "cloud-operation.sec-item-add-failed",
@@ -4971,6 +5195,7 @@ nonisolated enum L10n {
         status
       )
     }
+
     static let invalidRequestURLOrMethod = string(
       "cloud-operation.invalid-request-url-or-method",
       defaultValue: "Invalid request URL or method",
@@ -5065,6 +5290,7 @@ nonisolated enum L10n {
         days
       )
     }
+
     static let freeTier = string(
       "cloud-usage.free-tier",
       defaultValue: "Free tier",
@@ -5144,6 +5370,7 @@ nonisolated enum L10n {
         bucket
       )
     }
+
     static let accessKey = string(
       "cloud-settings.access-key",
       defaultValue: "Access Key",
@@ -5217,6 +5444,7 @@ nonisolated enum L10n {
         email
       )
     }
+
     static let googleFolderSection = string(
       "cloud-settings.google-folder-section",
       defaultValue: "Google Drive Folder",
@@ -5325,6 +5553,7 @@ nonisolated enum L10n {
         attempts
       )
     }
+
     static let protectCredentialsTitle = string(
       "cloud-settings.protect-credentials-title",
       defaultValue: "Protect Your Cloud Credentials",
@@ -5378,6 +5607,7 @@ nonisolated enum L10n {
         minimumLength
       )
     }
+
     static func failedToSavePassword(_ message: String) -> String {
       format(
         "cloud-settings.failed-to-save-password",
@@ -5386,6 +5616,7 @@ nonisolated enum L10n {
         message
       )
     }
+
     static let transferSection = string(
       "cloud-settings.transfer-section",
       defaultValue: "Transfer",
@@ -5559,14 +5790,7 @@ nonisolated enum L10n {
         minimumLength
       )
     }
-    static func lifecycleRuleFailed(_ message: String) -> String {
-      format(
-        "cloud-settings.lifecycle-rule-failed",
-        defaultValue: "Lifecycle rule failed: %@. Ensure your credentials have lifecycle management permissions.",
-        comment: "Validation error shown when applying a cloud lifecycle rule fails. %@ is the lower-level error message.",
-        message
-      )
-    }
+
     static func configurationSavedButPasswordSetupFailed(_ message: String) -> String {
       format(
         "cloud-settings.configuration-saved-password-setup-failed",
@@ -5587,11 +5811,6 @@ nonisolated enum L10n {
       "annotate.cloud-not-configured-message",
       defaultValue: "Please set up your cloud credentials in Preferences -> Cloud before uploading.",
       comment: "Alert message shown when annotate cloud upload is unavailable because cloud is not configured"
-    )
-    static let inlineUploadFailedTitle = string(
-      "annotate.inline-upload-failed-title",
-      defaultValue: "Upload Failed",
-      comment: "Alert title shown when inline area annotate upload fails"
     )
     static let moveSelection = string(
       "annotate.move-selection",
@@ -5616,6 +5835,7 @@ nonisolated enum L10n {
         shortcut
       )
     }
+
     static let modeAnnotate = string(
       "annotate.mode-annotate",
       defaultValue: "Annotate",
@@ -5719,6 +5939,7 @@ nonisolated enum L10n {
         filename
       )
     }
+
     static let backgroundCutoutTitle = string(
       "annotate.background-cutout-title",
       defaultValue: "Background Cutout",
@@ -5782,6 +6003,7 @@ nonisolated enum L10n {
         count
       )
     }
+
     static let backgroundRemovedClickToRestore = string(
       "annotate.background-removed-click-to-restore",
       defaultValue: "Background Removed (Click to restore)",
@@ -6000,6 +6222,7 @@ nonisolated enum L10n {
         presetName
       )
     }
+
     static let deletePresetTitle = string(
       "annotate.delete-preset-title",
       defaultValue: "Delete Preset",
@@ -6013,6 +6236,7 @@ nonisolated enum L10n {
         presetName
       )
     }
+
     static let presetNamePlaceholder = string(
       "annotate.preset-name-placeholder",
       defaultValue: "Preset name",
@@ -6343,11 +6567,6 @@ nonisolated enum L10n {
       defaultValue: "Auto-balance",
       comment: "Toggle label for automatically balancing canvas effects in annotate"
     )
-    static let openSidebarForMoreControls = string(
-      "annotate.open-sidebar-for-more-controls",
-      defaultValue: "Open sidebar for more annotate controls",
-      comment: "Tooltip for opening the full annotate sidebar from the quick properties bar"
-    )
     static let resetToDefaults = string(
       "annotate.reset-to-defaults",
       defaultValue: "Reset to Defaults",
@@ -6356,6 +6575,11 @@ nonisolated enum L10n {
   }
 
   enum VideoEditor {
+    static let uploadToCloudMessage = string(
+      "video-editor.upload-to-cloud-message",
+      defaultValue: "Would you like to upload the exported video to cloud?",
+      comment: "Informative message in alert asking whether to upload exported video to cloud"
+    )
     static let invalidFileTitle = string(
       "video-editor.invalid-file-title",
       defaultValue: "Invalid File",
@@ -6389,6 +6613,7 @@ nonisolated enum L10n {
         message
       )
     }
+
     static let couldNotReadFile = string(
       "video-editor.could-not-read-file",
       defaultValue: "Could not read file",
@@ -6402,6 +6627,7 @@ nonisolated enum L10n {
         message
       )
     }
+
     static let fileNotFound = string(
       "video-editor.file-not-found",
       defaultValue: "File not found",
@@ -6416,6 +6642,11 @@ nonisolated enum L10n {
       "video-editor.exporting-video",
       defaultValue: "Exporting Video",
       comment: "Title shown in the video editor export progress overlay"
+    )
+    static let savingVideo = string(
+      "video-editor.saving-video",
+      defaultValue: "Saving Video",
+      comment: "Title shown while the Video Editor replaces the current video with saved edits"
     )
     static let zoomSettings = string(
       "video-editor.zoom-settings",
@@ -6482,11 +6713,6 @@ nonisolated enum L10n {
       defaultValue: "Enable Zoom",
       comment: "Context menu label for enabling a zoom segment"
     )
-    static let editZoom = string(
-      "video-editor.edit-zoom",
-      defaultValue: "Edit Zoom",
-      comment: "Context menu label for editing a zoom segment"
-    )
     static let deleteZoom = string(
       "video-editor.delete-zoom",
       defaultValue: "Delete Zoom",
@@ -6551,21 +6777,6 @@ nonisolated enum L10n {
       "video-editor.speed-zoom-overlap-hint",
       defaultValue: "This region overlaps a zoom — the zoom plays at the adjusted speed.",
       comment: "Informational hint when a speed segment overlaps a zoom segment"
-    )
-    static let backgroundTab = string(
-      "video-editor.background-tab",
-      defaultValue: "Background",
-      comment: "Title for the video editor background sidebar tab"
-    )
-    static let zoomTab = string(
-      "video-editor.zoom-tab",
-      defaultValue: "Zoom",
-      comment: "Title for the video editor zoom sidebar tab"
-    )
-    static let unknownTab = string(
-      "video-editor.unknown-tab",
-      defaultValue: "Unknown",
-      comment: "Fallback title for an unknown video editor sidebar tab"
     )
     static let zoomItem = string(
       "video-editor.zoom-item",
@@ -6705,6 +6916,7 @@ nonisolated enum L10n {
         filename
       )
     }
+
     static let replaceOriginal = string(
       "video-editor.replace-original",
       defaultValue: "Replace Original",
@@ -6715,28 +6927,10 @@ nonisolated enum L10n {
       defaultValue: "Save as Copy",
       comment: "Button title for saving an edited video as a copy"
     )
-    static let fileAlreadyExistsTitle = string(
-      "video-editor.file-already-exists-title",
-      defaultValue: "File Already Exists",
-      comment: "Alert title shown when a destination file already exists"
-    )
-    static func fileAlreadyExistsMessage(_ filename: String) -> String {
-      format(
-        "video-editor.file-already-exists-message",
-        defaultValue: "A file named \"%@\" already exists in the destination folder.",
-        comment: "Alert message shown when a destination file already exists. %@ is the file name.",
-        filename
-      )
-    }
     static let saveGIFTitle = string(
       "video-editor.save-gif-title",
       defaultValue: "Save GIF",
       comment: "Save panel title for GIF export"
-    )
-    static let saveVideoTitle = string(
-      "video-editor.save-video-title",
-      defaultValue: "Save Video",
-      comment: "Save panel title for video export"
     )
     static let chooseWhereToSaveFile = string(
       "video-editor.choose-where-to-save-file",
@@ -6811,6 +7005,7 @@ nonisolated enum L10n {
         targetHeight
       )
     }
+
     static let resizingGIF = string(
       "video-editor.resizing-gif",
       defaultValue: "Resizing GIF...",
@@ -6859,14 +7054,7 @@ nonisolated enum L10n {
         details
       )
     }
-    static func smallerFileSizeHint(_ reduction: Int) -> String {
-      format(
-        "video-editor.smaller-file-size-hint",
-        defaultValue: "~%d%% smaller file size",
-        comment: "Hint shown for the approximate file size reduction after resizing. %d is the percentage reduction.",
-        reduction
-      )
-    }
+
     static let gifInfo = string(
       "video-editor.gif-info",
       defaultValue: "GIF Info",
@@ -6880,6 +7068,7 @@ nonisolated enum L10n {
         count
       )
     }
+
     static let keepOriginal = string(
       "video-editor.keep-original",
       defaultValue: "Keep Original",
@@ -6928,6 +7117,7 @@ nonisolated enum L10n {
         index
       )
     }
+
     static func additionalAudioTrackShort(_ index: Int) -> String {
       format(
         "video-editor.additional-audio-track-short",
@@ -6936,6 +7126,7 @@ nonisolated enum L10n {
         index
       )
     }
+
     static let videoDetails = string(
       "video-editor.video-details",
       defaultValue: "Video Details",
@@ -6985,6 +7176,7 @@ nonisolated enum L10n {
         height
       )
     }
+
     static let showVideoInfoHint = string(
       "video-editor.show-video-info-hint",
       defaultValue: "Show Video Info (I)",
@@ -7010,16 +7202,6 @@ nonisolated enum L10n {
       defaultValue: "Hide Left Sidebar (⌘B)",
       comment: "Tooltip for hiding the left background sidebar in the video editor"
     )
-    static let showRightSidebarHint = string(
-      "video-editor.show-right-sidebar-hint",
-      defaultValue: "Show Right Sidebar (⌘⇧B)",
-      comment: "Tooltip for showing the right zoom configuration sidebar in the video editor"
-    )
-    static let hideRightSidebarHint = string(
-      "video-editor.hide-right-sidebar-hint",
-      defaultValue: "Hide Right Sidebar (⌘⇧B)",
-      comment: "Tooltip for hiding the right zoom configuration sidebar in the video editor"
-    )
     static let undoShortcutHint = string(
       "video-editor.undo-shortcut-hint",
       defaultValue: "Undo (⌘Z)",
@@ -7029,6 +7211,61 @@ nonisolated enum L10n {
       "video-editor.redo-shortcut-hint",
       defaultValue: "Redo (⌘⇧Z)",
       comment: "Tooltip for redo in the video editor toolbar"
+    )
+    static let splitAtPlayheadHint = string(
+      "video-editor.split-at-playhead-hint",
+      defaultValue: "Split at Playhead (S)",
+      comment: "Tooltip for the split button in the video editor toolbar"
+    )
+    static let deleteClipHint = string(
+      "video-editor.delete-clip-hint",
+      defaultValue: "Delete Clip (⌫)",
+      comment: "Tooltip for the delete-clip button in the video editor toolbar"
+    )
+    static let addClipHint = string(
+      "video-editor.add-clip-hint",
+      defaultValue: "Insert Video at Playhead",
+      comment: "Tooltip for the insert-video button in the video editor toolbar"
+    )
+    static let addClipPickerMessage = string(
+      "video-editor.add-clip-picker-message",
+      defaultValue: "Choose videos to insert into the timeline",
+      comment: "Message shown in the open panel when picking videos to insert"
+    )
+    static let splitAtPlayhead = string(
+      "video-editor.split-at-playhead",
+      defaultValue: "Split Here",
+      comment: "Context menu label for splitting a clip at the playhead"
+    )
+    static let clipTrimStartHint = string(
+      "video-editor.clip-trim-start-hint",
+      defaultValue: "Drag to change where this clip starts",
+      comment: "Tooltip for a clip's leading trim handle on the video editor timeline"
+    )
+    static let clipTrimEndHint = string(
+      "video-editor.clip-trim-end-hint",
+      defaultValue: "Drag to change where this clip ends",
+      comment: "Tooltip for a clip's trailing trim handle on the video editor timeline"
+    )
+    static let clipPrimaryLabel = string(
+      "video-editor.clip-primary-label",
+      defaultValue: "Recording",
+      comment: "Tooltip label for a clip cut from the original recording"
+    )
+    static let moveClipLeft = string(
+      "video-editor.move-clip-left",
+      defaultValue: "Move Clip Left",
+      comment: "Context menu label for reordering a merged clip left"
+    )
+    static let moveClipRight = string(
+      "video-editor.move-clip-right",
+      defaultValue: "Move Clip Right",
+      comment: "Context menu label for reordering a merged clip right"
+    )
+    static let removeClip = string(
+      "video-editor.remove-clip",
+      defaultValue: "Remove Clip",
+      comment: "Context menu label for removing a merged clip"
     )
     static let aspectRatio = string(
       "video-editor.aspect-ratio",
@@ -7333,14 +7570,6 @@ nonisolated enum L10n {
       defaultValue: "Stop",
       comment: "Scrolling capture HUD button title for stopping automatic scrolling"
     )
-    static func sectionsCaptured(_ count: Int) -> String {
-      format(
-        "scrolling-capture.sections-captured",
-        defaultValue: "%d section(s) captured",
-        comment: "Summary shown in the scrolling capture HUD. %d is the number of captured sections.",
-        count
-      )
-    }
     static let captionStartCaptureToLockFirstFrame = string(
       "scrolling-capture.caption-start-capture-to-lock-first-frame",
       defaultValue: "Start Capture to lock the first frame",
@@ -7369,6 +7598,7 @@ nonisolated enum L10n {
         count
       )
     }
+
     static func framesStitchedHeightLimitReached(_ count: Int) -> String {
       format(
         "scrolling-capture.caption-frames-stitched-height-limit-reached",
@@ -7377,6 +7607,7 @@ nonisolated enum L10n {
         count
       )
     }
+
     static let captionLivePreviewRunning = string(
       "scrolling-capture.caption-live-preview-running",
       defaultValue: "Live preview running while Matter locks the stitched frame.",
@@ -7401,6 +7632,7 @@ nonisolated enum L10n {
         delta
       )
     }
+
     static func finalizingFramesLocked(_ count: Int) -> String {
       format(
         "scrolling-capture.caption-finalizing-frames-locked",
@@ -7409,6 +7641,7 @@ nonisolated enum L10n {
         count
       )
     }
+
     static func finalFrameLocked(_ count: Int, _ delta: Int) -> String {
       format(
         "scrolling-capture.caption-final-frame-locked",
@@ -7418,6 +7651,7 @@ nonisolated enum L10n {
         delta
       )
     }
+
     static let captionFinalizingCurrentResultNoNewContent = string(
       "scrolling-capture.caption-finalizing-current-result-no-new-content",
       defaultValue: "Finalizing current result • no new content",
@@ -7539,6 +7773,7 @@ nonisolated enum L10n {
         mode
       )
     }
+
     static let startRecordingHint = string(
       "recording-toolbar.start-recording-hint",
       defaultValue: "Begins screen recording with current settings",
@@ -7557,6 +7792,7 @@ nonisolated enum L10n {
         duration
       )
     }
+
     static let stopRecordingHint = string(
       "recording-toolbar.stop-recording-hint",
       defaultValue: "Stops and saves the recording",
@@ -7570,6 +7806,7 @@ nonisolated enum L10n {
         duration
       )
     }
+
     static let statusBarAccessibility = string(
       "recording-toolbar.status-bar-accessibility",
       defaultValue: "Recording status bar",
@@ -7639,6 +7876,21 @@ nonisolated enum L10n {
       "recording-toolbar.quality-low",
       defaultValue: "Low",
       comment: "Recording quality preset label"
+    )
+    static let maxResolutionSection = string(
+      "recording-toolbar.max-resolution-section",
+      defaultValue: "Max Resolution",
+      comment: "Recording toolbar options section title"
+    )
+    static let maxResolutionAuto = string(
+      "recording-toolbar.max-resolution-auto",
+      defaultValue: "Auto",
+      comment: "Recording max resolution preset label"
+    )
+    static let maxResolutionNative = string(
+      "recording-toolbar.max-resolution-native",
+      defaultValue: "Native",
+      comment: "Recording max resolution preset label"
     )
     static let fullscreenCapture = string(
       "recording-toolbar.fullscreen-capture",
@@ -7754,6 +8006,7 @@ nonisolated enum L10n {
         message
       )
     }
+
     static func setupFailed(_ message: String) -> String {
       format(
         "recording.error.setup-failed",
@@ -7762,6 +8015,7 @@ nonisolated enum L10n {
         message
       )
     }
+
     static let failedToStartWriting = string(
       "recording.error.failed-to-start-writing",
       defaultValue: "Failed to start writing",
@@ -7800,6 +8054,7 @@ nonisolated enum L10n {
         message
       )
     }
+
     static let cancelled = string(
       "recording.error.cancelled",
       defaultValue: "Recording cancelled",
@@ -7855,11 +8110,6 @@ nonisolated enum L10n {
       "file-access.choose-folder-prompt",
       defaultValue: "Choose Folder",
       comment: "Open panel prompt shown when Matter asks the user to choose a folder"
-    )
-    nonisolated static let desktopPicturesAccessMessage = string(
-      "file-access.desktop-pictures-access-message",
-      defaultValue: "Select the Desktop Pictures folder to grant access",
-      comment: "Open panel message shown when Matter asks for access to the system Desktop Pictures folder"
     )
     static let bookmarkSaveFailedTitle = string(
       "file-access.bookmark-save-failed-title",
@@ -8087,6 +8337,7 @@ nonisolated enum L10n {
         count
       )
     }
+
     static let modifierShift = string(
       "recording-annotation.modifier-shift",
       defaultValue: "Shift (⇧)",
@@ -8133,6 +8384,11 @@ nonisolated enum L10n {
   }
 
   enum ScreenCapture {
+    static let captureDelayCancelHint = string(
+      "screen-capture.capture-delay-cancel-hint",
+      defaultValue: "Esc to cancel",
+      comment: "Hint under the screenshot countdown"
+    )
     static let permissionDenied = string(
       "screen-capture.permission-denied",
       defaultValue: "Screen capture permission denied",
@@ -8171,6 +8427,7 @@ nonisolated enum L10n {
         message
       )
     }
+
     nonisolated static let webpEncodingFailed = string(
       "screen-capture.webp-encoding-failed",
       defaultValue: "WebP encoding failed",
@@ -8194,6 +8451,7 @@ nonisolated enum L10n {
         fileName
       )
     }
+
     nonisolated static let selectionOutsideDisplayBounds = string(
       "screen-capture.selection-outside-display-bounds",
       defaultValue: "The selected area is outside the display bounds",
@@ -8209,11 +8467,6 @@ nonisolated enum L10n {
       defaultValue: "Capture timed out. Please try again.",
       comment: "Error shown when the capture stream does not deliver a frame within the time limit"
     )
-    nonisolated static let selectedWindowUnavailable = string(
-      "screen-capture.selected-window-unavailable",
-      defaultValue: "The selected window is no longer available",
-      comment: "Error shown when application mode resolves a window target that disappeared before capture"
-    )
     static func applicationModeHint(_ shortcut: String) -> String {
       format(
         "screen-capture.application-mode-hint",
@@ -8222,6 +8475,7 @@ nonisolated enum L10n {
         shortcut
       )
     }
+
     static func manualModeHint(_ shortcut: String) -> String {
       format(
         "screen-capture.manual-mode-hint",
@@ -8230,6 +8484,40 @@ nonisolated enum L10n {
         shortcut
       )
     }
+
+    static let recordingClickFullScreenHint = string(
+      "screen-capture.recording-click-full-screen-hint",
+      defaultValue: "Click for full screen",
+      comment: "Recording area selection hint segment, manual mode: a plain click records the whole display. Joined to other segments with ' · '."
+    )
+
+    static let recordingEnterDisplayHint = string(
+      "screen-capture.recording-enter-display-hint",
+      defaultValue: "Enter to pick a display",
+      comment: "Recording area selection hint segment: pressing Enter switches to whole-display mode, where a click picks the display to record. Joined to other segments with ' · '."
+    )
+
+    static func recordingWindowHint(_ shortcut: String) -> String {
+      format(
+        "screen-capture.recording-window-hint",
+        defaultValue: "%@ for a window",
+        comment: "Recording area selection hint segment, manual mode: pressing the key switches to window selection. %@ is the current single-key shortcut. Joined to other segments with ' · '.",
+        shortcut
+      )
+    }
+
+    static let recordingClickDisplayHint = string(
+      "screen-capture.recording-click-display-hint",
+      defaultValue: "Click a display to record it",
+      comment: "Recording area selection hint segment, whole-display mode: a click selects the highlighted display. Joined to other segments with ' · '."
+    )
+
+    static let recordingEnterAreaHint = string(
+      "screen-capture.recording-enter-area-hint",
+      defaultValue: "Enter for area selection",
+      comment: "Recording area selection hint segment, whole-display mode: pressing Enter returns to drawing an area. Joined to other segments with ' · '."
+    )
+
     /// Text shown before the "C" key cap in the screenshot magnifier's color panel, e.g. the
     /// "Press" in "Press [C] to Copy". Empty for languages where the natural phrasing puts
     /// nothing before the key (e.g. Japanese "[C] キーでコピー").
@@ -8257,6 +8545,7 @@ nonisolated enum L10n {
         reason
       )
     }
+
     static func saveFailed(_ reason: String) -> String {
       format(
         "screen-capture.save-failed",
@@ -8265,6 +8554,7 @@ nonisolated enum L10n {
         reason
       )
     }
+
     static let cancelled = string(
       "screen-capture.cancelled",
       defaultValue: "Capture was cancelled",
@@ -8336,6 +8626,7 @@ nonisolated enum L10n {
         message
       )
     }
+
     static let linkDetectedTitle = string(
       "ocr.link-detected-title",
       defaultValue: "Link detected",
@@ -8349,6 +8640,7 @@ nonisolated enum L10n {
         count
       )
     }
+
     static func openLinkAccessibility(_ link: String) -> String {
       format(
         "ocr.open-link-accessibility",
@@ -8357,6 +8649,7 @@ nonisolated enum L10n {
         link
       )
     }
+
     static let openAllLinks = string(
       "ocr.open-all-links",
       defaultValue: "Open All",
@@ -8395,6 +8688,7 @@ nonisolated enum L10n {
         statusCode
       )
     }
+
     static let remoteErrorInvalidResponse = string(
       "ocr.remote-error-invalid-response",
       defaultValue: "The custom OCR endpoint returned an unreadable or empty response",
@@ -8472,6 +8766,7 @@ nonisolated enum L10n {
         message
       )
     }
+
     static let imageConversionFailed = string(
       "foreground-cutout.image-conversion-failed",
       defaultValue: "Unable to convert cutout result to image.",
@@ -8507,6 +8802,21 @@ nonisolated enum L10n {
       "video-editor-timeline.extracting-frames",
       defaultValue: "Extracting frames...",
       comment: "Loading label shown while the video timeline frame strip is extracting thumbnails"
+    )
+    static let zoomIn = string(
+      "video-editor-timeline.zoom-in",
+      defaultValue: "Zoom In",
+      comment: "Tooltip for the video editor timeline zoom-in control"
+    )
+    static let zoomOut = string(
+      "video-editor-timeline.zoom-out",
+      defaultValue: "Zoom Out",
+      comment: "Tooltip for the video editor timeline zoom-out control"
+    )
+    static let fit = string(
+      "video-editor-timeline.fit",
+      defaultValue: "Fit",
+      comment: "Label for the video editor timeline fit-to-window zoom control"
     )
   }
 
@@ -8645,6 +8955,7 @@ nonisolated enum L10n {
         outputHeight
       )
     }
+
     static let endReachedNoNewContent = string(
       "scrolling-capture-status.end-reached-no-new-content",
       defaultValue: "No new content detected. You're probably at the end of the scrollable content. Press Done to save.",
@@ -8673,6 +8984,7 @@ nonisolated enum L10n {
         maxHeight
       )
     }
+
     static let previewRefreshFailed = string(
       "scrolling-capture-status.preview-refresh-failed",
       defaultValue: "Preview refresh failed. You can Cancel and try again.",
@@ -8691,6 +9003,7 @@ nonisolated enum L10n {
         count
       )
     }
+
     static let finalizingNoNewContent = string(
       "scrolling-capture-status.finalizing-no-new-content",
       defaultValue: "No new content was detected. Matter is saving the current stitched result.",
@@ -8753,6 +9066,11 @@ nonisolated enum L10n {
   }
 
   enum PreferencesHistory {
+    static let fileMissing = string(
+      "preferences-history.file-missing",
+      defaultValue: "File missing",
+      comment: "Label displayed over a history item card when the underlying capture file cannot be found"
+    )
     static let floatingPanelSection = string(
       "preferences-history.floating-panel-section",
       defaultValue: "Floating Panel",
@@ -8787,6 +9105,16 @@ nonisolated enum L10n {
       "preferences-history.panel-position-description",
       defaultValue: "Choose where the floating panel appears on screen",
       comment: "History settings description for panel position"
+    )
+    static let pinPanel = string(
+      "preferences-history.pin-panel",
+      defaultValue: "Pin Panel (⌘P)",
+      comment: "Tooltip for pinning the history floating panel"
+    )
+    static let unpinPanel = string(
+      "preferences-history.unpin-panel",
+      defaultValue: "Unpin Panel (⌘P)",
+      comment: "Tooltip for unpinning the history floating panel"
     )
     static let displaySection = string(
       "preferences-history.display-section",
@@ -8881,6 +9209,7 @@ nonisolated enum L10n {
         days
       )
     }
+
     static let keepForever = string(
       "preferences-history.keep-forever",
       defaultValue: "Keep captures forever",
@@ -8949,6 +9278,7 @@ nonisolated enum L10n {
         count
       )
     }
+
     static let selectAll = string(
       "preferences-history.select-all",
       defaultValue: "Select All",
@@ -8972,6 +9302,7 @@ nonisolated enum L10n {
         count
       )
     }
+
     static func deletedCaptures(_ count: Int) -> String {
       format(
         "preferences-history.deleted-captures",
@@ -8980,6 +9311,7 @@ nonisolated enum L10n {
         count
       )
     }
+
     static let uploadToCloud = string(
       "preferences-history.upload-to-cloud",
       defaultValue: "Upload to Cloud",
@@ -9042,6 +9374,7 @@ nonisolated enum L10n {
       comment: "History background style option"
     )
   }
+
   enum WhatsNew {
     static let title = string(
       "whats-new.title",
@@ -9056,6 +9389,7 @@ nonisolated enum L10n {
         version
       )
     }
+
     static let notarizationTitle = string(
       "whats-new.notarization.title",
       defaultValue: "Apple Notarization",

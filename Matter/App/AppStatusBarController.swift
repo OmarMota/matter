@@ -453,6 +453,19 @@ final class AppStatusBarController: ObservableObject {
     prefsItem.isEnabled = true
     menu?.addItem(prefsItem)
 
+    #if DEBUG
+    // Liquid Glass Playground
+    let playgroundItem = NSMenuItem(
+      title: "Liquid Glass Playground",
+      action: #selector(openLiquidGlassPlaygroundAction),
+      keyEquivalent: ""
+    )
+    playgroundItem.target = self
+    playgroundItem.image = NSImage(systemSymbolName: "slider.horizontal.below.square.and.square.filled", accessibilityDescription: nil)
+    playgroundItem.isEnabled = true
+    menu?.addItem(playgroundItem)
+    #endif
+
     menu?.addItem(NSMenuItem.separator())
 
     // Quit
@@ -531,6 +544,18 @@ final class AppStatusBarController: ObservableObject {
       item.target = self
       item.image = NSImage(
         systemSymbolName: "rectangle.dashed", accessibilityDescription: nil)
+      item.isEnabled = viewModel.hasPermission
+      return item
+
+    case .captureDelayed:
+      let item = NSMenuItem(
+        title: L10n.Menu.delayedCapture(CaptureDelayOption.current().seconds),
+        action: #selector(captureDelayedAction),
+        keyEquivalent: ""
+      )
+      applyConfiguredShortcut(item, for: .delayedCapture, using: shortcutManager)
+      item.target = self
+      item.image = NSImage(systemSymbolName: "timer", accessibilityDescription: nil)
       item.isEnabled = viewModel.hasPermission
       return item
 
@@ -736,6 +761,11 @@ final class AppStatusBarController: ObservableObject {
     viewModel?.captureFullscreen()
   }
 
+  @objc private func captureDelayedAction() {
+    logMenuAction("captureDelayed")
+    viewModel?.captureDelayed()
+  }
+
   @objc private func captureActiveWindowAction() {
     logMenuAction("captureActiveWindow")
     viewModel?.captureActiveWindow()
@@ -824,6 +854,13 @@ final class AppStatusBarController: ObservableObject {
     logMenuAction("openPreferences")
     openPreferencesWindow()
   }
+
+  #if DEBUG
+  @objc private func openLiquidGlassPlaygroundAction() {
+    logMenuAction("openLiquidGlassPlayground")
+    LiquidGlassPlaygroundWindowController.shared.show()
+  }
+  #endif
 
   func openPreferencesWindow(tab: PreferencesTab? = nil) {
     if let tab {

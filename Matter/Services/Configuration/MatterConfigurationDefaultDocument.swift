@@ -55,6 +55,7 @@ enum MatterConfigurationDefaultDocument {
     writer.value("include_matter", false)
     writer.value("show_cursor", false)
     writer.value("freeze_area", false)
+    writer.value("delayed_capture_seconds", CaptureDelayOption.defaultValue.seconds)
     writer.value("show_selection_area_overlay", true)
     writer.value("reverse_magnifier_zoom_direction", false)
 
@@ -77,6 +78,7 @@ enum MatterConfigurationDefaultDocument {
     writer.section("recording")
     writer.value("format", VideoFormat.mov.rawValue)
     writer.value("quality", VideoQuality.high.rawValue)
+    writer.value("max_resolution", RecordingMaxResolution.auto.rawValue)
     writer.value("fps", 30)
     writer.value("output_mode", RecordingOutputMode.video.rawValue)
     writer.value("capture_system_audio", true)
@@ -109,6 +111,7 @@ enum MatterConfigurationDefaultDocument {
   private static func writeQuickAccess(_ writer: inout SimpleTOMLWriter) {
     writer.section("quick_access")
     writer.value("enabled", true)
+    writer.value("play_sounds", true)
     writer.value("position", QuickAccessPosition.bottomRight.rawValue)
     writer.value("auto_dismiss", true)
     writer.value("auto_dismiss_delay", 10)
@@ -264,6 +267,7 @@ enum MatterConfigurationDefaultDocument {
     case .togglePenRecording: return nil
     case .restartRecording: return nil
     case .deleteRecording: return nil
+    case .delayedCapture: return nil
     case .annotate: return .defaultAnnotate
     case .videoEditor: return .defaultVideoEditor
     case .shortcutList: return .defaultShortcutList
