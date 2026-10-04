@@ -328,6 +328,21 @@ final class BaseLibraryStore: ObservableObject {
     refreshCollections()
   }
 
+  /// Every tag in use on a live asset, with the assets carrying it.
+  func assetsByTag() -> [String: [String]] {
+    guard let pool = dbPool else { return [:] }
+    let rows = (try? pool.read { db in
+      try Row.fetchAll(db, sql: """
+        SELECT t.tag AS tag, t.assetID AS assetID FROM assetTag t
+        JOIN \(Asset.databaseTableName) a ON a.id = t.assetID
+        WHERE a.deletedAt IS NULL
+        """)
+    }) ?? []
+    var groups: [String: [String]] = [:]
+    for row in rows { groups[row["tag"], default: []].append(row["assetID"]) }
+    return groups
+  }
+
   func collectionIDs(forAsset assetID: String) -> [String] {
     membership.compactMap { $0.value.contains(assetID) ? $0.key : nil }
   }

@@ -106,6 +106,17 @@ final class WallAPI {
       }
       return .json(OKDTO())
 
+    case ("GET", "/api/collections/suggested"):
+      return .json(store.collectionSuggestions())
+    case ("POST", "/api/collections/suggested/accept"):
+      guard let key: String = decode(request.body, key: "key") else { return .badRequest() }
+      let name: String? = decode(request.body, key: "name")
+      let id = try? store.acceptCollectionSuggestion(key: key, name: name)
+      return .json(["id": id ?? ""])
+    case ("POST", "/api/collections/suggested/dismiss"):
+      guard let key: String = decode(request.body, key: "key") else { return .badRequest() }
+      store.dismissCollectionSuggestion(key: key)
+      return .json(OKDTO())
     case ("POST", "/api/collections"):
       guard let name: String = decode(request.body, key: "name"), !name.isEmpty else { return .badRequest() }
       guard let id = try? store.createCollection(name: name) else { return .empty(status: 500) }

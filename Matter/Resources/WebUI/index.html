@@ -14,6 +14,7 @@
       <button class="rail-item" data-scope="all" title="All"><span class="rail-icon" data-icon="grid-3x3"></span><span class="rail-label">All</span></button>
       <button class="rail-item" data-scope="favorites" title="Favorites"><span class="rail-icon" data-icon="star"></span><span class="rail-label">Favorites</span></button>
       <button class="rail-item" data-scope="unorganized" title="Unorganized"><span class="rail-icon" data-icon="shapes"></span><span class="rail-label">Unorganized</span></button>
+      <button class="rail-item" data-scope="collections" title="Collections"><span class="rail-icon" data-icon="folder-open"></span><span class="rail-label">Collections</span></button>
     </div>
     <div class="rail-section" id="collectionsRail"></div>
     <button class="rail-item rail-item--muted" id="newCollectionBtn" title="New Collection"><span class="rail-icon" data-icon="folder-plus"></span><span class="rail-label">New Collection</span></button>
@@ -78,6 +79,8 @@
     </header>
 
     <div id="content">
+      <div id="scopeHeader" class="scope-header" hidden></div>
+      <div id="collectionsView" class="collections-view" hidden></div>
       <div id="grid" class="masonry"></div>
       <div id="emptyState" class="empty-state" hidden>
         <div class="empty-icon" data-icon="grid-3x3"></div>

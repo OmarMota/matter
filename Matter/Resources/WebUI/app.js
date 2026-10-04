@@ -17,6 +17,7 @@ const state = {
   selectedID: null,
   detail: null,
   renamingCollectionID: null,
+  suggestions: [],
 };
 
 // ---------- API ----------
@@ -47,6 +48,9 @@ async function loadAll() {
   state.items = items;
   state.collections = collections;
   state.membership = membership;
+  if (state.scope.kind === "collections") {
+    state.suggestions = await api.get("/api/collections/suggested").catch(() => []);
+  }
   renderSidebar();
   renderGrid();
   renderSourceOptions();
@@ -181,8 +185,111 @@ async function commitRename(id, name) {
 }
 
 document.querySelectorAll('#sidebar .rail-item[data-scope]').forEach(row => {
-  row.addEventListener("click", () => { state.scope = { kind: row.dataset.scope }; renderSidebar(); renderGrid(); });
+  row.addEventListener("click", () => {
+    state.scope = { kind: row.dataset.scope };
+    renderSidebar();
+    if (state.scope.kind === "collections") loadAll(); else renderGrid();
+  });
 });
+
+// "#collections" opens straight onto the folders (deep links, screenshots).
+if (location.hash === "#collections") state.scope = { kind: "collections" };
+
+// ---------- Collections (folders, Shelf-style) ----------
+
+function openCollection(id) {
+  state.scope = { kind: "collection", id };
+  renderSidebar(); renderGrid();
+  document.getElementById("content").scrollTop = 0;
+}
+
+function renderScopeHeader() {
+  const header = document.getElementById("scopeHeader");
+  if (state.scope.kind === "collections") {
+    const suggested = (state.suggestions || []).length;
+    header.innerHTML = `<div><div class="eyebrow">LIBRARY</div><div class="scope-title">Collections</div></div>
+      <span class="scope-meta">${state.collections.length} yours${suggested ? ` · ${suggested} suggested` : ""}</span>`;
+    header.hidden = false;
+  } else if (state.scope.kind === "collection") {
+    const coll = state.collections.find(c => c.id === state.scope.id);
+    header.innerHTML = `<button class="back-pill" id="backToCollections">${icon("chevron-left")} Collections</button>
+      <div class="scope-title">${escapeHTML(coll?.name || "")}</div>
+      <span class="scope-meta">${(state.membership[state.scope.id] || []).length} items</span>`;
+    header.hidden = false;
+    header.querySelector("#backToCollections").addEventListener("click", () => {
+      state.scope = { kind: "collections" }; renderSidebar(); loadAll();
+    });
+  } else {
+    header.hidden = true;
+  }
+}
+
+function fanHTML(assetIDs) {
+  const byID = new Map(state.items.map(i => [i.id, i]));
+  const shown = assetIDs.map(id => byID.get(id)).filter(i => i && i.hasThumbnail).slice(0, 3);
+  if (!shown.length) return `<div class="fan fan--empty">${icon("folder-open")}</div>`;
+  return `<div class="fan fan--${shown.length}">${shown.map((item, i) =>
+    `<img class="fan-card fan-card--${i}" src="/media/thumbnail/${item.id}" alt="">`).join("")}</div>`;
+}
+
+let collectionsSignature = "";
+function renderCollections() {
+  const host = document.getElementById("collectionsView");
+  // loadAll polls every few seconds; only rebuild when something changed, so
+  // thumbnails don't flicker and a pressed button isn't swapped out.
+  const signature = JSON.stringify([state.collections, state.membership, state.suggestions]);
+  if (signature === collectionsSignature && host.childElementCount) return;
+  collectionsSignature = signature;
+  const yours = state.collections.map(coll => {
+    const ids = state.membership[coll.id] || [];
+    return `<button class="folder" data-open="${coll.id}">
+      <div class="folder-stage">${fanHTML(ids)}</div>
+      <div class="folder-body"><div class="eyebrow">${ids.length} ${ids.length === 1 ? "ITEM" : "ITEMS"}</div>
+      <div class="folder-name">${escapeHTML(coll.name)}</div></div></button>`;
+  }).join("");
+  const create = `<button class="folder folder--new" id="newFolderCard">
+      <div class="folder-stage"><div class="fan fan--empty">${icon("plus")}</div></div>
+      <div class="folder-body"><div class="eyebrow">YOURS</div><div class="folder-name">New collection</div></div></button>`;
+  const suggestions = (state.suggestions || []).map(s => `
+    <div class="folder folder--suggested" data-key="${escapeAttr(s.key)}">
+      <div class="folder-stage">${fanHTML(s.assetIDs)}</div>
+      <div class="folder-body">
+        <div class="eyebrow">SUGGESTED · ${s.count} ITEMS</div>
+        <div class="folder-name">${escapeHTML(s.name)}</div>
+        <div class="folder-actions">
+          <button class="pill pill--invert" data-accept="${escapeAttr(s.key)}">${icon("plus")} Add</button>
+          <button class="pill" data-dismiss="${escapeAttr(s.key)}">Dismiss</button>
+        </div>
+      </div>
+    </div>`).join("");
+
+  host.innerHTML = `
+    <section class="folder-section">
+      <div class="section-head"><div class="eyebrow">YOURS</div></div>
+      <div class="folder-grid">${yours}${create}</div>
+    </section>
+    ${suggestions ? `<section class="folder-section">
+      <div class="section-head"><div class="eyebrow">SUGGESTED FROM TAGS</div>
+      <div class="section-note">Grouped by what the on-device model saw. Add one to keep it, or dismiss it.</div></div>
+      <div class="folder-grid">${suggestions}</div></section>` : ""}`;
+
+  host.querySelectorAll("[data-open]").forEach(el => el.addEventListener("click", () => openCollection(el.dataset.open)));
+  host.querySelector("#newFolderCard").addEventListener("click", () => document.getElementById("newCollectionBtn").click());
+  host.querySelectorAll("[data-accept]").forEach(el => el.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    const s = state.suggestions.find(x => x.key === el.dataset.accept);
+    const name = await showPrompt("Add collection", `${s.count} items tagged “${s.name}”.`, s.name);
+    if (name === null) return;
+    await api.post("/api/collections/suggested/accept", { key: s.key, name: name.trim() });
+    showToast(`Added “${name.trim() || s.name}”`);
+    loadAll();
+  }));
+  host.querySelectorAll("[data-dismiss]").forEach(el => el.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    await api.post("/api/collections/suggested/dismiss", { key: el.dataset.dismiss });
+    loadAll();
+  }));
+}
 
 const railEl = document.getElementById("sidebar");
 if (localStorage.getItem("matter.railExpanded") === "1") railEl.classList.add("expanded");
@@ -241,6 +348,14 @@ function linkProvider(domain) {
 function renderGrid() {
   const grid = document.getElementById("grid");
   const empty = document.getElementById("emptyState");
+  const collectionsView = document.getElementById("collectionsView");
+  renderScopeHeader();
+  if (state.scope.kind === "collections") {
+    grid.hidden = true; empty.hidden = true; collectionsView.hidden = false;
+    renderCollections();
+    return;
+  }
+  collectionsView.hidden = true;
   const visible = visibleItems();
 
   if (state.items.length === 0) {
