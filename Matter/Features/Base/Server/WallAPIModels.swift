@@ -142,6 +142,10 @@ struct OKDTO: Encodable {
   let ok = true
 }
 
+struct SavedDTO: Encodable {
+  let saved: Bool
+}
+
 struct AIStatusDTO: Encodable {
   let state: String
   let detail: String?

@@ -16,7 +16,8 @@ struct PDFCompressionPreset: Identifiable, Hashable, Sendable {
 
   let id: String
   let name: String
-  let detail: String
+  /// Short technical label shown under the card title.
+  let spec: String
   let engine: Engine
   var dpi: Int = 0
   /// Ghostscript `-dPDFSETTINGS` base profile.
@@ -29,13 +30,21 @@ struct PDFCompressionPreset: Identifiable, Hashable, Sendable {
   /// Ordered from least to most aggressive: the target-size picker relies on
   /// this to choose the highest-quality option that fits.
   static let all: [PDFCompressionPreset] = [
-    .init(id: "lossless", name: "Lossless", detail: "Rebuilds and recompresses the structure. Identical quality.", engine: .qpdf),
-    .init(id: "high", name: "High quality", detail: "Images at 200 dpi. Fine for print.", engine: .ghostscript, dpi: 200, base: "/printer"),
-    .init(id: "balanced", name: "Balanced", detail: "150 dpi, medium JPEG. Ideal for screen and email.", engine: .ghostscript, dpi: 150, qFactor: 0.76, isRecommended: true),
-    .init(id: "strong", name: "Strong", detail: "100 dpi, low JPEG. Sharp text, soft images.", engine: .ghostscript, dpi: 100, qFactor: 1.3),
-    .init(id: "extreme", name: "Extreme", detail: "72 dpi, very low JPEG. Smallest in colour.", engine: .ghostscript, dpi: 72, qFactor: 2.0),
-    .init(id: "extremeGray", name: "Extreme B/W", detail: "72 dpi, greyscale. The smallest possible.", engine: .ghostscript, dpi: 72, qFactor: 2.0, grayscale: true),
+    .init(id: "lossless", name: "Lossless", spec: "Same pixels · rebuilt structure", engine: .qpdf),
+    .init(id: "high", name: "High quality", spec: "200 dpi", engine: .ghostscript, dpi: 200, base: "/printer"),
+    .init(id: "balanced", name: "Balanced", spec: "150 dpi · JPEG medium", engine: .ghostscript, dpi: 150, qFactor: 0.76, isRecommended: true),
+    .init(id: "strong", name: "Strong", spec: "100 dpi · JPEG low", engine: .ghostscript, dpi: 100, qFactor: 1.3),
+    .init(id: "extreme", name: "Extreme", spec: "72 dpi · JPEG very low", engine: .ghostscript, dpi: 72, qFactor: 2.0),
+    .init(id: "extremeGray", name: "Extreme B/W", spec: "72 dpi · greyscale", engine: .ghostscript, dpi: 72, qFactor: 2.0, grayscale: true),
   ]
+
+  /// Suffix for the saved file name, e.g. "report-150dpi.pdf".
+  var fileSuffix: String {
+    switch engine {
+    case .qpdf: return "optimized"
+    case .ghostscript: return grayscale ? "\(dpi)dpi-bw" : "\(dpi)dpi"
+    }
+  }
 }
 
 enum PDFCompressionError: LocalizedError {

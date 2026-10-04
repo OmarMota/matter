@@ -1,0 +1,132 @@
+/* Matter — PDF compressor. Builds on app.css tokens so it reads as the Wall. */
+
+#compress { display: flex; flex-direction: column; height: 100vh; }
+
+.cz-meta {
+  font: 500 10.5px ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.04em; color: var(--text-tertiary);
+}
+
+.cz-file {
+  display: inline-flex; align-items: baseline; gap: 8px; max-width: 42vw;
+  padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius-full);
+  font-size: 12.5px; color: var(--text); white-space: nowrap; overflow: hidden;
+}
+.cz-file-name { overflow: hidden; text-overflow: ellipsis; }
+
+.cz-pager { display: inline-flex; align-items: center; gap: 2px; }
+.cz-pager .cz-meta { min-width: 52px; text-align: center; }
+
+.cz-target { display: inline-flex; align-items: center; gap: 6px; }
+.cz-target-input { width: 54px; text-align: center; padding-left: 6px; padding-right: 6px; }
+
+#czContent { flex: 1; overflow-y: auto; position: relative; padding: 14px; }
+
+/* ---------- Empty state ---------- */
+
+.cz-drop {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 44px 56px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg);
+  max-width: 460px;
+}
+.cz-drop .empty-subtitle { max-width: 300px; line-height: 1.45; }
+.cz-drop .modal-btn { margin-top: 6px; border-radius: var(--radius-full); padding: 7px 16px; }
+.cz-local { margin-top: 8px; }
+
+/* ---------- Notices ---------- */
+
+.cz-notice {
+  margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius); color: var(--text-secondary); font-size: 12.5px;
+}
+.cz-notice strong { color: var(--text); font-weight: 600; }
+
+/* ---------- Cards ---------- */
+
+.cz-grid {
+  display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  align-items: start;
+}
+
+.cz-card {
+  display: flex; flex-direction: column;
+  background: var(--bg-elevated); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); overflow: hidden;
+  transition: border-color 0.15s;
+}
+.cz-card:hover { border-color: var(--border-strong); }
+.cz-card--pick { border-color: var(--accent-border); }
+.cz-card--original { background: transparent; }
+
+.cz-preview {
+  position: relative; background: var(--bg); height: clamp(180px, 34vh, 360px); padding: 10px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: zoom-in; overflow: hidden;
+}
+.cz-preview img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.cz-preview.loading::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 30%, var(--bg-hover) 50%, transparent 70%);
+  background-size: 200% 100%; animation: cz-shimmer 1.2s linear infinite;
+}
+@keyframes cz-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* Loupe: the same render, 3× and centred on the pointer — quality only shows up close. */
+.cz-loupe {
+  position: absolute; width: 170px; height: 170px; border-radius: 50%;
+  border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg);
+  background-repeat: no-repeat; background-color: #fff;
+  pointer-events: none; transform: translate(-50%, -50%); display: none;
+}
+.cz-preview:hover .cz-loupe { display: block; }
+
+.cz-body { padding: 12px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
+.cz-intent { display: flex; align-items: center; gap: 6px; min-height: 18px; }
+.cz-badge {
+  font: 600 9.5px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.04em;
+  padding: 2px 6px; border-radius: var(--radius-full);
+  color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent-border);
+}
+.cz-size-row { display: flex; align-items: baseline; gap: 8px; }
+.cz-size { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.cz-saving { font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.cz-spec { font-size: 11.5px; color: var(--text-secondary); }
+
+.cz-save {
+  margin-top: 4px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: 1px solid var(--border-strong); background: transparent; color: var(--text);
+  border-radius: var(--radius-full); padding: 6px 12px; font-size: 12.5px;
+}
+.cz-save:hover { background: var(--bg-hover); }
+.cz-save .icon { width: 14px; height: 14px; }
+.cz-card--pick .cz-save {
+  background: var(--accent); border-color: var(--accent); color: #04211b; font-weight: 600;
+}
+.cz-card--pick .cz-save:hover { opacity: 0.9; }
+
+/* ---------- Progress ---------- */
+
+.cz-progress { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.cz-bar { flex: 1; height: 2px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.cz-bar > span { display: block; height: 100%; background: var(--accent); transition: width 0.3s ease; }
+
+/* ---------- All levels ---------- */
+
+.cz-all { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 10px; }
+.cz-all summary { list-style: none; cursor: default; display: inline-flex; align-items: center; gap: 6px; }
+.cz-all summary::-webkit-details-marker { display: none; }
+.cz-all summary::before { content: "›"; color: var(--text-tertiary); transition: transform 0.15s; display: inline-block; }
+.cz-all[open] summary::before { transform: rotate(90deg); }
+
+.cz-row {
+  display: grid; grid-template-columns: 1.1fr 1.6fr 0.8fr 0.6fr auto; align-items: center; gap: 12px;
+  padding: 8px 4px; border-bottom: 1px solid var(--border); font-size: 12.5px;
+}
+.cz-row:last-child { border-bottom: none; }
+.cz-row .cz-spec, .cz-row .cz-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cz-row-size { font-variant-numeric: tabular-nums; text-align: right; }
+.cz-row-saving { color: var(--accent); font-variant-numeric: tabular-nums; text-align: right; }
+.cz-row-error { color: var(--danger); grid-column: 3 / 5; font-size: 11.5px; }
+.cz-link { border: none; background: none; color: var(--text-secondary); padding: 2px 6px; border-radius: 6px; }
+.cz-link:hover { color: var(--text); background: var(--bg-hover); }

@@ -52,6 +52,25 @@ final class WallAPI {
       return serveAsset(named: "app", ext: "js", contentType: "text/javascript; charset=utf-8")
     case ("GET", "/icons.js"):
       return serveAsset(named: "icons", ext: "js", contentType: "text/javascript; charset=utf-8")
+    case ("GET", "/compress"), ("GET", "/compress.html"):
+      return serveAsset(named: "compress", ext: "html", contentType: "text/html; charset=utf-8")
+    case ("GET", "/compress.css"):
+      return serveAsset(named: "compress", ext: "css", contentType: "text/css; charset=utf-8")
+    case ("GET", "/compress.js"):
+      return serveAsset(named: "compress", ext: "js", contentType: "text/javascript; charset=utf-8")
+
+    case ("GET", "/api/pdf/state"):
+      let target = request.query["target"].flatMap { Double($0.replacingOccurrences(of: ",", with: ".")) }
+      return .json(PDFCompressionJob.shared.snapshot(
+        targetMB: target.flatMap { $0 > 0 ? $0 : nil }, grayscale: request.query["gray"] == "1"))
+    case ("POST", "/api/pdf/choose"):
+      return choosePDF()
+    case ("POST", "/api/pdf/upload"):
+      guard !request.body.isEmpty else { return .badRequest("Empty upload") }
+      if let error = PDFCompressionJob.shared.loadUpload(name: request.query["name"] ?? "document.pdf", data: request.body) {
+        return .json(ErrorDTO(error: error), status: 422)
+      }
+      return .json(OKDTO())
 
     case ("GET", "/api/items"):
       return .json(store.items.map(ItemDTO.init))
@@ -125,6 +144,14 @@ final class WallAPI {
     if let id = request.pathComponent(after: "/api/reveal/"), request.method == "POST" {
       reveal(id: id)
       return .json(OKDTO())
+    }
+    if let id = request.pathComponent(after: "/api/pdf/preview/"), request.method == "GET" {
+      let page = max(0, (request.query["page"].flatMap(Int.init) ?? 1) - 1)
+      guard let data = await PDFCompressionJob.shared.preview(id: id, page: page) else { return .notFound() }
+      return HTTPResponse(status: 200, headers: ["Content-Type": "image/jpeg", "Cache-Control": "no-store"], body: data)
+    }
+    if let id = request.pathComponent(after: "/api/pdf/save/"), request.method == "POST" {
+      return .json(SavedDTO(saved: PDFCompressionJob.shared.save(presetID: id) != nil))
     }
     if let id = request.pathComponent(after: "/api/edit/"), request.method == "POST" {
       if let url = fileURL(forAsset: id) { MediaOpenRouter.openCopy(of: url) }
@@ -237,6 +264,16 @@ final class WallAPI {
     } else {
       pb.writeObjects([url as NSURL])
     }
+  }
+
+  private func choosePDF() -> HTTPResponse {
+    NSApp.activate(ignoringOtherApps: true)
+    let panel = NSOpenPanel()
+    panel.allowedContentTypes = [.pdf]
+    panel.allowsMultipleSelection = false
+    guard panel.runModal() == .OK, let url = panel.url else { return .json(OKDTO()) }
+    if let error = PDFCompressionJob.shared.load(url) { return .json(ErrorDTO(error: error), status: 422) }
+    return .json(OKDTO())
   }
 
   private func importViaPanel() async -> HTTPResponse {

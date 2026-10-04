@@ -65,14 +65,14 @@ final class PDFCompressionEngineTests: XCTestCase {
       PDFCompressionEngine.ghostscriptURL == nil || PDFCompressionEngine.qpdfURL == nil,
       "Needs Homebrew ghostscript + qpdf")
     let source = try makeImageHeavyPDF()
-    let originalSize = PDFCompressorState.fileSize(source)
+    let originalSize = PDFCompressionJob.fileSize(source)
 
     for preset in PDFCompressionPreset.all {
       let output = directory.appendingPathComponent("\(preset.id).pdf")
       try PDFCompressionEngine.compress(source, preset: preset, to: output)
       XCTAssertEqual(PDFDocument(url: output)?.pageCount, 1, preset.id)
       if preset.engine == .ghostscript, preset.dpi <= 150 {
-        XCTAssertLessThan(PDFCompressorState.fileSize(output), originalSize, preset.id)
+        XCTAssertLessThan(PDFCompressionJob.fileSize(output), originalSize, preset.id)
       }
     }
   }
