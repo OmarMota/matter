@@ -1985,6 +1985,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
       }
 
       var exceptedWindows = content.windows.filter { exceptedWindowIDs.contains($0.windowID) }
+      exceptedWindows += CapturableAppWindows.windows(in: content)
       if excludeDesktopIconsFromCapture {
         excludedApps += iconManager.getFinderApps(from: content)
         exceptedWindows += iconManager.getVisibleFinderWindows(from: content)

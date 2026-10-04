@@ -19,15 +19,22 @@ final class StudioStateTests: XCTestCase {
     XCTAssertNil(StudioState.url(from: "   "))
   }
 
-  func testZoomKeepsOneCSSPixelPerVideoPixelWhenItFits() {
+  func testBrowserModeShowsThePageAt100Percent() {
     let state = StudioState()
-    state.preset = StudioState.Preset.all[0]  // 1920×1080
-    let roomy = state.zoom(for: CGSize(width: 1400, height: 900), backingScale: 2)
-    XCTAssertEqual(roomy, 0.5, accuracy: 0.0001)
-    XCTAssertEqual(state.outputSize(zoom: roomy, backingScale: 2), CGSize(width: 1920, height: 1080))
+    state.preset = .browser
+    let frame = state.frameSize(for: CGSize(width: 1300, height: 900))
+    XCTAssertEqual(frame.width / frame.height, 16.0 / 9.0, accuracy: 0.01)
+    XCTAssertEqual(frame.width, 1300)
+    XCTAssertEqual(state.zoom(for: frame), 1)
+    XCTAssertEqual(state.cssViewport(for: frame), frame)
+    XCTAssertEqual(state.outputSize(for: frame, backingScale: 2).width, 2600)
+  }
 
-    let tight = state.zoom(for: CGSize(width: 800, height: 900), backingScale: 2)
-    XCTAssertLessThan(tight, 0.5)
-    XCTAssertEqual(state.outputSize(zoom: tight, backingScale: 2).width, 1600, accuracy: 1)
+  func testFixedPresetFillsTheFrameAtItsCSSSize() {
+    let state = StudioState()
+    state.preset = StudioState.Preset.all.first { $0.id == "1920x1080" }!
+    let frame = state.frameSize(for: CGSize(width: 1300, height: 900))
+    XCTAssertEqual(state.cssViewport(for: frame), CGSize(width: 1920, height: 1080))
+    XCTAssertEqual(state.zoom(for: frame), frame.width / 1920, accuracy: 0.0001)
   }
 }

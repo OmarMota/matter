@@ -42,6 +42,7 @@ final class StudioWindowController: NSWindowController, NSWindowDelegate {
     NSApp.activate(ignoringOtherApps: true)
     showWindow(nil)
     window?.makeKeyAndOrderFront(nil)
+    if let window { CapturableAppWindows.register(CGWindowID(window.windowNumber)) }
     if let url { state.addressText = url.absoluteString; state.load(url) }
   }
 
@@ -54,6 +55,7 @@ final class StudioWindowController: NSWindowController, NSWindowDelegate {
   }
 
   func windowWillClose(_ notification: Notification) {
+    if let window { CapturableAppWindows.unregister(CGWindowID(window.windowNumber)) }
     NSApp.revertActivationPolicyToAccessoryIfNeeded()
   }
 }

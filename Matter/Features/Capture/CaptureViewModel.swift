@@ -273,7 +273,8 @@ final class ScreenCaptureViewModel: ObservableObject, KeyboardShortcutDelegate {
     let visibleNormalWindows = NSApp.windows.filter {
       $0.isVisible &&
         $0.level == .normal &&
-        $0.className != "NSStatusBarWindow"
+        $0.className != "NSStatusBarWindow" &&
+        !CapturableAppWindows.contains(CGWindowID($0.windowNumber))
     }
     let session = HiddenWindowSession(
       windows: visibleNormalWindows,

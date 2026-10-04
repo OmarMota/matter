@@ -74,13 +74,11 @@ struct StudioView: View {
 
       presetPicker
 
-      Text(verbatim: "REC \(Int(output.width))×\(Int(output.height))")
+      Text(verbatim: "CSS \(Int(css.width))×\(Int(css.height)) · REC \(Int(output.width))×\(Int(output.height))")
         .font(Umbra.mono)
         .tracking(0.6)
-        .foregroundStyle(isFullResolution ? Umbra.ink60 : Color.orange.opacity(0.85))
-        .help(isFullResolution
-              ? String(describing: "The recording will be \(Int(output.width))×\(Int(output.height)) pixels.")
-              : String(describing: "Make the window larger to record at the full \(state.preset.label)."))
+        .foregroundStyle(Umbra.ink60)
+        .help("CSS is the viewport the site sees; REC is the video size in pixels.")
 
       Button {
         if let window = window() { state.startRecording(window: window) }
@@ -140,20 +138,20 @@ struct StudioView: View {
 
   // MARK: - Stage
 
-  private var zoom: CGFloat {
-    state.zoom(for: CGSize(width: stageSize.width - 48, height: stageSize.height - 48), backingScale: displayScale)
+  private var frame: CGSize {
+    state.frameSize(for: CGSize(width: stageSize.width - 32, height: stageSize.height - 32))
   }
 
-  private var output: CGSize { state.outputSize(zoom: zoom, backingScale: displayScale) }
+  private var css: CGSize { state.cssViewport(for: frame) }
 
-  private var isFullResolution: Bool { Int(output.width) >= Int(state.preset.width) }
+  private var output: CGSize { state.outputSize(for: frame, backingScale: displayScale) }
 
   private var stage: some View {
     GeometryReader { geometry in
       ZStack {
         Umbra.canvas
-        StudioWebView(webView: state.webView, zoom: zoom)
-          .frame(width: state.preset.width * zoom, height: state.preset.height * zoom)
+        StudioWebView(webView: state.webView, zoom: state.zoom(for: frame))
+          .frame(width: frame.width, height: frame.height)
           .overlay(Rectangle().strokeBorder(state.isRecording ? Color.red.opacity(0.8) : Umbra.hairline, lineWidth: 1).padding(-1))
         if state.currentURL == nil && !state.isLoading {
           emptyState
@@ -182,7 +180,9 @@ struct StudioView: View {
       Text("Open a page to record")
         .font(.system(size: 22, weight: .medium))
         .foregroundStyle(Umbra.ink)
-      Text("Type a URL above — localhost works. The page renders at a real \(state.preset.label) desktop viewport.")
+      Text(state.preset.isBrowser
+           ? "Type a URL above — localhost works. Browser shows the page at 100%, like your browser."
+           : "Type a URL above — localhost works. The site lays out as on a \(state.preset.label) monitor.")
         .font(.system(size: 13))
         .foregroundStyle(Umbra.ink60)
         .multilineTextAlignment(.center)

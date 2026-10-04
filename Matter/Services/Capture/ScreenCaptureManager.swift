@@ -2701,6 +2701,7 @@ final class ScreenCaptureManager: ObservableObject {
 
     if excludeOwnApplication, let bundleID = Bundle.main.bundleIdentifier {
       excludedApps += content.applications.filter { $0.bundleIdentifier == bundleID }
+      exceptedWindows += CapturableAppWindows.windows(in: content)
     }
 
     if excludeDesktopIcons {

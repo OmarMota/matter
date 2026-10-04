@@ -2,12 +2,14 @@
 //  StudioState.swift
 //  Matter
 //
-//  Browser Studio: a web page shown at a fixed 16:9 CSS resolution so it can
-//  be recorded for an audience. The page lays out exactly as on a desktop
-//  monitor of that size (pageZoom keeps the CSS viewport at e.g. 1920 wide
-//  while the view is smaller), and on a Retina display at 2x one CSS pixel is
-//  one video pixel — so a 1920×1080 preset records a true 1920×1080 video
-//  whenever the window is large enough to show it at half size.
+//  Browser Studio: a web page in a 16:9 frame, recorded for an audience.
+//
+//  "Browser" (default) shows the page at 100%, exactly like a browser tab
+//  of that size, crisp at Retina density; the CSS viewport is whatever 16:9
+//  area fits the window. The fixed presets (1920×1080, 1440×810, 1280×720)
+//  keep the CSS viewport at that size and scale it to fill the frame with
+//  pageZoom, so a site lays out as on a monitor of that size.
+//  Either way the video is the frame's size in pixels (points × 2 on Retina).
 //
 
 import AppKit
@@ -19,10 +21,13 @@ final class StudioState: NSObject, ObservableObject, WKNavigationDelegate {
   struct Preset: Identifiable, Hashable {
     let width: CGFloat
     let height: CGFloat
-    var id: String { "\(Int(width))x\(Int(height))" }
-    var label: String { "\(Int(width))×\(Int(height))" }
+    var isBrowser = false
+    var id: String { isBrowser ? "browser" : "\(Int(width))x\(Int(height))" }
+    var label: String { isBrowser ? "Browser" : "\(Int(width))×\(Int(height))" }
 
+    static let browser = Preset(width: 16, height: 9, isBrowser: true)
     static let all = [
+      browser,
       Preset(width: 1920, height: 1080),
       Preset(width: 1440, height: 810),
       Preset(width: 1280, height: 720),
@@ -36,7 +41,7 @@ final class StudioState: NSObject, ObservableObject, WKNavigationDelegate {
   @Published private(set) var canGoBack = false
   @Published private(set) var canGoForward = false
   @Published private(set) var loadError: String?
-  @Published var preset: Preset = Preset.all[0] {
+  @Published var preset: Preset = .browser {
     didSet { UserDefaults.standard.set(preset.id, forKey: Self.presetKey) }
   }
   @Published private(set) var isRecording = false
@@ -115,16 +120,27 @@ final class StudioState: NSObject, ObservableObject, WKNavigationDelegate {
 
   // MARK: - Sizing
 
-  /// The zoom that shows the preset's CSS viewport inside `available` points.
-  /// Capped at 1/backingScale so a big window doesn't upscale past 1 CSS px = 1 video px.
-  func zoom(for available: CGSize, backingScale: CGFloat) -> CGFloat {
-    let fit = min(available.width / preset.width, available.height / preset.height)
-    return max(0.1, min(fit, 1 / max(1, backingScale)))
+  /// The largest 16:9 frame (points) that fits `available`.
+  func frameSize(for available: CGSize) -> CGSize {
+    let fit = max(0, min(available.width / preset.width, available.height / preset.height))
+    return CGSize(width: (preset.width * fit).rounded(.down), height: (preset.height * fit).rounded(.down))
   }
 
-  /// Video size a recording at this zoom will produce.
-  func outputSize(zoom: CGFloat, backingScale: CGFloat) -> CGSize {
-    CGSize(width: (preset.width * zoom * backingScale).rounded(), height: (preset.height * zoom * backingScale).rounded())
+  /// pageZoom for the frame: 1 in Browser mode, otherwise whatever maps the
+  /// preset's CSS width onto the frame.
+  func zoom(for frame: CGSize) -> CGFloat {
+    guard !preset.isBrowser, frame.width > 0 else { return 1 }
+    return frame.width / preset.width
+  }
+
+  /// CSS viewport the page sees.
+  func cssViewport(for frame: CGSize) -> CGSize {
+    preset.isBrowser ? frame : CGSize(width: preset.width, height: preset.height)
+  }
+
+  /// Video size a recording of the frame produces.
+  func outputSize(for frame: CGSize, backingScale: CGFloat) -> CGSize {
+    CGSize(width: (frame.width * backingScale).rounded(), height: (frame.height * backingScale).rounded())
   }
 
   // MARK: - Recording
