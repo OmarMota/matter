@@ -352,6 +352,7 @@ function showCardContextMenu(x, y, item) {
     }
   }
   items.push({ label: item.isArchived ? "Unarchive" : "Archive", action: () => api.post(`/api/archive/${item.id}`, { value: !item.isArchived }).then(loadAll) });
+  items.push({ label: "Edit a Copy", action: () => api.post(`/api/edit/${item.id}`) });
   items.push({ label: "Reveal in Finder", action: () => api.post(`/api/reveal/${item.id}`) });
   items.push({ label: "Delete from Base", danger: true, action: () => api.del(`/api/assets/${item.id}`).then(loadAll) });
   showContextMenu(x, y, items);
@@ -537,6 +538,7 @@ function renderDetail() {
     <div class="icon-row">
       <button id="favBtn" class="${d.isFavorite ? "active-favorite" : ""}" title="${d.isFavorite ? "Remove favorite" : "Favorite"}">${icon("heart", d.isFavorite ? "icon-filled" : "")}</button>
       <button id="copyBtn" title="Copy">${icon("copy")}</button>
+      <button id="editBtn" title="Edit a copy (trim videos, annotate images)">${icon("square-pen")}</button>
       <button id="openBtn" title="Open Original">${icon("external-link")}</button>
       <button id="revealBtn" title="Reveal in Finder">${icon("folder-open")}</button>
       <span class="spacer"></span>
@@ -631,6 +633,7 @@ function wireDetailControls() {
     await refreshDetail(); loadAll();
   });
   document.getElementById("copyBtn").addEventListener("click", () => { api.post(`/api/copy/${d.id}`); showToast("Copied"); });
+  document.getElementById("editBtn").addEventListener("click", () => api.post(`/api/edit/${d.id}`));
   document.getElementById("openBtn").addEventListener("click", () => api.post(`/api/open-original/${d.id}`));
   document.getElementById("revealBtn").addEventListener("click", () => api.post(`/api/reveal/${d.id}`));
   document.getElementById("deleteBtn").addEventListener("click", async () => {

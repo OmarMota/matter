@@ -411,8 +411,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
   /// Finder's "Open With" submenu, by double-clicking a file whose default
   /// app is Matter, or by drag-dropping files onto the app icon in the Dock.
   ///
-  /// Files declared in `CFBundleDocumentTypes` (PNG/JPEG/HEIC/HEIF/TIFF/GIF/
-  /// WebP/BMP) are routed straight into the annotation editor.
+  /// Files declared in `CFBundleDocumentTypes` are routed by `MediaOpenRouter`:
+  /// images (PNG/JPEG/HEIC/HEIF/TIFF/GIF/WebP/BMP) to the annotation editor,
+  /// videos to the video editor, PDFs to the compressor.
   ///
   /// Note: macOS 13+ prefers `application(_:open:)` over the legacy
   /// `application(_:openFiles:)`, and the latter is silently skipped on
@@ -439,9 +440,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   private func openImageURLs(_ urls: [URL]) {
-    for url in urls {
-      AnnotateManager.shared.openAnnotation(url: url)
-    }
+    MediaOpenRouter.open(urls)
   }
 
   private func flushPendingOpenFileURLs() {

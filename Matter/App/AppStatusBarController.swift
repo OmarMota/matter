@@ -691,6 +691,28 @@ final class AppStatusBarController: ObservableObject {
       item.isEnabled = true
       return item
 
+    case .editFile:
+      let item = NSMenuItem(
+        title: "Edit a File…",
+        action: #selector(editFileAction),
+        keyEquivalent: ""
+      )
+      item.target = self
+      item.image = NSImage(systemSymbolName: "square.and.pencil", accessibilityDescription: nil)
+      item.isEnabled = true
+      return item
+
+    case .compressPDF:
+      let item = NSMenuItem(
+        title: "Compress PDF…",
+        action: #selector(compressPDFAction),
+        keyEquivalent: ""
+      )
+      item.target = self
+      item.image = NSImage(systemSymbolName: "doc.zipper", accessibilityDescription: nil)
+      item.isEnabled = true
+      return item
+
     case .openBase:
       let item = NSMenuItem(
         title: "Open Matter",
@@ -816,6 +838,15 @@ final class AppStatusBarController: ObservableObject {
     VideoEditorManager.shared.openEmptyEditor()
   }
 
+  @objc private func editFileAction() {
+    logMenuAction("editFile")
+    MediaOpenRouter.presentOpenPanel()
+  }
+
+  @objc private func compressPDFAction() {
+    logMenuAction("compressPDF")
+    PDFCompressorWindowController.shared.show()
+  }
 
   @objc private func openBaseAction() {
     logMenuAction("openBase")

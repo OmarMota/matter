@@ -126,6 +126,10 @@ final class WallAPI {
       reveal(id: id)
       return .json(OKDTO())
     }
+    if let id = request.pathComponent(after: "/api/edit/"), request.method == "POST" {
+      if let url = fileURL(forAsset: id) { MediaOpenRouter.openCopy(of: url) }
+      return .json(OKDTO())
+    }
     if let id = request.pathComponent(after: "/api/open-original/"), request.method == "POST" {
       openOriginal(id: id)
       return .json(OKDTO())

@@ -45,6 +45,19 @@ Done so far:
   with tests covering import → probe → dedup → metadata-merge → OCR → VLM
   contract/merge → live MLX inference → capture bridge → clipboard → delete.
 
+- **In sync with upstream Snapzy v2.1.0-beta.1** (Liquid Glass, Delayed
+  Capture, camera overlay, curve arrows, history pin/keyboard nav, …).
+  `scripts/sync-upstream-snapzy.sh` refreshes the `upstream-renamed` branch
+  for the next merge.
+- **Edit any file, not just captures**: Finder → Open With → Matter (or the
+  menu bar's *Edit a File…*) sends videos to the video editor (trim, cut,
+  speed, zoom, export), images to the editor, PDFs to the compressor. The
+  Base's *Edit a Copy* does the same on a copy in `<export folder>/Matter Edits`.
+- **Compress PDF…**: six levels (lossless qpdf → greyscale 72 dpi Ghostscript)
+  computed in parallel with real sizes and previews; needs
+  `brew install ghostscript qpdf`.
+- Purple square icon, so a running Matter is never mistaken for Snapzy.
+
 Next:
 
 1. Editor / composition work (§12–16).
