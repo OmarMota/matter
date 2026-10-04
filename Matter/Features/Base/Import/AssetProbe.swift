@@ -12,6 +12,7 @@ import AVFoundation
 import CoreImage
 import CryptoKit
 import Foundation
+import PDFKit
 import ImageIO
 import UniformTypeIdentifiers
 
@@ -75,9 +76,21 @@ enum AssetProbe {
     case .video:
       await probeMovie(at: url, into: &result)
       await probeVideoDimensions(at: url, into: &result)
+    case .document:
+      probeDocument(at: url, into: &result)
     }
 
     return result
+  }
+
+  /// Page size of a PDF's first page so the Wall lays the card out at its real
+  /// shape; other documents keep the default portrait card.
+  private static func probeDocument(at url: URL, into result: inout AssetProbeResult) {
+    guard let page = PDFDocument(url: url)?.page(at: 0) else { return }
+    let box = page.bounds(for: .mediaBox)
+    let rotated = page.rotation % 180 != 0
+    result.pixelWidth = Int(rotated ? box.height : box.width)
+    result.pixelHeight = Int(rotated ? box.width : box.height)
   }
 
   // MARK: - Type

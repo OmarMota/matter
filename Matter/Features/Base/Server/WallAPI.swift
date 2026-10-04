@@ -52,6 +52,17 @@ final class WallAPI {
       return serveAsset(named: "app", ext: "js", contentType: "text/javascript; charset=utf-8")
     case ("GET", "/icons.js"):
       return serveAsset(named: "icons", ext: "js", contentType: "text/javascript; charset=utf-8")
+    case ("GET", "/fonts/InstrumentSans.woff2"):
+      return serveAsset(named: "InstrumentSans", ext: "woff2", contentType: "font/woff2")
+    case ("GET", "/fonts/GeistMono.woff"):
+      return serveAsset(named: "GeistMono", ext: "woff", contentType: "font/woff")
+
+    case ("GET", "/api/storage"):
+      return .json(await StorageDTO.measure(SandboxFileAccessManager.shared.resolvedExportDirectoryURL()))
+    case ("POST", "/api/storage/reveal"):
+      NSWorkspace.shared.open(SandboxFileAccessManager.shared.resolvedExportDirectoryURL())
+      return .json(OKDTO())
+
     case ("GET", "/compress"), ("GET", "/compress.html"):
       return serveAsset(named: "compress", ext: "html", contentType: "text/html; charset=utf-8")
     case ("GET", "/compress.css"):
@@ -280,7 +291,7 @@ final class WallAPI {
     let panel = NSOpenPanel()
     panel.allowsMultipleSelection = true
     panel.canChooseDirectories = false
-    panel.allowedContentTypes = [.png, .jpeg, .heic, .gif, .webP, .mpeg4Movie, .quickTimeMovie, .movie, .image]
+    panel.allowedContentTypes = [.image, .movie] + AssetKind.documentTypes
     guard panel.runModal() == .OK, !panel.urls.isEmpty else { return .json(OKDTO()) }
     _ = await store.importFiles(panel.urls)
     return .json(OKDTO())
@@ -326,6 +337,7 @@ final class WallAPI {
 
   private static func bundledWebAsset(named name: String, ext: String) -> URL? {
     if let url = Bundle.main.url(forResource: name, withExtension: ext, subdirectory: "WebUI") { return url }
+    if let url = Bundle.main.url(forResource: name, withExtension: ext, subdirectory: "WebUI/fonts") { return url }
     if let url = Bundle.main.url(forResource: name, withExtension: ext) { return url }
     guard let resourceURL = Bundle.main.resourceURL,
           let enumerator = FileManager.default.enumerator(at: resourceURL, includingPropertiesForKeys: nil)

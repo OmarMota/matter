@@ -7,7 +7,7 @@
 //  security-scoped bookmark so it survives relaunch and sandboxing.
 //
 //  Layout:
-//    <root>/Assets  Recordings  Imports  Exports  Thumbnails  Database/library.sqlite
+//    <root>/Assets  Recordings  Documents  Imports  Exports  Thumbnails  Database/library.sqlite
 //
 
 import Foundation
@@ -18,6 +18,7 @@ private let logger = Logger(subsystem: "Matter", category: "BaseLocation")
 enum BaseSubdirectory: String, CaseIterable {
   case assets = "Assets"
   case recordings = "Recordings"
+  case documents = "Documents"
   case imports = "Imports"
   case exports = "Exports"
   case thumbnails = "Thumbnails"

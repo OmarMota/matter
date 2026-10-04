@@ -54,6 +54,7 @@ final class BaseLibraryStore: ObservableObject {
   static func defaultAnnotators() -> [AssetAIAnnotator] {
     [
       VisionOCRAssetAnnotator(),
+      DocumentTextAssetAnnotator(),
       VLMAssetAnnotator(engine: AIModelManager.shared.makeEngine()),
     ]
   }

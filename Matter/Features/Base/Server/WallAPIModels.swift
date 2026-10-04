@@ -23,6 +23,8 @@ struct ItemDTO: Encodable {
   let sourceURL: String?
   let isLinkPreview: Bool
   let byteSize: Int64
+  /// File extension, upper-cased ("PNG", "MOV", "PDF") — shown on hover.
+  let format: String
   let hasTags: Bool
   let hasThumbnail: Bool
   let searchText: String
@@ -41,6 +43,7 @@ struct ItemDTO: Encodable {
     sourceURL = item.sourceURLString
     isLinkPreview = item.isLinkPreview
     byteSize = item.byteSize
+    format = (item.storedRelativePath as NSString).pathExtension.uppercased()
     hasTags = item.hasTags
     hasThumbnail = item.thumbnailRelativePath != nil
     searchText = item.searchText
@@ -61,6 +64,7 @@ struct CollectionDTO: Encodable {
 
 struct FactsDTO: Encodable {
   let kind: String
+  let format: String
   let dimensions: String?
   let duration: String?
   let size: String
@@ -109,6 +113,7 @@ struct DetailDTO: Encodable {
     isLinkPreview = detail.asset.isLinkPreview
     facts = FactsDTO(
       kind: detail.asset.kind.rawValue.capitalized,
+      format: (detail.asset.storedRelativePath as NSString).pathExtension.uppercased(),
       dimensions: {
         guard let w = detail.asset.pixelWidth, let h = detail.asset.pixelHeight else { return nil }
         return "\(w) × \(h)"
@@ -149,4 +154,31 @@ struct SavedDTO: Encodable {
 struct AIStatusDTO: Encodable {
   let state: String
   let detail: String?
+}
+
+/// Size of the folder captures are saved to (the export location), for the
+/// Wall's toolbar. Walked off the main actor; hidden files are skipped.
+struct StorageDTO: Encodable {
+  let folderName: String
+  let path: String
+  let bytes: Int64
+  let files: Int
+
+  static func measure(_ folder: URL) async -> StorageDTO {
+    await Task.detached(priority: .utility) {
+      var bytes: Int64 = 0
+      var files = 0
+      let keys: [URLResourceKey] = [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileSizeKey]
+      if let enumerator = FileManager.default.enumerator(
+        at: folder, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants]
+      ) {
+        for case let url as URL in enumerator {
+          guard let values = try? url.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
+          bytes += Int64(values.fileSize ?? values.totalFileAllocatedSize ?? 0)
+          files += 1
+        }
+      }
+      return StorageDTO(folderName: folder.lastPathComponent, path: folder.path, bytes: bytes, files: files)
+    }.value
+  }
 }

@@ -11,6 +11,7 @@
 import AVFoundation
 import CoreImage
 import Foundation
+import QuickLookThumbnailing
 import ImageIO
 import UniformTypeIdentifiers
 import os.log
@@ -41,6 +42,8 @@ enum AssetThumbnailService {
       cgImage = imageThumbnail(from: fileURL)
     case .video:
       cgImage = await videoThumbnail(from: fileURL)
+    case .document:
+      cgImage = await documentThumbnail(from: fileURL)
     }
 
     guard let cgImage, writeHEIC(cgImage, to: destURL) else {
@@ -84,6 +87,17 @@ enum AssetThumbnailService {
         continuation.resume(returning: image)
       }
     }
+  }
+
+  /// Quick Look renders the first page of PDFs, Office and iWork files alike.
+  private static func documentThumbnail(from url: URL) async -> CGImage? {
+    let request = QLThumbnailGenerator.Request(
+      fileAt: url,
+      size: CGSize(width: pointSize, height: pointSize * 1.4),
+      scale: scale,
+      representationTypes: .thumbnail
+    )
+    return try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).cgImage
   }
 
   private static func writeHEIC(_ image: CGImage, to url: URL) -> Bool {

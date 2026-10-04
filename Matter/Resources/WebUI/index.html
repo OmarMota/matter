@@ -28,18 +28,22 @@
       <span class="spinner" id="importSpinner" hidden data-icon="loader-circle"></span>
 
       <input type="search" id="searchInput" class="search-input" placeholder="Search">
+      <div class="segmented segmented--labels" id="kindFilter">
+        <button data-kind="" class="active">All</button>
+        <button data-kind="image">Images</button>
+        <button data-kind="video">Videos</button>
+        <button data-kind="document">Documents</button>
+      </div>
+      <button class="storage-pill" id="storagePill" title="Open the Matter folder in Finder" hidden>
+        <span class="storage-label" id="storageLabel">MATTER</span>
+        <span class="storage-size" id="storageSize"></span>
+      </button>
 
       <div class="spacer"></div>
 
       <div class="menu-wrap">
         <button class="icon-btn" id="filtersBtn" title="Filters" data-icon="sliders-horizontal"></button>
         <div class="menu menu--filters" id="filtersPopover" hidden>
-          <div class="segmented" id="kindFilter">
-            <button data-kind="" class="active" title="All kinds" data-icon="grid-3x3"></button>
-            <button data-kind="image" title="Images" data-icon="image"></button>
-            <button data-kind="video" title="Videos" data-icon="film"></button>
-            <button data-kind="gif" title="GIFs" data-icon="images"></button>
-          </div>
           <select id="sourceFilter" class="select" title="Source"><option value="">Any source</option></select>
           <select id="sortSelect" class="select" title="Sort">
             <option value="newest">Newest first</option>
@@ -77,7 +81,7 @@
       <div id="emptyState" class="empty-state" hidden>
         <div class="empty-icon" data-icon="grid-3x3"></div>
         <div class="empty-title" id="emptyTitle">Your Base is empty</div>
-        <div class="empty-subtitle" id="emptySubtitle">Drag images or videos here, or use Import.</div>
+        <div class="empty-subtitle" id="emptySubtitle">Drag images, videos or documents here, or use Import.</div>
       </div>
     </div>
   </main>

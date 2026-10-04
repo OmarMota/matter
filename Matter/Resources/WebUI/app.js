@@ -107,10 +107,15 @@ function visibleItems() {
     return true;
   };
 
+  // "Images" covers GIFs too; documents are PDFs, Word, Pages, slides, sheets, text.
+  const matchesKind = (kind) => !state.kindFilter
+    || kind === state.kindFilter
+    || (state.kindFilter === "image" && kind === "gif");
+
   let list = state.items.filter(item =>
     inScope(item)
     && (state.showArchived || !item.isArchived)
-    && (!state.kindFilter || item.kind === state.kindFilter)
+    && matchesKind(item.kind)
     && (!state.sourceFilter || item.sourceDomain === state.sourceFilter)
     && matchesDate(item.importedAt)
     && (!q || item.searchText.includes(q) || item.title.toLowerCase().includes(q))
@@ -275,7 +280,8 @@ function buildCard(item) {
     img.loading = "lazy";
     media.appendChild(img);
   } else {
-    media.innerHTML = `<div class="placeholder-icon">${icon(item.kind === "video" ? "film" : "image")}</div>`;
+    const glyph = item.kind === "video" ? "film" : item.kind === "document" ? "file-text" : "image";
+    media.innerHTML = `<div class="placeholder-icon">${icon(glyph)}<span class="placeholder-format">${escapeHTML(item.format)}</span></div>`;
   }
 
   if (item.isFavorite) {
@@ -321,7 +327,8 @@ function buildCard(item) {
   const caption = document.createElement("div");
   caption.className = "card-caption";
   caption.innerHTML = `<div class="card-title">${escapeHTML(item.title)}</div>` +
-    (item.sourceDomain ? `<div class="card-domain">${escapeHTML(item.sourceDomain)}</div>` : "");
+    (item.sourceDomain ? `<div class="card-domain">${escapeHTML(item.sourceDomain)}</div>` : "") +
+    `<div class="card-meta">${escapeHTML(item.format || "FILE")} · ${formatBytes(item.byteSize)}</div>`;
   media.appendChild(caption);
 
   card.appendChild(media);
@@ -518,6 +525,13 @@ function renderDetail() {
     video.src = `/media/original/${d.id}`;
     video.controls = true; video.autoplay = false;
     media.appendChild(video);
+  } else if (d.kind === "document") {
+    // WebKit renders PDFs inline; other documents show their Quick Look page.
+    const isPDF = (d.facts?.format || "").toUpperCase() === "PDF";
+    const el = document.createElement(isPDF ? "iframe" : "img");
+    el.src = isPDF ? `/media/original/${d.id}` : `/media/thumbnail/${d.id}`;
+    el.className = isPDF ? "detail-document" : "";
+    media.appendChild(el);
   } else {
     const img = document.createElement("img");
     img.src = `/media/original/${d.id}`;
@@ -582,13 +596,14 @@ function renderDetail() {
     <hr class="detail-hr">
     <div class="facts-grid">
       <span class="fact-label">Kind</span><span class="fact-value">${escapeHTML(d.facts.kind)}</span>
+      <span class="fact-label">Format</span><span class="fact-value">${escapeHTML(d.facts.format)}</span>
       ${d.facts.dimensions ? `<span class="fact-label">Dimensions</span><span class="fact-value">${escapeHTML(d.facts.dimensions)}</span>` : ""}
       ${d.facts.duration ? `<span class="fact-label">Duration</span><span class="fact-value">${escapeHTML(d.facts.duration)}</span>` : ""}
       <span class="fact-label">Size</span><span class="fact-value">${escapeHTML(d.facts.size)}</span>
       <span class="fact-label">Source</span><span class="fact-value">${escapeHTML(d.facts.source)}</span>
       ${d.facts.from ? `<span class="fact-label">From</span><span class="fact-value">${escapeHTML(d.facts.from)}</span>` : ""}
     </div>
-    ${d.ocrText ? `<details class="ocr-disclosure"><summary>Recognised text</summary><pre>${escapeHTML(d.ocrText)}</pre></details>` : ""}
+    ${d.ocrText ? `<details class="ocr-disclosure"><summary>${d.kind === "document" ? "Document text" : "Recognised text"}</summary><pre>${escapeHTML(d.ocrText)}</pre></details>` : ""}
   `;
 
   renderAIRow();
@@ -765,6 +780,29 @@ function showConfirm(title, message) {
 }
 
 // ---------- Toast ----------
+
+function formatBytes(bytes) {
+  if (!bytes) return "0 KB";
+  if (bytes >= 1073741824) return `${(bytes / 1073741824).toFixed(1)} GB`;
+  if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(bytes >= 104857600 ? 0 : 1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+// ---------- Matter folder size (toolbar) ----------
+
+async function loadStorage() {
+  try {
+    const s = await api.get("/api/storage");
+    document.getElementById("storageLabel").textContent = s.folderName.toUpperCase();
+    document.getElementById("storageSize").textContent = `${formatBytes(s.bytes)} · ${s.files} ${s.files === 1 ? "file" : "files"}`;
+    const pill = document.getElementById("storagePill");
+    pill.title = `${s.path} — open in Finder`;
+    pill.hidden = false;
+  } catch { /* the pill just stays hidden */ }
+}
+document.getElementById("storagePill").addEventListener("click", () => api.post("/api/storage/reveal"));
+loadStorage();
+setInterval(loadStorage, 20000);
 
 function showToast(message) {
   const host = document.getElementById("toastHost");

@@ -17,6 +17,8 @@
 //
 
 import Foundation
+import PDFKit
+import AppKit
 import ImageIO
 
 /// What an annotator produces. All fields optional and additive; the store
@@ -69,5 +71,28 @@ struct VisionOCRAssetAnnotator: AssetAIAnnotator {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
     return AIAnnotation(ocrRawText: trimmed, modelIdentifier: "apple.vision.ocr")
+  }
+}
+
+/// Deterministic text extraction for documents, so a PDF or Word file is
+/// searchable by its contents just like OCR makes screenshots searchable.
+/// PDFKit for PDFs; AppKit's attributed-string readers for Word, RTF,
+/// OpenDocument and plain text. Other formats (iWork, Office slides/sheets)
+/// stay searchable by name only.
+struct DocumentTextAssetAnnotator: AssetAIAnnotator {
+  static let maxCharacters = 20_000
+
+  func annotate(assetID: String, fileURL: URL, kind: AssetKind) async throws -> AIAnnotation? {
+    guard kind == .document else { return nil }
+    let text = Self.extractText(from: fileURL)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    guard !text.isEmpty else { return nil }
+    return AIAnnotation(ocrRawText: String(text.prefix(Self.maxCharacters)), modelIdentifier: "document.text")
+  }
+
+  static func extractText(from url: URL) -> String? {
+    if url.pathExtension.lowercased() == "pdf" {
+      return PDFDocument(url: url)?.string
+    }
+    return try? NSAttributedString(url: url, options: [:], documentAttributes: nil).string
   }
 }

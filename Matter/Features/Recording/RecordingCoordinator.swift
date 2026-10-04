@@ -982,8 +982,7 @@ final class RecordingCoordinator: ObservableObject {
       cleanup()
 
       if let url {
-        // Play sound
-        SoundManager.play("Glass")
+        SoundManager.playRecordingSaved()
 
         if outputMode == .gif {
           // GIF mode: add to QuickAccess immediately with processing state

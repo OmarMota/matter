@@ -1,40 +1,65 @@
 /* Matter — the Wall. A dark, edge-to-edge visual library. */
 
 :root {
-  --bg: #0b0b0c;
-  --bg-elevated: #141416;
+  /* Umbra: three near-blacks, one white at five opacities, hairlines, one blue. */
+  --canvas: #000000;          /* stages: detail view, card media */
+  --bg: #0a0a0a;              /* page */
+  --bg-elevated: #050505;     /* cards, menus, inputs */
+  --bg-raised: #111113;       /* thumbnails without an image yet */
   --bg-hover: rgba(255, 255, 255, 0.06);
   --bg-pressed: rgba(255, 255, 255, 0.1);
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --text: rgba(255, 255, 255, 0.92);
-  --text-secondary: rgba(255, 255, 255, 0.6);
-  --text-tertiary: rgba(255, 255, 255, 0.35);
-  --accent: #5cf0d0;
-  --accent-bg: rgba(92, 240, 208, 0.14);
-  --accent-border: rgba(92, 240, 208, 0.4);
-  --favorite: #f5c945;
+  --border: rgba(255, 255, 255, 0.10);        /* hairline */
+  --border-strong: rgba(255, 255, 255, 0.15); /* control border */
+  --glass: rgba(0, 0, 0, 0.4);
+  --glass-hover: rgba(0, 0, 0, 0.55);
+  --text: #ffffff;                          /* 100 title */
+  --text-strong: rgba(255, 255, 255, 0.8);  /* 80 strong body */
+  --text-secondary: rgba(255, 255, 255, 0.6); /* 60 body */
+  --text-caption: rgba(255, 255, 255, 0.5);   /* 50 caption */
+  --text-tertiary: rgba(255, 255, 255, 0.4);  /* 40 meta */
+  --invert-bg: #ffffff;
+  --invert-text: #000000;
+  --accent: #2d8bff;          /* focus rings and check marks only */
+  --accent-bg: rgba(45, 139, 255, 0.14);
+  --accent-border: rgba(45, 139, 255, 0.5);
+  --favorite: #ffffff;
   --danger: #ff6b6b;
   --card-width: 200px;
   --radius: 8px;
-  --radius-lg: 12px;
+  --radius-stage: 12px;
+  --radius-lg: 16px;
   --radius-full: 999px;
-  --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
-  --shadow-md: 0 4px 16px rgba(0,0,0,0.35);
-  --shadow-lg: 0 12px 32px rgba(0,0,0,0.45);
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: 0 12px 32px rgba(0,0,0,0.6);
+  --font: "Instrument Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
 }
 
 [data-theme="light"] {
-  --bg: #f4f4f5;
+  /* Clearo, Umbra's light twin. */
+  --canvas: #ffffff;
+  --bg: #fafafa;
   --bg-elevated: #ffffff;
+  --bg-raised: #f1f1f2;
   --bg-hover: rgba(0, 0, 0, 0.05);
   --bg-pressed: rgba(0, 0, 0, 0.08);
-  --border: rgba(0, 0, 0, 0.08);
-  --border-strong: rgba(0, 0, 0, 0.16);
-  --text: rgba(0, 0, 0, 0.9);
-  --text-secondary: rgba(0, 0, 0, 0.55);
-  --text-tertiary: rgba(0, 0, 0, 0.35);
+  --border: rgba(0, 0, 0, 0.10);
+  --border-strong: rgba(0, 0, 0, 0.15);
+  --glass: rgba(255, 255, 255, 0.6);
+  --glass-hover: rgba(255, 255, 255, 0.8);
+  --text: #000000;
+  --text-strong: rgba(0, 0, 0, 0.8);
+  --text-secondary: rgba(0, 0, 0, 0.6);
+  --text-caption: rgba(0, 0, 0, 0.5);
+  --text-tertiary: rgba(0, 0, 0, 0.4);
+  --invert-bg: #000000;
+  --invert-text: #ffffff;
+  --favorite: #000000;
 }
+
+@font-face { font-family: "Instrument Sans"; src: url(/fonts/InstrumentSans.woff2) format("woff2"); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url(/fonts/GeistMono.woff) format("woff"); font-weight: 400; font-display: swap; }
 
 * { box-sizing: border-box; }
 
@@ -47,7 +72,7 @@ html, body {
   margin: 0; padding: 0; height: 100%;
   background: var(--bg);
   color: var(--text);
-  font: 13px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  font: 400 13px var(--font);
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
   user-select: none;
@@ -430,3 +455,99 @@ input, select { cursor: text; }
   background: rgba(20,20,22,0.95); color: #fff; padding: 8px 16px; border-radius: 20px;
   font-size: 12.5px; border: 1px solid rgba(255,255,255,0.12);
 }
+
+/* ==========================================================================
+   Umbra layer — controls float as glass pills, surfaces are hairline cards,
+   the active state inverts to white, colour belongs to the work.
+   ========================================================================== */
+
+#toolbar { gap: 8px; padding: 12px 14px; }
+.brand { color: var(--text); font-weight: 500; letter-spacing: -0.01em; }
+.brand-dot { background: var(--text); box-shadow: none; width: 7px; height: 7px; }
+
+.icon-btn {
+  width: 30px; height: 30px; border-radius: var(--radius-full);
+  border: 1px solid transparent; color: var(--text-secondary);
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.icon-btn:hover { background: var(--glass); border-color: var(--border-strong); color: var(--text); }
+.icon-btn.toggle-btn.active { background: var(--invert-bg); color: var(--invert-text); border-color: var(--invert-bg); }
+
+.search-input {
+  background: var(--glass); border: 1px solid var(--border-strong); border-radius: var(--radius-full);
+  padding: 6px 14px; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+
+.segmented {
+  padding: 3px; gap: 2px; border-radius: var(--radius-full);
+  background: var(--glass); border: 1px solid var(--border-strong);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.segmented button { border-radius: var(--radius-full); color: var(--text-secondary); transition: color 0.15s, background 0.15s; }
+.segmented button.active { background: var(--invert-bg); color: var(--invert-text); box-shadow: none; }
+.segmented--labels button { padding: 5px 12px; font-size: 12px; font-weight: 500; }
+
+.storage-pill {
+  display: inline-flex; align-items: baseline; gap: 8px;
+  padding: 6px 12px; border-radius: var(--radius-full);
+  border: 1px solid var(--border-strong); background: var(--glass); color: var(--text-strong);
+  font: 400 11.5px var(--mono); transition: background 0.15s;
+}
+.storage-pill:hover { background: var(--glass-hover); color: var(--text); }
+.storage-label { color: var(--text-tertiary); letter-spacing: 0.08em; font-size: 10.5px; }
+
+.select {
+  border-radius: var(--radius-full); border: 1px solid var(--border-strong); background: var(--glass); padding: 5px 10px;
+}
+.menu, .context-menu {
+  background: var(--bg-elevated); border: 1px solid var(--border-strong); box-shadow: var(--shadow-lg);
+}
+.menu { border-radius: var(--radius-lg); }
+
+.ai-pill { font-family: var(--mono); font-weight: 400; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; border-color: var(--border-strong); background: var(--glass); }
+.ai-pill[data-state="installed"] { color: var(--text-strong); border-color: var(--border-strong); background: var(--glass); }
+.ai-pill[data-state="installed"]::before { content: "✓ "; color: var(--accent); }
+.ai-pill[data-state="notInstalled"], .ai-pill[data-state="unavailable"] { color: var(--text-tertiary); }
+
+.rail-item { border-radius: var(--radius-full); color: var(--text-secondary); }
+.rail-item:hover { color: var(--text); }
+.rail-item.active { background: var(--invert-bg); color: var(--invert-text); }
+.rail-item.active .rail-count { color: inherit; opacity: 0.6; }
+.rail-icon { border-radius: var(--radius-full); }
+
+/* Cards: hairline frames on a black stage; no shadows, no lift. */
+#content { padding: 8px; }
+.masonry, .masonry-col { gap: 8px; }
+.card-media {
+  border-radius: var(--radius-stage); background: var(--bg-raised);
+  border: 1px solid var(--border); box-shadow: none; transition: border-color 0.15s;
+}
+.card-media:hover { box-shadow: none; transform: none; border-color: var(--border-strong); }
+.card-caption { padding: 26px 10px 9px; background: linear-gradient(to top, rgba(0,0,0,0.85), transparent); transition: opacity 0.15s; }
+.card-title { font-weight: 500; font-size: 12.5px; }
+.card-domain { color: rgba(255,255,255,0.6); }
+.card-meta { margin-top: 4px; font: 400 10.5px var(--mono); letter-spacing: 0.04em; color: rgba(255,255,255,0.6); }
+.badge-favorite { color: #fff; }
+.placeholder-icon {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  aspect-ratio: 3 / 4; color: var(--text-tertiary);
+}
+.placeholder-icon .icon { width: 28px; height: 28px; }
+.placeholder-format { font: 400 10.5px var(--mono); letter-spacing: 0.08em; }
+
+.detail-overlay { background: var(--canvas); }
+.detail-panel-scroll { background: var(--bg); border-left: 1px solid var(--border); }
+.detail-title { font-weight: 500; font-size: 18px; letter-spacing: -0.01em; }
+.detail-date, .field-label, .facts-grid .fact-label { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.detail-document { width: 100%; height: 100%; border: 1px solid var(--border); border-radius: var(--radius-stage); background: #fff; }
+.tag-pill { color: var(--text-strong); background: transparent; border: 1px solid var(--border-strong); font-weight: 400; }
+.ai-analyze-btn { background: var(--glass); border-color: var(--border-strong); }
+.ai-analyze-btn .icon { color: var(--text); }
+.save-btn, .modal-btn--primary, .modal-btn--primary:hover {
+  background: var(--invert-bg); color: var(--invert-text); border-radius: var(--radius-full); font-weight: 500; box-shadow: none;
+}
+.modal-btn { border-radius: var(--radius-full); }
+.field-input:focus, .field-textarea:focus { border-color: var(--accent); }
+.drop-overlay { border: 1px solid var(--accent); border-radius: var(--radius-lg); box-shadow: inset 0 0 0 3px var(--accent-bg); }
+.toast { border-radius: var(--radius-full); background: rgba(0,0,0,0.7); border-color: var(--border-strong); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
