@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matter Brand Study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500&family=Geist+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="brand.css">
+<style>
+  body { background: var(--black); }
+  header.top {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; gap: 14px; padding: 14px var(--gutter);
+    background: rgba(0,0,0,.72); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--hairline);
+  }
+  header.top .mark { width: 30px; color: var(--chalk); }
+  header.top b { font-weight: 500; font-size: 14px; }
+  header.top nav { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; }
+  header.top nav a { font-size: 13px; color: var(--ink-50); text-decoration: none; padding: 6px 10px; border-radius: 999px; }
+  header.top nav a:hover { color: var(--ink-100); background: rgba(244,248,233,.06); }
+
+  section { padding: 96px 0 0; }
+  section:last-of-type { padding-bottom: 120px; }
+  h1 { font-weight: 500; font-size: clamp(40px, 6vw, 76px); line-height: 1.02; letter-spacing: -0.035em; margin: 0; max-width: 14ch; }
+  h2 { font-weight: 500; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.1; letter-spacing: -0.025em; margin: 0 0 12px; }
+  h3 { font-weight: 500; font-size: 15px; margin: 0; }
+  p.lead { color: var(--ink-60); font-size: 17px; max-width: 34rem; margin: 18px 0 0; }
+  p.note { color: var(--ink-50); font-size: 14px; max-width: 34rem; margin: 0 0 32px; }
+  .grid { display: grid; gap: var(--gutter); }
+  .g2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .g3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .g4 { grid-template-columns: repeat(4, minmax(0,1fr)); }
+  @media (max-width: 980px) { .g3, .g4 { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  @media (max-width: 620px) { .g2, .g3, .g4 { grid-template-columns: 1fr; } }
+
+  /* Specimen: card, black stage, then name / how / where */
+  .spec { padding: 12px; display: flex; flex-direction: column; }
+  .spec .stage { aspect-ratio: 4 / 3; display: grid; place-items: center; overflow: hidden; position: relative; }
+  .spec .cap { padding: 14px 6px 4px; }
+  .spec .cap p { margin: 4px 0 0; font-size: 13.5px; color: var(--ink-50); }
+  .spec .cap .mono { color: var(--ink-40); display: block; margin-top: 6px; }
+
+  /* Hero of the study */
+  .intro { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: end; padding-top: 72px; }
+  .intro .bigmark { color: var(--chalk); width: 100%; max-width: 560px; justify-self: end; }
+  @media (max-width: 860px) { .intro { grid-template-columns: 1fr; } .intro .bigmark { justify-self: start; } }
+
+  .readings { margin-top: 56px; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: var(--gutter); }
+  .readings div { border-top: 1px solid var(--hairline); padding-top: 16px; }
+  .readings p { color: var(--ink-60); font-size: 14px; margin: 6px 0 0; }
+  @media (max-width: 760px) { .readings { grid-template-columns: 1fr; } }
+
+  /* Anatomy */
+  .anatomy { padding: 40px; }
+  .anatomy svg { width: 100%; height: auto; }
+  .anatomy text { font-family: var(--mono); font-size: 11px; fill: var(--ink-50); }
+  .facts { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: var(--gutter); margin-top: 28px; }
+  .facts div { border-top: 1px solid var(--hairline); padding-top: 12px; }
+  .facts b { display: block; font-weight: 500; font-size: 22px; letter-spacing: -0.02em; }
+  .facts span { color: var(--ink-50); font-size: 13px; }
+  @media (max-width: 760px) { .facts { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+
+  /* Size ladder */
+  .ladder { display: flex; align-items: flex-end; gap: 28px; flex-wrap: wrap; padding: 28px; }
+  .ladder figure { margin: 0; display: grid; justify-items: center; gap: 10px; }
+  .ladder figcaption { font-family: var(--mono); font-size: 11px; color: var(--ink-40); }
+  .ladder .row-label { width: 100%; color: var(--ink-50); font-size: 13px; margin-bottom: -8px; }
+  .on-chalk { background: var(--chalk); color: var(--black); }
+  .on-chalk figcaption, .on-chalk .row-label { color: rgba(0,0,0,.5); }
+
+  /* App icons */
+  .icon { width: 72%; aspect-ratio: 1; border-radius: 22.5%; display: grid; place-items: center; position: relative; }
+  .icon .mark { width: 62%; }
+  .icon--black { background: #000; color: var(--chalk); box-shadow: inset 0 0 0 1px rgba(244,248,233,.14), 0 18px 40px rgba(0,0,0,.6); }
+  .icon--chalk { background: var(--chalk); color: #000; box-shadow: 0 18px 40px rgba(0,0,0,.6); }
+  .icon--glass { background: linear-gradient(180deg, #1b1c1a 0%, #050505 100%); color: var(--chalk);
+                 box-shadow: inset 0 1px 0 rgba(244,248,233,.28), inset 0 0 0 1px rgba(244,248,233,.12), 0 18px 40px rgba(0,0,0,.6); }
+  .icon--slab { background: none; }
+  .icon--slab svg { width: 100%; height: 100%; filter: drop-shadow(0 18px 30px rgba(0,0,0,.6)); }
+  .dock { display: flex; gap: 14px; align-items: flex-end; padding: 14px 18px; border-radius: 26px; background: rgba(40,40,40,.45);
+          border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+  .dock .icon { width: 56px; }
+  .dock .other { width: 56px; aspect-ratio: 1; border-radius: 22.5%; }
+  .wallpaper { background: radial-gradient(120% 90% at 30% 10%, #3a4a5e 0%, #12161c 55%, #050607 100%); }
+
+  /* In-app mockups */
+  .mock { border-radius: 12px; border: 1px solid var(--hairline); background: #0b0b0c; overflow: hidden; width: 100%; }
+  .menubar { height: 30px; display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding: 0 14px; background: rgba(30,30,32,.9); font-size: 12.5px; color: var(--ink-80); }
+  .menubar .mark { width: 20px; color: var(--chalk); }
+  .menubar .sel { background: rgba(244,248,233,.16); border-radius: 5px; padding: 4px 6px; }
+  .dropdown { margin: 4px 14px 0 auto; width: 250px; border-radius: 10px; border: 1px solid var(--control); background: rgba(28,28,30,.96); padding: 5px; font-size: 13px; }
+  .dropdown div { display: flex; justify-content: space-between; padding: 5px 10px; border-radius: 6px; color: var(--ink-80); }
+  .dropdown div:first-child { background: var(--accent); color: #fff; }
+  .dropdown .k { font-family: var(--mono); font-size: 11.5px; color: var(--ink-40); }
+  .dropdown div:first-child .k { color: rgba(255,255,255,.8); }
+  .dropdown hr { border: 0; border-top: 1px solid var(--hairline); margin: 5px 6px; }
+
+  .win-bar { height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-bottom: 1px solid var(--hairline); }
+  .win-bar i { width: 10px; height: 10px; border-radius: 50%; background: rgba(244,248,233,.18); }
+  .wall { display: grid; grid-template-columns: 46px 1fr; height: 230px; }
+  .wall aside { border-right: 1px solid var(--hairline); display: grid; align-content: start; justify-items: center; gap: 14px; padding-top: 12px; }
+  .wall aside .mark { width: 24px; color: var(--chalk); }
+  .wall aside i { width: 16px; height: 16px; border-radius: 4px; background: rgba(244,248,233,.14); }
+  .wall main { padding: 10px; display: grid; grid-template-rows: 26px 1fr; gap: 10px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--control); font-family: var(--mono); font-size: 10.5px; color: var(--ink-60); justify-self: end; }
+  .chip .mark { width: 15px; color: var(--chalk); }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .tiles i { border-radius: 6px; background: var(--raised); border: 1px solid var(--hairline); }
+  .tiles i:nth-child(3n) { background: #16181a; }
+
+  .about { padding: 26px; display: grid; justify-items: center; text-align: center; gap: 4px; }
+  .about .mark { width: 120px; color: var(--chalk); margin-bottom: 12px; }
+  .about b { font-weight: 500; font-size: 17px; }
+  .about .mono { color: var(--ink-40); }
+  .about table { margin-top: 14px; width: 100%; border-collapse: collapse; font-size: 12px; }
+  .about td { padding: 5px 0; border-top: 1px solid var(--hairline); color: var(--ink-60); text-align: left; }
+  .about td:last-child { text-align: right; font-family: var(--mono); color: var(--ink-50); }
+
+  .splash { height: 230px; display: grid; place-items: center; align-content: center; gap: 18px; text-align: center; }
+  .splash .mark { width: 140px; color: var(--chalk); }
+  .splash p { margin: 0; font-size: 13px; color: var(--ink-60); }
+  .bar { width: 160px; height: 3px; border-radius: 3px; background: var(--hairline); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 62%; background: var(--chalk); }
+
+  .hud { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px 0 14px; border-radius: 999px; background: rgba(0,0,0,.85); border: 1px solid var(--control); font-size: 12.5px; font-weight: 500; }
+
+  /* Motion */
+  .motion .stage { aspect-ratio: 16 / 10; }
+  .motion svg { width: 62%; overflow: visible; }
+
+  /* Colour + type */
+  .swatch { padding: 0; overflow: hidden; }
+  .swatch .chip-c { height: 120px; border-bottom: 1px solid var(--hairline); }
+  .swatch .cap { padding: 14px 16px; }
+  .swatch .cap p { margin: 2px 0 0; color: var(--ink-50); font-size: 13px; }
+  .type-row { display: grid; grid-template-columns: 160px 1fr; gap: 24px; align-items: baseline; padding: 20px 0; border-top: 1px solid var(--hairline); }
+  .type-row .mono { color: var(--ink-40); }
+  @media (max-width: 620px) { .type-row { grid-template-columns: 1fr; gap: 8px; } }
+
+  .dont .stage svg { width: 56%; }
+  .dont .cap h3::before { content: "✕"; color: var(--rec); margin-right: 8px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="m" viewBox="0 0 540 270"><path d="M0 0H240L270 100L300 0H540V270H300V230H240V270H0Z"/></symbol>
+  <!-- Small-size cut: notches opened up so they survive at menu-bar sizes -->
+  <symbol id="m-small" viewBox="0 0 540 270"><path d="M0 0H220L270 120L320 0H540V270H320V200H220V270H0Z"/></symbol>
+  <!-- Icon cut: a squarer slab for square tiles (the same n, V and slot) -->
+  <symbol id="m-square" viewBox="0 0 400 300"><path d="M0 0H170L200 112L230 0H400V300H230V255H170V300H0Z"/></symbol>
+</svg>
+
+<header class="top">
+  <svg class="mark" viewBox="0 0 540 270"><use href="#m"/></svg>
+  <b>Matter brand study</b>
+  <nav aria-label="Sections">
+    <a href="#idea">Idea</a><a href="#mark">Mark</a><a href="#explore">Explorations</a><a href="#sizes">Sizes</a>
+    <a href="#icon">App icon</a><a href="#app">In the app</a><a href="#motion">Motion</a><a href="#system">Colour and type</a>
+    <a href="landing.html">Landing</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section id="idea" class="intro" style="padding-top:72px">
+    <div>
+      <h1>It comes in. It stays.</h1>
+      <p class="lead">Matter is where everything you capture on your Mac ends up: screenshots, recordings, things you say, meetings, pages, files. The mark is that idea in one shape: a solid slab with a way in at the top and a place to land at the bottom.</p>
+    </div>
+    <svg class="mark bigmark" viewBox="0 0 540 270" role="img" aria-label="The Matter mark"><use href="#m"/></svg>
+  </section>
+
+  <div class="readings">
+    <div><h3>An M</h3><p>Two shoulders and a centre, cut from one block. It reads as a letter without drawing one.</p></div>
+    <div><h3>A container</h3><p>The V is the entrance: the pointer dropping on what you want to keep. The slot is where it rests.</p></div>
+    <div><h3>A Mac object</h3><p>A notch above, a port below: the vocabulary of the machine it lives on, flat and quiet like the rest of the interface.</p></div>
+  </div>
+
+  <section id="mark">
+    <h2>The mark</h2>
+    <p class="note">Built on one measure, n, a ninth of the width. Measured on the original artwork and rounded to a clean grid; the corners stay sharp.</p>
+    <div class="card anatomy">
+      <svg viewBox="-70 -60 680 400" aria-label="Construction of the mark">
+        <g stroke="rgba(244,248,233,.08)">
+          <path d="M60 -40V310M120 -40V310M180 -40V310M240 -40V310M300 -40V310M360 -40V310M420 -40V310M480 -40V310"/>
+          <path d="M-40 60H580M-40 120H580M-40 180H580M-40 240H580"/>
+        </g>
+        <use href="#m" width="540" height="270" fill="#f4f8e9"/>
+        <g stroke="#2d8bff" fill="none" stroke-width="1.2">
+          <path d="M270 -40V310" stroke-dasharray="4 5"/>
+          <path d="M240 -14H300M240 -20V-8M300 -20V-8"/>
+          <path d="M318 0V100M312 0H324M312 100H324"/>
+          <path d="M240 284H300M240 278V290M300 278V290"/>
+          <path d="M318 230V270M312 230H324M312 270H324"/>
+          <path d="M0 -36H540M0 -42V-30M540 -42V-30"/>
+          <path d="M-24 0V270M-30 0H-18M-30 270H-18"/>
+        </g>
+        <text x="270" y="-46" text-anchor="middle">540 = 9n</text>
+        <text x="270" y="-22" text-anchor="middle">n = 60</text>
+        <text x="330" y="54" style="fill:rgba(0,0,0,.6)">100</text>
+        <text x="330" y="254" style="fill:rgba(0,0,0,.6)">40</text>
+        <text x="252" y="306" text-anchor="end">n</text>
+        <text x="-34" y="139" text-anchor="end">270</text>
+        <text x="276" y="330">axis</text>
+      </svg>
+      <div class="facts">
+        <div><b>2 : 1</b><span>The slab. Never stretched.</span></div>
+        <div><b>n = 1/9</b><span>Width of the V and of the slot.</span></div>
+        <div><b>≈ 3/8</b><span>How far the V reaches down.</span></div>
+        <div><b>1 n clear</b><span>Empty space kept on every side.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="explore">
+    <h2>Explorations</h2>
+    <p class="note">The master mark first, then the cuts it needs to work everywhere: on light grounds, at tiny sizes, in a square tile, and while something is happening.</p>
+    <div class="grid g4">
+      <div class="card spec"><div class="stage"><svg class="mark" viewBox="0 0 540 270" style="width:62%;color:var(--chalk)"><use href="#m"/></svg></div>
+        <div class="cap"><h3>Master</h3><p>Chalk on black. The default everywhere.</p><span class="mono">mark.svg</span></div></div>
+      <div class="card spec"><div class="stage on-chalk"><svg class="mark" viewBox="0 0 540 270" style="width:62%"><use href="#m"/></svg></div>
+        <div class="cap"><h3>Reversed</h3><p>Black on chalk, for light pages and print.</p><span class="mono">fill #000 · ground #f4f8e9</span></div></div>
+      <div class="card spec"><div class="stage"><svg viewBox="-4 -4 548 278" style="width:62%"><use href="#m" width="540" height="270" fill="none" stroke="#f4f8e9" stroke-width="5"/></svg></div>
+        <div class="cap"><h3>Outline</h3><p>Only as a watermark or behind content, never as the logo.</p><span class="mono">stroke n/12</span></div></div>
+      <div class="card spec"><div class="stage"><svg class="mark" viewBox="0 0 540 270" style="width:62%;color:var(--chalk)"><use href="#m-small"/></svg></div>
+        <div class="cap"><h3>Small cut</h3><p>Wider, deeper notches so the V and slot stay open under 24 px.</p><span class="mono">menu bar, favicon</span></div></div>
+      <div class="card spec"><div class="stage"><svg class="mark" viewBox="0 0 400 300" style="width:48%;color:var(--chalk)"><use href="#m-square"/></svg></div>
+        <div class="cap"><h3>Square cut</h3><p>A 4:3 slab with the same n, for square tiles where 2:1 floats too small.</p><span class="mono">app icon</span></div></div>
+      <div class="card spec"><div class="stage">
+          <svg viewBox="0 0 540 270" style="width:62%"><use href="#m" fill="#f4f8e9"/><rect x="240" y="230" width="60" height="40" fill="#ff453a"/></svg></div>
+        <div class="cap"><h3>Recording</h3><p>The slot turns red while Matter records. The only time the mark takes a colour.</p><span class="mono">menu bar while recording</span></div></div>
+      <div class="card spec"><div class="stage" style="display:flex;gap:14px;align-items:center;justify-content:center">
+          <svg class="mark" viewBox="0 0 540 270" style="width:28%;color:var(--chalk)"><use href="#m"/></svg>
+          <span style="font-weight:500;font-size:clamp(22px,2.4vw,30px);letter-spacing:-0.03em">Matter</span></div>
+        <div class="cap"><h3>Lockup</h3><p>Mark and name, the name at the mark's height. Gap: one n.</p><span class="mono">Instrument Sans 500, −3%</span></div></div>
+      <div class="card spec"><div class="stage" style="display:grid;gap:12px;justify-items:center;align-content:center">
+          <svg class="mark" viewBox="0 0 540 270" style="width:36%;color:var(--chalk)"><use href="#m"/></svg>
+          <span style="font-weight:500;font-size:20px;letter-spacing:-0.02em">Matter</span></div>
+        <div class="cap"><h3>Stacked lockup</h3><p>For square spaces: splash, about, social avatars.</p><span class="mono">gap n/2</span></div></div>
+    </div>
+  </section>
+
+  <section id="sizes">
+    <h2>Size test</h2>
+    <p class="note">The master holds down to about 32 px wide. Below that the notches close up, so the small cut takes over. Menu bar icons render at 18 points.</p>
+    <div class="grid" style="gap:12px">
+      <div class="card ladder" id="ladderDark"><div class="row-label">Master, then small cut, on black</div></div>
+      <div class="card ladder on-chalk" id="ladderLight"><div class="row-label">On chalk</div></div>
+    </div>
+  </section>
+
+  <section id="icon">
+    <h2>App icon</h2>
+    <p class="note">Four directions for the macOS tile. The square cut fills the tile better than the 2:1 slab; the last one makes the tile itself the slab.</p>
+    <div class="grid g4">
+      <div class="card spec"><div class="stage" style="aspect-ratio:1"><div class="icon icon--black"><svg class="mark" viewBox="0 0 400 300" style="width:56%"><use href="#m-square"/></svg></div></div>
+        <div class="cap"><h3>Black tile</h3><p>Closest to the app: a black room, the mark in chalk.</p></div></div>
+      <div class="card spec"><div class="stage" style="aspect-ratio:1"><div class="icon icon--chalk"><svg class="mark" viewBox="0 0 400 300" style="width:56%"><use href="#m-square"/></svg></div></div>
+        <div class="cap"><h3>Chalk tile</h3><p>Stands out most in a dark Dock.</p></div></div>
+      <div class="card spec"><div class="stage" style="aspect-ratio:1"><div class="icon icon--glass"><svg class="mark" viewBox="0 0 400 300" style="width:56%"><use href="#m-square"/></svg></div></div>
+        <div class="cap"><h3>Glass edge</h3><p>Black with a lit rim, in step with macOS 26 icons.</p></div></div>
+      <div class="card spec"><div class="stage" style="aspect-ratio:1"><div class="icon icon--slab">
+          <svg viewBox="0 0 100 100"><defs><clipPath id="sq"><rect width="100" height="100" rx="22.5"/></clipPath></defs>
+            <g clip-path="url(#sq)"><rect width="100" height="100" fill="#f4f8e9"/>
+            <path d="M42 0L50 30L58 0Z" fill="#000"/><rect x="42" y="88" width="16" height="12" fill="#000"/></g></svg></div></div>
+        <div class="cap"><h3>Tile as slab</h3><p>The tile is the mark: the V and slot cut straight into it.</p></div></div>
+    </div>
+    <div class="card wallpaper" style="margin-top:var(--gutter);padding:48px 24px;display:grid;place-items:center;border-radius:16px">
+      <div class="dock" aria-label="The four icons in a Dock">
+        <div class="other" style="background:linear-gradient(#5ac8fa,#007aff)"></div>
+        <div class="other" style="background:linear-gradient(#fefefe,#d9d9d9)"></div>
+        <div class="icon icon--black"><svg class="mark" viewBox="0 0 400 300" style="width:56%"><use href="#m-square"/></svg></div>
+        <div class="icon icon--chalk"><svg class="mark" viewBox="0 0 400 300" style="width:56%"><use href="#m-square"/></svg></div>
+        <div class="icon icon--glass"><svg class="mark" viewBox="0 0 400 300" style="width:56%"><use href="#m-square"/></svg></div>
+        <div class="icon icon--slab" style="width:56px"><svg viewBox="0 0 100 100"><g clip-path="url(#sq)"><rect width="100" height="100" fill="#f4f8e9"/><path d="M42 0L50 30L58 0Z" fill="#000"/><rect x="42" y="88" width="16" height="12" fill="#000"/></g></svg></div>
+        <div class="other" style="background:linear-gradient(#34c759,#248a3d)"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="app">
+    <h2>In the app</h2>
+    <p class="note">Where the mark would live before it becomes the icon: small and functional in the chrome, large only where Matter introduces itself.</p>
+    <div class="grid g2">
+      <div class="card spec"><div class="stage" style="aspect-ratio:auto;display:block;padding:0">
+          <div class="mock" style="border:0;border-radius:12px 12px 0 0">
+            <div class="menubar"><span>⌁</span><span>◔</span><span class="sel"><svg class="mark" viewBox="0 0 540 270"><use href="#m-small"/></svg></span><span>Mon 5 Oct 14:17</span></div>
+          </div>
+          <div class="dropdown">
+            <div>Capture Area <span class="k">⇧⌘4</span></div>
+            <div>Record Screen <span class="k">⇧⌘5</span></div>
+            <div>Camera Studio… <span class="k"></span></div>
+            <hr><div>Open Matter <span class="k"></span></div>
+          </div><div style="height:16px"></div></div>
+        <div class="cap"><h3>Menu bar</h3><p>The small cut, 18 pt, as a template image so macOS tints it.</p><span class="mono">replaces the current status item</span></div></div>
+
+      <div class="card spec"><div class="stage" style="aspect-ratio:auto;padding:14px">
+          <div class="mock"><div class="win-bar"><i></i><i></i><i></i></div>
+            <div class="wall"><aside><svg class="mark" viewBox="0 0 540 270"><use href="#m-small"/></svg><i></i><i></i><i></i><i></i></aside>
+              <main><span class="chip"><svg class="mark" viewBox="0 0 540 270"><use href="#m-small"/></svg>430 MB · 251 files</span>
+                <div class="tiles"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></main></div></div></div>
+        <div class="cap"><h3>The Wall</h3><p>Top of the sidebar, and in the storage chip that opens About.</p><span class="mono">sidebar head, toolbar chip</span></div></div>
+
+      <div class="card spec"><div class="stage" style="aspect-ratio:auto;padding:14px">
+          <div class="mock about">
+            <svg class="mark" viewBox="0 0 540 270"><use href="#m"/></svg>
+            <b>Matter</b><span class="mono">2.1.0-beta.1 (197) · Apple M4 Pro · 24 GB</span>
+            <table>
+              <tr><td>On-device AI models</td><td>6.00 GB</td></tr>
+              <tr><td>Captures</td><td>0.44 GB</td></tr>
+              <tr><td>App</td><td>0.18 GB</td></tr>
+              <tr><td>Total</td><td>6.98 GB</td></tr>
+            </table></div></div>
+        <div class="cap"><h3>About Matter</h3><p>The master mark, large, where Matter says what it is and how much room it takes.</p><span class="mono">Wall → ··· → About</span></div></div>
+
+      <div class="card spec"><div class="stage" style="aspect-ratio:auto;padding:14px">
+          <div class="mock splash"><svg class="mark" viewBox="0 0 540 270" id="splashMark"><path d="M0 0H240L270 100L300 0H540V270H300V230H240V270H0Z"/></svg>
+            <p>Getting the dictation model ready</p><div class="bar"><i></i></div></div></div>
+        <div class="cap"><h3>Setup and loading</h3><p>The mark breathes while models download or load; the bar says how far along.</p><span class="mono">setup window, first launch</span></div></div>
+    </div>
+  </section>
+
+  <section id="motion">
+    <h2>Motion</h2>
+    <p class="note">The mark moves only to say what Matter is doing. Three states, each drawn by changing the shape itself.</p>
+    <div class="grid g3 motion">
+      <div class="card spec"><div class="stage"><svg viewBox="0 -40 540 310"><path id="mListen" fill="#f4f8e9" d=""/></svg></div>
+        <div class="cap"><h3>Listening</h3><p>The V opens and deepens with your voice, like the dictation meter.</p></div></div>
+      <div class="card spec"><div class="stage"><svg viewBox="0 -140 540 410"><path fill="#f4f8e9" d="M0 0H240L270 100L300 0H540V270H300V230H240V270H0Z"/>
+          <rect id="mDrop" x="252" y="-120" width="36" height="24" rx="3" fill="#f4f8e9"/><rect id="mSlot" x="240" y="230" width="60" height="40" fill="#f4f8e9" opacity="0"/></svg></div>
+        <div class="cap"><h3>Saving</h3><p>Something drops through the V and the slot lights up as it lands.</p></div></div>
+      <div class="card spec"><div class="stage"><svg viewBox="0 -40 540 310"><path fill="#f4f8e9" d="M0 0H240L270 100L300 0H540V270H300V230H240V270H0Z"/>
+          <rect id="mRec" x="240" y="230" width="60" height="40" fill="#ff453a"/></svg></div>
+        <div class="cap"><h3>Recording</h3><p>The slot glows red and breathes slowly for as long as it records.</p></div></div>
+    </div>
+  </section>
+
+  <section id="system">
+    <h2>Colour and type</h2>
+    <p class="note">Umbra, with chalk as the one ink. Hierarchy comes from opacity; colour is kept for state.</p>
+    <div class="grid g4">
+      <div class="card swatch"><div class="chip-c" style="background:#000"></div><div class="cap"><h3>Black</h3><p class="mono">#000000 · the room</p></div></div>
+      <div class="card swatch"><div class="chip-c" style="background:#f4f8e9"></div><div class="cap"><h3>Chalk</h3><p class="mono">#F4F8E9 · the mark and all text</p></div></div>
+      <div class="card swatch"><div class="chip-c" style="background:#2d8bff"></div><div class="cap"><h3>Focus blue</h3><p class="mono">#2D8BFF · focus, checks</p></div></div>
+      <div class="card swatch"><div class="chip-c" style="background:#ff453a"></div><div class="cap"><h3>Record red</h3><p class="mono">#FF453A · only while recording</p></div></div>
+    </div>
+    <div class="card" style="margin-top:var(--gutter);padding:8px 24px">
+      <div class="type-row" style="border-top:0"><span class="mono">Display 76 / −3.5%</span><span style="font-weight:500;font-size:clamp(36px,5vw,64px);letter-spacing:-0.035em;line-height:1">It comes in. It stays.</span></div>
+      <div class="type-row"><span class="mono">Heading 40 / −2.5%</span><span style="font-weight:500;font-size:32px;letter-spacing:-0.025em">Everything you capture, kept on your Mac.</span></div>
+      <div class="type-row"><span class="mono">Body 15 / ink 60</span><span style="color:var(--ink-60);max-width:34rem">Screenshots, recordings, dictation and meeting notes land in one library you can search, sort and share.</span></div>
+      <div class="type-row"><span class="mono">Mono 12, data only</span><span class="mono" style="color:var(--ink-60);font-size:13px">⇧⌘4 · 2.9 MB → 363 KB · ~/Matter/Base</span></div>
+    </div>
+  </section>
+
+  <section id="donts">
+    <h2>Keep it intact</h2>
+    <p class="note">The mark is a few straight cuts; any change shows.</p>
+    <div class="grid g4 dont">
+      <div class="card spec"><div class="stage"><svg viewBox="0 0 540 270" style="transform:scaleX(1.35)"><use href="#m" fill="#f4f8e9"/></svg></div><div class="cap"><h3>Stretch it</h3></div></div>
+      <div class="card spec"><div class="stage"><svg viewBox="0 0 540 270"><defs><linearGradient id="gr" x1="0" x2="1"><stop offset="0" stop-color="#2d8bff"/><stop offset="1" stop-color="#ff453a"/></linearGradient></defs><use href="#m" fill="url(#gr)"/></svg></div><div class="cap"><h3>Add gradients</h3></div></div>
+      <div class="card spec"><div class="stage"><svg viewBox="0 0 540 270"><rect width="540" height="270" rx="60" fill="#f4f8e9"/><path d="M240 0L270 100L300 0Z" fill="#000"/></svg></div><div class="cap"><h3>Round the slab</h3></div></div>
+      <div class="card spec"><div class="stage"><svg viewBox="0 0 540 270"><rect width="540" height="270" fill="#f4f8e9"/></svg></div><div class="cap"><h3>Fill the notches</h3></div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+  // Size ladder: master and small cut at real pixel widths.
+  const sizes = [16, 18, 24, 32, 48, 64, 96];
+  for (const id of ["ladderDark", "ladderLight"]) {
+    const host = document.getElementById(id);
+    for (const cut of ["m", "m-small"]) {
+      for (const w of sizes) {
+        const f = document.createElement("figure");
+        f.innerHTML = `<svg class="mark" viewBox="0 0 540 270" style="width:${w}px"><use href="#${cut}"/></svg><figcaption>${w}${cut === "m-small" ? " s" : ""}</figcaption>`;
+        host.appendChild(f);
+      }
+      if (cut === "m") { const br = document.createElement("div"); br.style.width = "24px"; host.appendChild(br); }
+    }
+  }
+
+  // Motion: shapes written directly at 30 fps; nothing runs with reduced motion.
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const slab = (half, depth) => `M0 0H${270 - half}L270 ${depth}L${270 + half} 0H540V270H300V230H240V270H0Z`;
+  const listen = document.getElementById("mListen");
+  const splash = document.getElementById("splashMark").querySelector("path");
+  const drop = document.getElementById("mDrop"), slot = document.getElementById("mSlot"), rec = document.getElementById("mRec");
+  listen.setAttribute("d", slab(30, 100));
+  if (!still) {
+    let last = 0;
+    const tick = (t) => {
+      requestAnimationFrame(tick);
+      if (t - last < 33) return;
+      last = t;
+      const s = t / 1000;
+      // A voice-like level: two slow sines and a faster flutter.
+      const level = Math.max(0, Math.sin(s * 2.1) * 0.5 + Math.sin(s * 5.3) * 0.3 + Math.sin(s * 13) * 0.12 + 0.25);
+      listen.setAttribute("d", slab(30 + level * 26, 100 + level * 70));
+      const breath = (Math.sin(s * 1.6) + 1) / 2;
+      splash.setAttribute("d", slab(30, 92 + breath * 22));
+      // Saving: fall from above through the V, vanish into the slab, flash the slot.
+      const p = (s % 2.4) / 2.4;
+      const fall = Math.min(1, p / 0.55);
+      const y = -120 + (fall * fall) * 210;
+      drop.setAttribute("y", y.toFixed(1));
+      drop.setAttribute("opacity", p < 0.55 ? 1 : 0);
+      const flash = p > 0.55 && p < 0.9 ? Math.sin(((p - 0.55) / 0.35) * Math.PI) : 0;
+      slot.setAttribute("opacity", (flash * 0.9).toFixed(2));
+      rec.setAttribute("opacity", (0.55 + ((Math.sin(s * 2.4) + 1) / 2) * 0.45).toFixed(2));
+    };
+    requestAnimationFrame(tick);
+  }
+</script>
+</body>
+</html>

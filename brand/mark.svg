@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 270" fill="#F4F8E9">
+  <!-- Matter mark. A 2:1 slab; n = 60 (1/9 of the width).
+       The V entering from the top is n wide and reaches 100 down (~3/8 of the height);
+       the slot at the bottom is n wide and 40 tall. Both sit on the vertical axis. -->
+  <path d="M0 0H240L270 100L300 0H540V270H300V230H240V270H0Z"/>
+</svg>
