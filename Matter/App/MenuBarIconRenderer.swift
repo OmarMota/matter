@@ -2,8 +2,9 @@
 //  MenuBarIconRenderer.swift
 //  Matter
 //
-//  Renders 18pt template status bar images for each menu bar icon style and
-//  manages the user-imported custom icon file.
+//  Renders the status bar images: the Matter mark (vector, template) or a
+//  menu bar icon style, the recording badge, and the user-imported custom
+//  icon file.
 //
 
 import AppKit
@@ -37,37 +38,59 @@ final class MenuBarIconRenderer {
     }
   }
 
-  /// Current bundled-artwork rendering (moved from AppStatusBarController).
+  /// The Matter mark, drawn as a vector template image so it stays crisp and
+  /// takes the menu bar's own colour. At 11 pt tall it uses the small cut.
   private func makeBundledStatusImage() -> NSImage? {
-    guard let appIcon = NSImage(named: "MenubarIcon") else { return nil }
+    let canvas = NSSize(width: 26, height: 18)
+    let image = NSImage(size: canvas, flipped: false) { _ in
+      guard let context = NSGraphicsContext.current?.cgContext else { return false }
+      let mark = CGRect(x: 2, y: 3.5, width: 22, height: 11)
+      context.addPath(MatterMark.path(in: mark, pixelHeight: mark.height * 2))
+      context.setFillColor(NSColor.black.cgColor)
+      context.fillPath()
+      return true
+    }
+    image.isTemplate = true
+    image.accessibilityDescription = "Matter"
+    return image
+  }
 
-    let canvasSize = NSSize(width: 18, height: 18)
-    let targetVisibleOccupancy: CGFloat = 0.89
-    // Current MenubarIcon PNG alpha bounds occupy 75.28% of its transparent canvas.
-    let sourceVisibleOccupancy: CGFloat = 0.7528
-    let drawSize = NSSize(
-      width: canvasSize.width * targetVisibleOccupancy / sourceVisibleOccupancy,
-      height: canvasSize.height * targetVisibleOccupancy / sourceVisibleOccupancy
-    )
-    let drawRect = NSRect(
-      x: (canvasSize.width - drawSize.width) / 2,
-      y: (canvasSize.height - drawSize.height) / 2,
-      width: drawSize.width,
-      height: drawSize.height
-    )
+  /// The recording badge, at `progress` 0…1 of its entrance: the mark turns
+  /// red, its cuts close into a full rectangle, then REC slides in. Paused
+  /// keeps the badge with REC dimmed.
+  func recordingBadge(progress: CGFloat, paused: Bool) -> NSImage {
+    let p = max(0, min(1, progress))
+    func ramp(_ from: CGFloat, _ to: CGFloat) -> CGFloat {
+      let t = max(0, min(1, (p - from) / (to - from)))
+      return t * t * (3 - 2 * t)
+    }
+    let canvas = NSSize(width: 28, height: 18)
+    let image = NSImage(size: canvas, flipped: false) { _ in
+      guard let context = NSGraphicsContext.current?.cgContext else { return false }
+      let grow = ramp(0.2, 0.7)
+      let width = 22 + 4 * grow
+      let rect = CGRect(x: (canvas.width - width) / 2, y: 3.5, width: width, height: 11)
+      context.addPath(MatterMark.path(in: rect, pixelHeight: rect.height * 2, cuts: 1 - ramp(0.1, 0.65)))
+      context.setFillColor(NSColor(red: 1, green: 0.271, blue: 0.227, alpha: 1).cgColor)
+      context.fillPath()
 
-    let resizedIcon = NSImage(size: canvasSize)
-    resizedIcon.lockFocus()
-    appIcon.draw(
-      in: drawRect,
-      from: NSRect(origin: .zero, size: appIcon.size),
-      operation: .copy,
-      fraction: 1.0
-    )
-    resizedIcon.unlockFocus()
-    // Template images let AppKit adapt the glyph color to the current menu bar material.
-    resizedIcon.isTemplate = true
-    return resizedIcon
+      let textAlpha = ramp(0.55, 1) * (paused ? 0.55 : 1)
+      if textAlpha > 0 {
+        let attributes: [NSAttributedString.Key: Any] = [
+          .font: NSFont.systemFont(ofSize: 7.5, weight: .heavy),
+          .foregroundColor: NSColor.white.withAlphaComponent(textAlpha),
+          .kern: 0.6,
+        ]
+        let text = NSAttributedString(string: "REC", attributes: attributes)
+        let size = text.size()
+        let slide = (1 - ramp(0.55, 1)) * 5
+        text.draw(at: CGPoint(x: rect.midX - size.width / 2 + slide, y: rect.midY - size.height / 2 + 0.3))
+      }
+      return true
+    }
+    image.isTemplate = false
+    image.accessibilityDescription = paused ? "Recording paused" : "Recording"
+    return image
   }
 
   private func makeSymbolStatusImage(symbolName: String?) -> NSImage? {

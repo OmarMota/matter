@@ -230,12 +230,13 @@
     if (ui.state === "refused") { const e = (s % 3) / 3; edge = rest + (e < 0.3 ? Math.abs(Math.sin((e / 0.3) * Math.PI * 2)) : 0) * rest * 0.45; }
     edge = Math.max(0, Math.min(H, edge));
     if (edge !== rest && depth > 0) { const k = (H - edge) / depth; top *= k; bottom *= k; }
+    // Recording: the cuts close into a full red block.
+    if (ui.state === "rec") { top = 0; bottom = 0; }
     return { w, h: H, n, top, bottom, tip: ui.state === "rec" };
   }
 
   function svgFor(m, fill) {
-    const tip = m.tip ? `<path d="${toothPath(m)}" fill="#FF453A"/>` : "";
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${+m.w.toFixed(2)} ${H}"><path d="${slabPath(m)}" fill="${fill}"/>${tip}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${+m.w.toFixed(2)} ${H}"><path d="${slabPath(m)}" fill="${m.tip ? "#FF453A" : fill}"/></svg>`;
   }
 
   let lastShape = null;
@@ -247,8 +248,8 @@
     $("out").setAttribute("viewBox", `0 0 ${m.w} ${H}`);
     $("out").style.width = `${Math.min(900, m.w * 1.6)}px`;
     $("outPath").setAttribute("d", slabPath(m));
-    $("outPath").setAttribute("fill", fill);
-    $("outTip").setAttribute("d", m.tip ? toothPath(m) : "");
+    $("outPath").setAttribute("fill", m.tip ? "#FF453A" : fill);
+    $("outTip").setAttribute("d", "");
     const edge = Math.max(0, H - m.top - m.bottom);
     $("readout").innerHTML = `<span>n <b>${m.n.toFixed(0)}</b></span><span>V <b>${m.top.toFixed(0)}</b></span><span>slot <b>${m.bottom.toFixed(0)}</b></span><span>edge <b>${edge.toFixed(0)}</b></span><span>at h = 270</span>`;
     // Containers follow the edge as a share of the height.

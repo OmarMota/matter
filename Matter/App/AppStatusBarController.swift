@@ -25,7 +25,10 @@ final class AppStatusBarController: ObservableObject {
   private var cachedIdleStatusImage: NSImage?
   private var cachedIdleStatusStyle: MenuBarIconStyle?
   private var cachedCustomIconDate: Date?
-  private lazy var recordingStopImage = makeRecordingStopImage()
+  /// 0 = the mark, 1 = the REC badge; animated between them when a
+  /// recording starts or ends.
+  private var recordingMorph: CGFloat = 0
+  private var recordingMorphTimer: Timer?
   private var menu: NSMenu?
   private var didDetectCrash = false
 
@@ -259,9 +262,13 @@ final class AppStatusBarController: ObservableObject {
 
   private func renderStatusItem() {
     guard let button = statusItem?.button else { return }
-    // When the hover bar is hidden during recording, the menu bar item becomes the stop
-    // control and shows a distinct stop glyph (macOS ⌘⇧5 parity). Otherwise use the app icon.
-    button.image = isMenuBarActingAsStopControl ? (recordingStopImage ?? idleStatusImage) : idleStatusImage
+    // While recording, the mark turns into the red REC badge (it is also the stop
+    // control when the hover bar is hidden: a click stops, as with ⌘⇧5).
+    let recording = recorder.state == .recording || recorder.state == .paused
+    animateRecordingMorph(to: recording ? 1 : 0)
+    button.image = recordingMorph > 0
+      ? menuBarIconRenderer.recordingBadge(progress: recordingMorph, paused: recorder.state == .paused)
+      : idleStatusImage
     button.contentTintColor = nil
     button.attributedTitle = statusItemAttributedTitle(for: recorder.state)
     button.toolTip = statusItemTooltip(for: recorder.state)
@@ -351,15 +358,23 @@ final class AppStatusBarController: ObservableObject {
 
   /// Distinct "stop" glyph shown on the menu bar item while recording with the hover bar hidden.
   /// Signals that a click stops the recording (macOS ⌘⇧5 parity).
-  private func makeRecordingStopImage() -> NSImage? {
-    let config = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
-    // Actionable a11y cue matching the icon's behavior (a click stops the recording).
-    let image = NSImage(
-      systemSymbolName: "stop.circle.fill",
-      accessibilityDescription: L10n.RecordingToolbar.stopRecordingHint
-    )?.withSymbolConfiguration(config)
-    image?.isTemplate = true
-    return image
+  /// Steps the mark ⇄ REC badge transition at 30 fps over 0.7 s.
+  private func animateRecordingMorph(to target: CGFloat) {
+    guard recordingMorph != target, recordingMorphTimer == nil else { return }
+    recordingMorphTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] timer in
+      MainActor.assumeIsolated {
+        guard let self else { timer.invalidate(); return }
+        let goal: CGFloat = (self.recorder.state == .recording || self.recorder.state == .paused) ? 1 : 0
+        let step: CGFloat = 1.0 / (30 * 0.7)
+        self.recordingMorph = goal > self.recordingMorph
+          ? min(goal, self.recordingMorph + step) : max(goal, self.recordingMorph - step)
+        if self.recordingMorph == goal {
+          timer.invalidate()
+          self.recordingMorphTimer = nil
+        }
+        self.renderStatusItem()
+      }
+    }
   }
 
   // MARK: - Menu Building

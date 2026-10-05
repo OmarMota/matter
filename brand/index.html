@@ -290,8 +290,8 @@
         <div class="cap"><h3>Working</h3><p>The edge closes as the task advances.</p><span class="readout" id="sLoadR">0%</span></div></div>
       <div class="card spec"><div class="stage"><svg viewBox="0 -20 540 310"><path id="sDone"/></svg></div>
         <div class="cap"><h3>Captured</h3><p>The V drops onto the slot for an instant, then lets go.</p></div></div>
-      <div class="card spec"><div class="stage"><svg viewBox="0 -20 540 310"><path id="sRec"/><path id="sRecTip" fill="#ff453a"/></svg></div>
-        <div class="cap"><h3>Recording</h3><p>The tooth turns red and holds. The only colour the mark takes.</p></div></div>
+      <div class="card spec"><div class="stage"><svg viewBox="0 -20 540 310"><path id="sRec"/><text id="sRecText" x="270" y="160" text-anchor="middle" font-family="Archivo" font-stretch="62%" font-weight="800" font-size="120" fill="#fff" letter-spacing="6">REC</text></svg></div>
+        <div class="cap"><h3>Recording</h3><p>The mark turns red, the cuts close into a full block and REC slides in. The only colour the mark takes.</p></div></div>
       <div class="card spec"><div class="stage"><svg viewBox="0 -20 540 310"><path id="sErr"/></svg></div>
         <div class="cap"><h3>Refused</h3><p>The edge flinches open, twice. Something needs you.</p></div></div>
     </div>
@@ -406,19 +406,25 @@
   const h = 270, rest = h * 0.50;
   const set = (id, edge) => document.getElementById(id).setAttribute("d", slabPath(depthsForEdge(h, edge)));
   const progBar = document.getElementById("progBar"), setupBar = document.getElementById("setupBar");
-  const recTip = document.getElementById("sRecTip");
-  recTip.setAttribute("d", toothPath(depthsForEdge(h, rest)));
+  const recPath = document.getElementById("sRec"), recText = document.getElementById("sRecText");
+  const ramp = (p, a, b) => { const t = Math.max(0, Math.min(1, (p - a) / (b - a))); return t * t * (3 - 2 * t); };
   loop((s, isStill) => {
     set("openPath", rest);
     set("sIdle", rest);
-    set("sRec", rest);
     set("sListen", rest - voice(s) * 70);
     const p = isStill ? 0.62 : (s % 5) / 5;
     set("sLoad", rest * (1 - p));
     document.getElementById("sLoadR").textContent = `${Math.round(p * 100)}%`;
     const c = isStill ? 1 : (s % 2.2) / 2.2;
     set("sDone", c < 0.12 ? rest * (1 - c / 0.12) : c < 0.3 ? 0 : rest * Math.min(1, (c - 0.3) / 0.18));
-    recTip.setAttribute("opacity", isStill ? 1 : (0.65 + ((Math.sin(s * 2.4) + 1) / 2) * 0.35).toFixed(2));
+    // Recording: red, cuts closing, REC in; hold, then back to the mark.
+    const rc = isStill ? 0.75 : (s % 4) / 4;
+    const rp = rc < 0.6 ? rc / 0.6 : rc < 0.85 ? 1 : 1 - (rc - 0.85) / 0.15;
+    const closed = 1 - ramp(rp, 0.1, 0.65);
+    recPath.setAttribute("d", slabPath({ ...depthsForEdge(h, rest), top: depthsForEdge(h, rest).top * closed, bottom: depthsForEdge(h, rest).bottom * closed }));
+    recPath.setAttribute("fill", rp > 0.02 ? "#ff453a" : "#f4f8e9");
+    recText.setAttribute("opacity", ramp(rp, 0.55, 1).toFixed(2));
+    recText.setAttribute("x", (270 + (1 - ramp(rp, 0.55, 1)) * 30).toFixed(1));
     const e = isStill ? 1 : (s % 3) / 3;
     const flinch = e < 0.3 ? Math.abs(Math.sin((e / 0.3) * Math.PI * 2)) : 0;
     set("sErr", rest + flinch * 60);

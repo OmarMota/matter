@@ -56,7 +56,8 @@ m-slab {
   color: var(--black); font: 500 12px/1 var(--sans);
 }
 m-slab > svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; fill: var(--chalk); overflow: visible; }
-m-slab > svg path + path { fill: var(--rec); }
+m-slab[rec] { color: #fff; }
+m-slab[rec] > svg path:first-child { fill: var(--rec); stroke: none; }
 m-slab > :nth-child(2) { justify-self: end; }
 m-slab > :nth-child(3) { justify-self: start; }
 m-slab[variant="outline"] { color: var(--ink-80); }

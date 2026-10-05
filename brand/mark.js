@@ -94,7 +94,7 @@ const voice = (s) => Math.max(0, Math.min(1, Math.sin(s * 2.1) * 0.45 + Math.sin
  * of the tips; the slab redraws at any size. Attributes:
  *   variant="solid|outline"   chalk slab with black text, or a hairline
  *   edge="0…1"                gap between V tip and slot, as a share of the height
- *   rec                       the tooth turns red
+ *   rec                       recording: a full red rectangle, text in white
  */
 class MSlab extends HTMLElement {
   static observedAttributes = ["edge", "variant", "rec"];
@@ -120,7 +120,10 @@ class MSlab extends HTMLElement {
     if (edgeAttr !== null && !shape.small) Object.assign(shape, depthsForEdge(h, Math.max(0, Math.min(1, +edgeAttr)) * h));
     this.svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
     this.path.setAttribute("d", slabPath(shape));
-    this.tip.setAttribute("d", this.hasAttribute("rec") && !shape.small ? toothPath(shape) : "");
+    // Recording: the cuts close into a full red rectangle (see .rec styles).
+    if (this.hasAttribute("rec")) { shape.top = 0; shape.bottom = 0; }
+    this.path.setAttribute("d", slabPath(shape));
+    this.tip.setAttribute("d", "");
     this.style.setProperty("--notch", `${shape.n}px`);
   }
 }
