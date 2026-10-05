@@ -128,3 +128,62 @@ class MSlab extends HTMLElement {
   }
 }
 if (!customElements.get("m-slab")) customElements.define("m-slab", MSlab);
+
+// <m-slider>: the same contract as <input type=range> (value, min, max,
+// step, "input" events), drawn as a wide glass bar.
+class MSlider extends HTMLElement {
+  connectedCallback() {
+    if (this.ready) return;
+    this.ready = true;
+    this.min = +this.getAttribute("min"); this.max = +this.getAttribute("max");
+    this.step = +this.getAttribute("step") || 0.01;
+    this._v = +this.getAttribute("value");
+    this.setAttribute("role", "slider");
+    this.setAttribute("tabindex", "0");
+    this.setAttribute("aria-label", this.getAttribute("label"));
+    this.setAttribute("aria-valuemin", this.min); this.setAttribute("aria-valuemax", this.max);
+    this.innerHTML = `<div class="dots">${"<i></i>".repeat(9)}</div><div class="fill"></div><i class="handle"></i><span class="label">${this.getAttribute("label")}</span><span class="value"></span>`;
+    this.fill = this.querySelector(".fill"); this.out = this.querySelector(".value");
+    this.handle = this.querySelector(".handle"); this.label = this.querySelector(".label");
+    const fromPointer = (e) => {
+      const r = this.getBoundingClientRect();
+      this.set(this.min + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (this.max - this.min), true);
+    };
+    this.addEventListener("pointerdown", (e) => { this.setPointerCapture(e.pointerId); fromPointer(e); this.focus(); });
+    this.addEventListener("pointermove", (e) => { if (this.hasPointerCapture(e.pointerId)) fromPointer(e); });
+    this.addEventListener("keydown", (e) => {
+      const big = e.shiftKey ? 10 : 1;
+      const moves = { ArrowRight: this.step * big, ArrowUp: this.step * big, ArrowLeft: -this.step * big, ArrowDown: -this.step * big };
+      if (e.key in moves) { e.preventDefault(); this.set(this._v + moves[e.key], true); }
+      if (e.key === "Home") { e.preventDefault(); this.set(this.min, true); }
+      if (e.key === "End") { e.preventDefault(); this.set(this.max, true); }
+    });
+    this.render();
+    new ResizeObserver(() => this.render()).observe(this);
+  }
+  get value() { return this._v; }
+  set value(v) { this.set(+v, false); }
+  set(v, user) {
+    const snapped = Math.round((Math.min(this.max, Math.max(this.min, v)) - this.min) / this.step) * this.step + this.min;
+    this._v = +snapped.toFixed(4);
+    if (this.ready) this.render();
+    if (user) this.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  render() {
+    // The fill runs to the value with the handle line just inside it; when
+    // that would cross the label, the line waits at the left edge instead.
+    const p = (this._v - this.min) / (this.max - this.min);
+    const w = this.clientWidth;
+    const end = p * w;
+    this.fill.style.width = `${end}px`;
+    const labelEnd = this.label.offsetLeft + this.label.offsetWidth + 10;
+    const x = end - 14;
+    const digits = this.step >= 1 ? 0 : this.step < 0.01 ? 3 : 2;
+    this.out.textContent = `${this._v.toFixed(digits)}${this.getAttribute("unit") || ""}`;
+    // The handle also stops short of the value at the right end.
+    const valueStart = this.out.offsetLeft - 12;
+    this.handle.style.left = `${x < labelEnd ? 9 : Math.min(x, valueStart)}px`;
+    this.setAttribute("aria-valuenow", this._v);
+  }
+}
+if (!customElements.get("m-slider")) customElements.define("m-slider", MSlider);
