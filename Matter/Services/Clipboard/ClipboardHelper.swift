@@ -291,6 +291,13 @@ enum ClipboardHelper {
     if image != nil {
       extraTypes.append(.tiff)
     }
+    // Browsers (and the chat apps that run in them) read only PNG from the
+    // clipboard, not JPEG, HEIC, WebP or TIFF: always offer a PNG too.
+    var pngData: Data?
+    if encodedType != .png, let tiffData {
+      pngData = NSBitmapImageRep(data: tiffData)?.representation(using: .png, properties: [:])
+      if pngData != nil { extraTypes.append(.png) }
+    }
 
     var didWriteRepresentations = true
     if !extraTypes.isEmpty {
@@ -304,6 +311,9 @@ enum ClipboardHelper {
       }
       if let tiffData {
         didWriteRepresentations = pasteboard.setData(tiffData, forType: .tiff) && didWriteRepresentations
+      }
+      if let pngData {
+        didWriteRepresentations = pasteboard.setData(pngData, forType: .png) && didWriteRepresentations
       }
     }
 

@@ -80,6 +80,7 @@ final class DictationController {
     hotkeys.onFinish = { [weak self] in self?.finish() }
     hotkeys.onCancel = { [weak self] byUser in self?.cancel(byUser: byUser) }
     hud.model.onStartHandsFree = { [weak self] in self?.beginHandsFree() }
+    hud.model.onUndoCancel = { [weak self] in self?.undoCancel() }
     hud.model.onStop = { [weak self] in
       self?.hotkeys.endLockedSession()
       self?.finish()
@@ -195,16 +196,34 @@ final class DictationController {
     hud.show(.listening)
   }
 
+  /// The audio of an Esc'd dictation, kept for a few seconds so Undo can
+  /// still transcribe it.
+  private var cancelled: (samples: [Float], peak: Float, duration: TimeInterval)?
+  private var cancelledExpiry: DispatchWorkItem?
+  /// Keep in step with the bar in DictationHUD's cancelled pill.
+  private static let undoWindow: TimeInterval = 5
+
   private func cancel(byUser: Bool) {
     guard isRecording else { return }
-    _ = recorder.stop()
+    let (samples, peak) = recorder.stop()
     isRecording = false
-    if byUser {
-      hud.model.locked = false
-      hud.show(.message("Cancelled"), autoHideAfter: 1.2)
-    } else {
-      hud.hide()
-    }
+    guard byUser else { hud.hide(); return }
+    hud.model.locked = false
+    cancelled = (samples, peak, Date().timeIntervalSince(startedAt))
+    cancelledExpiry?.cancel()
+    let expiry = DispatchWorkItem { [weak self] in self?.cancelled = nil }
+    cancelledExpiry = expiry
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.undoWindow, execute: expiry)
+    hud.show(.cancelled(until: Date().addingTimeInterval(Self.undoWindow)), autoHideAfter: Self.undoWindow)
+  }
+
+  /// Undo on "Transcript cancelled": the dictation goes on as if Esc had
+  /// never been pressed.
+  private func undoCancel() {
+    guard let pending = cancelled, !isRecording, !isProcessing else { return }
+    cancelled = nil
+    cancelledExpiry?.cancel()
+    process(samples: pending.samples, peak: pending.peak, duration: pending.duration)
   }
 
   private func finish() {
@@ -212,7 +231,10 @@ final class DictationController {
     let (samples, peak) = recorder.stop()
     isRecording = false
     hud.model.locked = false
-    let duration = Date().timeIntervalSince(startedAt)
+    process(samples: samples, peak: peak, duration: Date().timeIntervalSince(startedAt))
+  }
+
+  private func process(samples: [Float], peak: Float, duration: TimeInterval) {
 
     // Under half a second, or never above a whisper: nothing was said.
     guard Double(samples.count) / DictationAudioRecorder.sampleRate > 0.5, peak > 0.01 else {
@@ -263,7 +285,12 @@ final class DictationController {
         appName: result.appName, duration: duration,
         transcribeSeconds: transcribeSeconds, polishSeconds: polishSeconds
       ))
-      hud.show(.done(inserted: result.inserted), autoHideAfter: result.inserted ? 1.2 : 2.4)
+      if result.inserted {
+        hud.show(.done(inserted: true), autoHideAfter: 1.2)
+      } else {
+        // Nowhere to paste: show the text, so it can be copied from here.
+        hud.show(.transcript(text), autoHideAfter: 20)
+      }
       voiceProfile.refreshIfDue(history: history)
     }
   }

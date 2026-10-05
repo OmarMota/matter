@@ -442,15 +442,17 @@ final class WallAPI {
     NSWorkspace.shared.open(url)
   }
 
-  /// Images copy as real image data so they can be pasted anywhere; videos
-  /// (no universal "copy as data" convention) copy as a file reference.
+  /// Images copy as the file plus real image data (PNG included, which is
+  /// all browsers and web chats read), so they paste inline anywhere;
+  /// videos and documents (no universal "copy as data" convention) copy as
+  /// a file reference.
   private func copyToClipboard(id: String) {
     guard let url = fileURL(forAsset: id), let detail = try? store.assetDetail(id: id) else { return }
-    let pb = NSPasteboard.general
-    pb.clearContents()
-    if detail.asset.kind != .video, let image = NSImage(contentsOf: url) {
-      pb.writeObjects([image])
+    if detail.asset.kind == .image || detail.asset.kind == .gif, NSImage(contentsOf: url) != nil {
+      ClipboardHelper.copyImage(from: url)
     } else {
+      let pb = NSPasteboard.general
+      pb.clearContents()
       pb.writeObjects([url as NSURL])
     }
   }

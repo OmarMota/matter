@@ -27,6 +27,10 @@ final class DictationHUDModel: ObservableObject {
     case message(String)
     case meetingSuggestion(String)
     case meeting
+    /// Esc pressed: Undo brings the dictation back until `until`.
+    case cancelled(until: Date)
+    /// No text field to paste into: the text, to copy from the widget.
+    case transcript(String)
   }
 
   @Published var phase: Phase = .idle
@@ -42,6 +46,8 @@ final class DictationHUDModel: ObservableObject {
   var onDismissMeeting: () -> Void = {}
   var onStopMeeting: () -> Void = {}
   var onStartHandsFree: () -> Void = {}
+  var onUndoCancel: () -> Void = {}
+  var onClose: () -> Void = {}
   var onDrag: (_ ended: Bool) -> Void = { _ in }
 }
 
@@ -116,6 +122,7 @@ final class DictationHUDController {
     placement = Self.loadPlacement()
     model.vertical = placement.isVertical
     model.onDrag = { [weak self] ended in self?.drag(ended: ended) }
+    model.onClose = { [weak self] in self?.hide() }
     // Follow the pointer to another screen. Two cheap checks a second;
     // nothing runs per mouse move.
     followTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
@@ -134,11 +141,22 @@ final class DictationHUDController {
     layout(panel)
     panel.orderFrontRegardless()
 
-    if let seconds {
-      let work = DispatchWorkItem { [weak self] in self?.hide() }
-      hideWork = work
-      DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+    if let seconds { scheduleHide(after: seconds) }
+  }
+
+  /// A transcript card stays while the pointer is on it (you may be about
+  /// to copy); everything else hides on time.
+  private func scheduleHide(after seconds: TimeInterval) {
+    let work = DispatchWorkItem { [weak self] in
+      guard let self else { return }
+      if case .transcript = self.model.phase, self.model.hovering {
+        self.scheduleHide(after: 3)
+      } else {
+        self.hide()
+      }
     }
+    hideWork = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
   }
 
   func hide() {
@@ -354,6 +372,12 @@ struct DictationHUDView: View {
         case .idle: idlePill
         case .meetingSuggestion(let app): suggestionPill(app)
         case .meeting: meetingPill
+        case .cancelled(let until): cancelledPill(until: until)
+        case .transcript(let text):
+          TranscriptCard(text: text, onClose: model.onClose)
+            .onHover { inside in
+              if model.hovering != inside { model.hovering = inside }
+            }
         default: activePill
         }
       }
@@ -397,18 +421,19 @@ struct DictationHUDView: View {
         Image(systemName: "mic.fill")
           .font(.system(size: 13, weight: .medium))
           .foregroundStyle(.white.opacity(hovering ? 1 : 0.75))
-        Text("Ctrl")
-          .font(.system(size: 10, design: .monospaced))
-          .foregroundStyle(.white.opacity(hovering ? 0.85 : 0.5))
       case .meeting:
         Circle().fill(listeningGreen).frame(width: 8, height: 8)
-        ElapsedTime(since: model.meetingStartedAt)
+        ElapsedTime(since: model.meetingStartedAt, compact: true)
         stopButton(model.onStopMeeting, help: "Stop and write the notes")
       case .transcribing, .refining:
         ProgressView().controlSize(.small).tint(.white)
       default:
-        LevelMeter(level: model.level).frame(width: 26, height: 18)
-        ElapsedTime(since: model.startedAt)
+        // The meter stands up with the pill: bars grow sideways.
+        LevelMeter(level: model.level)
+          .frame(width: 26, height: 18)
+          .rotationEffect(.degrees(90))
+          .frame(width: 18, height: 26)
+        ElapsedTime(since: model.startedAt, compact: true)
         if model.locked { stopButton(model.onStop, help: "Stop dictation") }
       }
     }
@@ -443,6 +468,46 @@ struct DictationHUDView: View {
     }
     .buttonStyle(.plain)
     .help(help)
+  }
+
+  /// Esc: the dictation is set aside, not lost. Undo brings it back; the bar
+  /// shows the time left to change your mind.
+  private func cancelledPill(until: Date) -> some View {
+    let total = 5.0 // DictationController.undoWindow
+    return HStack(spacing: 12) {
+      Text("Transcript cancelled")
+        .font(.system(size: 12.5, weight: .medium))
+        .fixedSize()
+      Button(action: model.onUndoCancel) {
+        Text("Undo")
+          .font(.system(size: 12, weight: .medium))
+          .padding(.horizontal, 12).padding(.vertical, 6)
+          .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.1)))
+      }
+      .buttonStyle(.plain)
+      .help("Transcribe it after all")
+    }
+    .padding(.leading, 16).padding(.trailing, 7)
+    .frame(height: 44)
+    .foregroundStyle(.white)
+    .background(Capsule().fill(Color.black.opacity(0.88)))
+    .overlay(alignment: .bottom) {
+      TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+        let left = max(0, min(1, until.timeIntervalSince(context.date) / total))
+        GeometryReader { geometry in
+          ZStack(alignment: .leading) {
+            Capsule().fill(Color.white.opacity(0.15))
+            Capsule().fill(Color.white.opacity(0.85)).frame(width: geometry.size.width * left)
+          }
+        }
+        .frame(height: 3)
+      }
+      .padding(.horizontal, 14)
+      .padding(.bottom, 1)
+    }
+    .overlay(Capsule().strokeBorder(Color.white.opacity(0.15), lineWidth: 1))
+    .contentShape(Capsule())
+    .gesture(dragGesture)
   }
 
   /// A call started: offer to take notes. Never starts on its own.
@@ -585,12 +650,14 @@ struct DictationHUDView: View {
       Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(listeningGreen)
     case .message:
       Image(systemName: "exclamationmark.circle").font(.system(size: 14))
+    case .cancelled, .transcript:
+      EmptyView()
     }
   }
 
   private var title: String {
     switch model.phase {
-    case .idle, .meeting, .meetingSuggestion: return ""
+    case .idle, .meeting, .meetingSuggestion, .cancelled, .transcript: return ""
     case .listening: return model.locked ? "Hands-free" : "Listening"
     case .transcribing: return "Transcribing…"
     case .refining: return "Polishing…"
@@ -600,16 +667,82 @@ struct DictationHUDView: View {
   }
 }
 
+/// m:ss under an hour; past it hours and minutes, no seconds ("1h 42m",
+/// "1h42" upright where room is tight).
 private struct ElapsedTime: View {
   let since: Date
+  var compact = false
   var body: some View {
     TimelineView(.periodic(from: since, by: 1)) { context in
       let seconds = max(0, Int(context.date.timeIntervalSince(since)))
-      Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
+      Text(Self.format(seconds, compact: compact))
         .font(.system(size: 10.5, design: .monospaced))
         .foregroundStyle(.white.opacity(0.5))
         .monospacedDigit()
+        .fixedSize()
     }
+  }
+
+  static func format(_ seconds: Int, compact: Bool) -> String {
+    guard seconds >= 3600 else { return String(format: "%d:%02d", seconds / 60, seconds % 60) }
+    let hours = seconds / 3600, minutes = (seconds % 3600) / 60
+    return compact ? String(format: "%dh%02d", hours, minutes) : String(format: "%dh %02dm", hours, minutes)
+  }
+}
+
+/// The text of a dictation that had nowhere to go: read it, copy it.
+private struct TranscriptCard: View {
+  let text: String
+  let onClose: () -> Void
+  @State private var copied = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      HStack(spacing: 10) {
+        Image(systemName: "waveform").font(.system(size: 15, weight: .semibold))
+        Spacer()
+        Text("Select a textbox first, then dictate")
+          .font(.system(size: 12))
+          .foregroundStyle(.white.opacity(0.45))
+        Button(action: onClose) {
+          Image(systemName: "xmark").font(.system(size: 10, weight: .semibold))
+            .frame(width: 26, height: 26)
+            .background(Circle().fill(Color.white.opacity(0.12)))
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.2)))
+        }
+        .buttonStyle(.plain)
+        .help("Close")
+      }
+      ScrollView {
+        Text(text)
+          .font(.system(size: 14))
+          .foregroundStyle(.white.opacity(0.92))
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .textSelection(.enabled)
+      }
+      .frame(maxHeight: 180)
+      .fixedSize(horizontal: false, vertical: true)
+      HStack {
+        Spacer()
+        Button {
+          NSPasteboard.general.clearContents()
+          NSPasteboard.general.setString(text, forType: .string)
+          copied = true
+        } label: {
+          Text(copied ? "Copied" : "Copy")
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(copied ? .white : .black)
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 10).fill(copied ? Color.white.opacity(0.15) : Color.white.opacity(0.9)))
+        }
+        .buttonStyle(.plain)
+      }
+    }
+    .padding(16)
+    .frame(width: 400)
+    .foregroundStyle(.white)
+    .background(RoundedRectangle(cornerRadius: 22).fill(Color.black.opacity(0.92)))
+    .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.white.opacity(0.15), lineWidth: 1))
   }
 }
 
