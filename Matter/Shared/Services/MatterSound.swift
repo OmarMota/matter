@@ -129,5 +129,6 @@ nonisolated enum MatterSound: String, CaseIterable, Identifiable, Sendable {
   /// Back to the built-in sound.
   func resetCustom() {
     try? FileManager.default.removeItem(at: customURL)
+    try? FileManager.default.removeItem(at: customURL.deletingPathExtension().appendingPathExtension("json"))
   }
 }

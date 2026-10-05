@@ -47,13 +47,51 @@ struct SoundStudioView: View {
               .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 4)
             ForEach(MatterSound.allCases.filter { $0.group == group }) { sound in soundRow(sound) }
           }
+          setsSection
         }
         .padding(.bottom, 12)
       }
       Rectangle().fill(Ink.ink(0.1)).frame(height: 1)
-      Text("Pick a sound, then make it with your mouth. The square switches it on or off.")
+      Text("Pick a sound, make it with your mouth or roll one. The square switches it on or off.")
         .font(.system(size: 11.5)).foregroundStyle(Ink.ink(0.4)).padding(16)
     }
+  }
+
+  private var setsSection: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text("SETS").font(.system(size: 9.5, design: .monospaced)).tracking(1).foregroundStyle(Ink.ink(0.3))
+        .padding(.top, 18)
+      Text("Your sounds form the working set. Save it to keep it, apply a set to switch.")
+        .font(.system(size: 11)).foregroundStyle(Ink.ink(0.45)).fixedSize(horizontal: false, vertical: true)
+      TextField("Name, or let the AI pick", text: $state.setName)
+        .textFieldStyle(.plain).font(.system(size: 12.5))
+        .padding(.horizontal, 8).frame(height: 28)
+        .background(Ink.card).overlay(Rectangle().strokeBorder(Ink.ink(0.15)))
+      HStack(spacing: 6) {
+        Button { state.suggestSetName() } label: {
+          Text(state.isNaming ? "Naming…" : "Name with AI").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(HardButton()).disabled(state.isNaming || state.customized.isEmpty)
+        Button { state.saveSet() } label: { Text("Save set").frame(maxWidth: .infinity) }
+          .buttonStyle(HardButton(primary: true)).disabled(state.customized.isEmpty)
+          .opacity(state.customized.isEmpty ? 0.4 : 1)
+      }
+      ForEach(state.sets) { set in
+        HStack(spacing: 6) {
+          VStack(alignment: .leading, spacing: 1) {
+            Text(set.name).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+            Text("\(set.sounds.count) SOUNDS").font(.system(size: 9, design: .monospaced)).foregroundStyle(Ink.ink(0.35))
+          }
+          Spacer(minLength: 4)
+          Button("Apply") { state.apply(set) }.buttonStyle(.plain).font(.system(size: 11.5, weight: .medium))
+          Button { state.delete(set) } label: { Image(systemName: "trash").font(.system(size: 10)) }
+            .buttonStyle(.plain).foregroundStyle(Ink.ink(0.45)).help("Move the set to the Trash")
+        }
+        .padding(8)
+        .background(Ink.card).overlay(Rectangle().strokeBorder(Ink.ink(0.1)))
+      }
+    }
+    .padding(.horizontal, 16)
   }
 
   private func soundRow(_ sound: MatterSound) -> some View {
@@ -119,13 +157,13 @@ struct SoundStudioView: View {
           Rectangle().fill(Ink.rec.opacity(0.85)).frame(width: max(2, CGFloat(state.level) * 400), height: 6)
             .frame(maxHeight: .infinity).padding(.horizontal, 12)
         } else {
-          Waveform(samples: state.take, color: Ink.ink(0.55)).padding(12)
+          Waveform(samples: state.take.isEmpty ? (state.rendered[state.variant] ?? []) : state.take, color: Ink.ink(0.55)).padding(12)
         }
       }
       .frame(height: 110)
       .overlay(Rectangle().strokeBorder(Ink.ink(0.1)))
 
-      Text("RE-INTERPRETED").font(Ink.mono).tracking(1).foregroundStyle(Ink.ink(0.4))
+      Text(state.generated ? "RE-INTERPRETED · ROLLED" : "RE-INTERPRETED").font(Ink.mono).tracking(1).foregroundStyle(Ink.ink(0.4))
       LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
         ForEach(SoundDSP.Variant.allCases) { v in
           let selected = state.variant == v
@@ -139,15 +177,28 @@ struct SoundStudioView: View {
           .overlay(Rectangle().strokeBorder(selected ? Ink.ink(0.6) : Ink.ink(0.1)))
           .contentShape(Rectangle())
           .onTapGesture { if state.variant == v { state.play() } else { state.variant = v } }
-          .opacity(state.rendered.isEmpty ? 0.4 : 1)
-          .disabled(state.rendered.isEmpty)
+          .opacity(state.rendered[v] == nil ? 0.4 : 1)
+          .disabled(state.rendered[v] == nil)
         }
+        Button { state.generate() } label: {
+          VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: "dice").font(.system(size: 26, weight: .regular)).frame(height: 44)
+            Text("Generate").font(.system(size: 14, weight: .medium))
+            Text(state.take.isEmpty ? "Roll a sound from scratch (⌘G)" : "Roll a variation of your take (⌘G)")
+              .font(.system(size: 11.5)).foregroundStyle(Color.black.opacity(0.6)).lineLimit(2)
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(12)
+          .foregroundStyle(Color.black)
+          .background(Ink.chalk)
+        }
+        .buttonStyle(.plain)
       }
       Spacer()
       if let message = state.message {
         Text(message).font(.system(size: 12.5)).foregroundStyle(Ink.ink(0.7))
       }
-      Text("⌘R RECORD · SPACE PLAY · ⌘↩ USE FOR “\(state.target.title.uppercased())”")
+      Text("⌘R RECORD · ⌘G ROLL · ⌘P PLAY · ⌘↩ USE FOR “\(state.target.title.uppercased())”")
         .font(Ink.mono).foregroundStyle(Ink.ink(0.35))
     }
     .padding(20)
@@ -157,7 +208,9 @@ struct SoundStudioView: View {
     switch state.phase {
     case .recording: "Listening… click again to stop"
     case .processing: "Reading your sound…"
-    case .idle: state.take.isEmpty ? "Make the sound for “\(state.target.title)”" : "Pick the one that works"
+    case .idle:
+      state.generated && state.take.isEmpty ? "Rolled from scratch: keep rolling or use it"
+        : state.take.isEmpty ? "Make the sound for “\(state.target.title)”, or roll one" : "Pick the one that works"
     }
   }
 
@@ -189,6 +242,7 @@ struct SoundStudioView: View {
       MatterSlider(label: "Body", value: $state.mix.body, range: -9...9, format: { String(format: "%+.0f dB", $0) })
       MatterSlider(label: "Space", value: $state.mix.space, range: 0...100)
       MatterSlider(label: "Punch", value: $state.mix.punch, range: 0...100)
+      MatterSlider(label: "Timbre", value: $state.mix.timbre, range: 0...100)
       MatterSlider(label: "Level", value: $state.mix.level, range: -18...(-1), format: { "\(Int($0)) dB" })
       Button("Reset mix") { state.mix = SoundDSP.Mix() }.buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(Ink.ink(0.5))
         .padding(.top, 2)
@@ -213,8 +267,9 @@ struct SoundStudioView: View {
   private var shortcuts: some View {
     ZStack {
       Button("") { state.toggleRecording() }.keyboardShortcut("r", modifiers: .command)
-      Button("") { state.play() }.keyboardShortcut(.space, modifiers: [])
+      Button("") { state.play() }.keyboardShortcut("p", modifiers: .command)
       Button("") { state.useForTarget() }.keyboardShortcut(.return, modifiers: .command)
+      Button("") { state.generate() }.keyboardShortcut("g", modifiers: .command)
     }
     .hidden().frame(width: 0, height: 0)
   }

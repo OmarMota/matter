@@ -60,6 +60,57 @@ nonisolated enum SoundDSP {
     var space: Double = 0        // 0…100 (a short room)
     var punch: Double = 15       // 0…100 (drive)
     var level: Double = -1       // peak dBFS, -18…-1
+    var timbre: Double = 25      // 0…100: pure and round → rich and edgy
+
+    /// A roll of the dice, kept inside what still sounds like an interface.
+    static func random() -> Mix {
+      Mix(pitch: Double(Int.random(in: -7...7)), length: Double(Int.random(in: 12...32) * 5),
+          brightness: Double.random(in: 25...100).rounded(), body: Double(Int.random(in: -6...6)),
+          space: Bool.random() ? 0 : Double.random(in: 5...35).rounded(), punch: Double.random(in: 0...60).rounded(),
+          level: -1, timbre: Double.random(in: 0...100).rounded())
+    }
+  }
+
+  /// A made-up "take": the shape a vocal imitation would have, from random
+  /// draws (attack, length, pitch contour, brightness), for generating
+  /// sounds without recording anything.
+  static func randomAnalysis() -> Analysis {
+    let duration = Double.random(in: 0.06...0.45)
+    let hops = max(4, Int(duration * rate) / hop)
+    let attack = Double.random(in: 0.002...0.04), peakAt = Double.random(in: 0...0.3)
+    let decayShape = Double.random(in: 1.5...6)
+    let f0 = Float(pow(2, Double.random(in: log2(180)...log2(1600))))
+    let ratio = Float(pow(2, Double.random(in: -1.2...1.2)))
+    let curve = Float.random(in: 0.3...2.5)
+    let voiced = Float.random(in: 0...1) < 0.8
+    var envelope = [Float](repeating: 0, count: hops), pitch = envelope, centroid = envelope
+    let bright = Float.random(in: 900...7000)
+    for i in 0..<hops {
+      let x = Double(i) / Double(hops - 1)
+      let t = x * duration
+      let rise = min(1, t / attack)
+      let fall = x < peakAt ? 1 : pow(1 - (x - peakAt) / (1 - peakAt + 1e-6), decayShape)
+      envelope[i] = Float(rise * max(0, fall))
+      pitch[i] = voiced ? f0 * (1 + (ratio - 1) * pow(Float(x), curve)) : 0
+      centroid[i] = bright * (0.7 + 0.6 * Float(1 - x))
+    }
+    let median = voiced ? f0 * (1 + (ratio - 1) * 0.5) : 0
+    return Analysis(envelope: envelope, pitch: pitch, centroid: centroid,
+                    voicedShare: voiced ? Float.random(in: 0.5...1) : 0, medianPitch: median, duration: duration)
+  }
+
+  /// The take's own shape, pushed a little: pitch, contour and length move.
+  static func mutate(_ a: Analysis) -> Analysis {
+    var b = a
+    let shift = Float(pow(2, Double.random(in: -0.6...0.6)))
+    let bend = Float.random(in: -0.4...0.4)
+    for i in 0..<b.pitch.count where b.pitch[i] > 0 {
+      let x = Float(i) / Float(max(1, b.pitch.count - 1))
+      b.pitch[i] *= shift * (1 + bend * x)
+    }
+    b.medianPitch *= shift
+    b.centroid = b.centroid.map { $0 * Float.random(in: 0.7...1.4) }
+    return b
   }
 
   // MARK: - Trim
@@ -204,13 +255,13 @@ nonisolated enum SoundDSP {
     case .clean:
       return cleanVoice(take, pitchFactor: pitchFactor)
     case .tone:
-      return tone(a, stretch: stretch, pitchFactor: pitchFactor)
+      return tone(a, stretch: stretch, pitchFactor: pitchFactor, mix: mix)
     case .pluck:
-      return pluck(a, stretch: stretch, pitchFactor: pitchFactor)
+      return pluck(a, stretch: stretch, pitchFactor: pitchFactor, mix: mix)
     case .air:
       return air(a, stretch: stretch)
     case .blend:
-      let t = tone(a, stretch: stretch, pitchFactor: pitchFactor)
+      let t = tone(a, stretch: stretch, pitchFactor: pitchFactor, mix: mix)
       let n = air(a, stretch: stretch)
       let v = a.voicedShare
       return (0..<max(t.count, n.count)).map { i in
@@ -244,7 +295,18 @@ nonisolated enum SoundDSP {
     return p
   }
 
-  static func tone(_ a: Analysis, stretch: Double, pitchFactor: Float) -> [Float] {
+  /// One cycle's worth of harmonics: 0 is near-sine, 100 is bright and
+  /// square-ish (odd harmonics up), with a touch of even ones in between.
+  static func harmonics(_ phase: Double, timbre: Double) -> Float {
+    let t = timbre / 100
+    var v = sin(phase)
+    v += (0.28 * (1 - t) + 0.15 * t) * sin(2 * phase)
+    v += (0.08 + 0.33 * t) * sin(3 * phase)
+    v += 0.2 * t * sin(5 * phase) + 0.14 * t * sin(7 * phase) + 0.08 * t * t * sin(9 * phase)
+    return Float(v / (1 + 0.6 * t))
+  }
+
+  static func tone(_ a: Analysis, stretch: Double, pitchFactor: Float, mix: Mix) -> [Float] {
     let pitch = filledPitch(a)
     let count = Int(a.duration * stretch * rate)
     var out = [Float](repeating: 0, count: count)
@@ -254,12 +316,12 @@ nonisolated enum SoundDSP {
       let f = Double(curve(pitch, at: t, stretch: stretch) * pitchFactor)
       phase += 2 * .pi * f / rate
       let e = curve(a.envelope, at: t, stretch: stretch)
-      out[i] = Float(sin(phase) + 0.28 * sin(2 * phase) + 0.08 * sin(3 * phase)) * e * 0.7
+      out[i] = harmonics(phase, timbre: mix.timbre) * e * 0.7
     }
     return out
   }
 
-  static func pluck(_ a: Analysis, stretch: Double, pitchFactor: Float) -> [Float] {
+  static func pluck(_ a: Analysis, stretch: Double, pitchFactor: Float, mix: Mix) -> [Float] {
     let f = Double((a.medianPitch > 0 ? a.medianPitch : 660) * pitchFactor)
     // Decay: how long the take stayed above a third of its peak.
     let held = Double(a.envelope.filter { $0 > 0.33 }.count * hop) / rate
@@ -272,7 +334,7 @@ nonisolated enum SoundDSP {
     for i in 0..<count {
       let t = Double(i) / rate
       let env = min(1, t / attack) * exp(-max(0, t - attack) / decay)
-      let body = sin(2 * .pi * f * t) + 0.35 * sin(2 * .pi * f * 2 * t) * exp(-t / (decay * 0.4))
+      let body = Double(harmonics(2 * .pi * f * t, timbre: mix.timbre * exp(-t / (decay * 0.5))))
       // A 3 ms click on the strike.
       let n = Float.random(in: -1...1)
       noiseState += (n - noiseState) * 0.5

@@ -23,7 +23,16 @@ final class SoundStudioState: ObservableObject {
   @Published private(set) var analysis: SoundDSP.Analysis?
   @Published private(set) var rendered: [SoundDSP.Variant: [Float]] = [:]
   @Published var variant: SoundDSP.Variant = .tone { didSet { play() } }
-  @Published var mix = SoundDSP.Mix() { didSet { scheduleRender() } }
+  @Published var mix = SoundDSP.Mix() { didSet { if !rolling { scheduleRender() } } }
+  /// The current sound was rolled by Generate (from scratch when no take).
+  @Published private(set) var generated = false
+  @Published private(set) var sets: [SoundSet] = []
+  @Published var setName = ""
+  @Published private(set) var isNaming = false
+  private var rolling = false
+  /// The analysis of the recorded take, kept so every roll starts from it.
+  private var takeAnalysis: SoundDSP.Analysis?
+  private var playWork: DispatchWorkItem?
   @Published var target: MatterSound = .capture
   @Published private(set) var message: String?
   @Published private(set) var customized: Set<MatterSound> = []
@@ -37,7 +46,10 @@ final class SoundStudioState: ObservableObject {
   private var player: AVAudioPlayer?
   private static let maxSeconds = 4.0
 
-  init() { refreshCustomized() }
+  init() {
+    refreshCustomized()
+    sets = SoundSets.list()
+  }
 
   func refreshCustomized() {
     customized = Set(MatterSound.allCases.filter(\.hasCustom))
@@ -125,6 +137,8 @@ final class SoundStudioState: ObservableObject {
         }
         self.take = take
         self.analysis = analysis
+        self.takeAnalysis = analysis
+        self.generated = false
         self.renderAll(thenPlay: true)
       }
     }
@@ -132,19 +146,41 @@ final class SoundStudioState: ObservableObject {
 
   // MARK: - Rendering
 
+  /// Redraws quickly while a slider moves, and plays the result once it
+  /// stops, so every change is heard without a stutter.
   private func scheduleRender() {
     renderWork?.cancel()
     let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.renderAll(thenPlay: false) } }
     renderWork = work
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+    playWork?.cancel()
+    let play = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.play() } }
+    playWork = play
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: play)
+  }
+
+  // MARK: - Generate
+
+  /// Rolls a new sound: around your take when there is one, from scratch
+  /// otherwise. Keep rolling until something works, then use it.
+  func generate() {
+    let base = takeAnalysis.map(SoundDSP.mutate) ?? SoundDSP.randomAnalysis()
+    rolling = true
+    mix = SoundDSP.Mix.random()
+    rolling = false
+    variant = [SoundDSP.Variant.tone, .pluck, .air, .blend].randomElement()!
+    analysis = base
+    generated = true
+    renderAll(thenPlay: true)
   }
 
   private func renderAll(thenPlay: Bool) {
-    guard let analysis, !take.isEmpty else { return }
+    // A rolled sound needs no take; Clean (your voice) does.
+    guard let analysis, !take.isEmpty || generated else { return }
     let take = self.take, mix = self.mix
     Task.detached(priority: .userInitiated) {
       var out: [SoundDSP.Variant: [Float]] = [:]
-      for v in SoundDSP.Variant.allCases {
+      for v in SoundDSP.Variant.allCases where !(v == .clean && take.isEmpty) {
         out[v] = SoundDSP.applyMix(SoundDSP.render(v, take: take, analysis: analysis, mix: mix), mix: mix)
       }
       let result = out
@@ -186,12 +222,67 @@ final class SoundStudioState: ObservableObject {
       try data.write(to: temp)
       try target.setCustom(from: temp)
       try? FileManager.default.removeItem(at: temp)
+      let recipe = SoundRecipe(
+        variant: variant.rawValue, generated: generated,
+        pitchHz: Double(analysis?.medianPitch ?? 0) * pow(2, mix.pitch / 12),
+        duration: Double(rendered[variant]?.count ?? 0) / SoundDSP.rate,
+        timbre: mix.timbre, brightness: mix.brightness, punch: mix.punch, space: mix.space
+      )
+      if let json = try? JSONEncoder().encode(recipe) {
+        try? json.write(to: target.customURL.deletingPathExtension().appendingPathExtension("json"))
+      }
       refreshCustomized()
       message = "“\(target.title)” now uses this sound."
       target.preview()
     } catch {
       message = "Couldn't save it: \(error.localizedDescription)"
     }
+  }
+
+  // MARK: - Sets
+
+  /// Asks the on-device model for a name that fits the working set.
+  func suggestSetName() {
+    isNaming = true
+    Task {
+      let name = await SoundSets.suggestName()
+      setName = name
+      isNaming = false
+    }
+  }
+
+  func saveSet() {
+    guard !customized.isEmpty else {
+      message = "Use at least one sound of yours before saving a set."
+      return
+    }
+    Task {
+      if setName.trimmingCharacters(in: .whitespaces).isEmpty {
+        isNaming = true
+        setName = await SoundSets.suggestName()
+        isNaming = false
+      }
+      do {
+        let set = try SoundSets.saveWorkingSet(named: setName.trimmingCharacters(in: .whitespaces))
+        sets = SoundSets.list()
+        message = "Saved the set “\(set.name)” (\(set.sounds.count) sounds)."
+        setName = ""
+      } catch {
+        message = "Couldn't save the set: \(error.localizedDescription)"
+      }
+    }
+  }
+
+  func apply(_ set: SoundSet) {
+    SoundSets.apply(set)
+    refreshCustomized()
+    message = "Matter now uses “\(set.name)”."
+    MatterSound.capture.preview()
+  }
+
+  func delete(_ set: SoundSet) {
+    SoundSets.delete(set)
+    sets = SoundSets.list()
   }
 
   func reset(_ sound: MatterSound) {
