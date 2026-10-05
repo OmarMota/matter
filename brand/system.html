@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matter Mark Playground</title>
+<link rel="icon" href="mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Instrument+Sans:wght@400;500&family=Geist+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="brand.css">
+<style>
+  header.top { display: flex; align-items: center; gap: 14px; padding: 14px var(--gutter); border-bottom: 1px solid var(--hairline); }
+  header.top .mark { width: 30px; color: var(--chalk); }
+  header.top b { font-weight: 500; font-size: 14px; }
+  header.top nav { margin-left: auto; display: flex; gap: 6px; }
+  header.top nav a { font-size: 13px; color: var(--ink-50); text-decoration: none; padding: 6px 10px; border-radius: 999px; }
+  header.top nav a:hover { color: var(--ink-100); }
+
+  .lab { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: calc(100svh - 59px); }
+  @media (max-width: 900px) { .lab { grid-template-columns: 1fr; } }
+  .stage-wrap { display: grid; grid-template-rows: 1fr auto; border-right: 1px solid var(--hairline); }
+  .stage { display: grid; place-items: center; padding: 48px; position: relative; }
+  .stage.light { background: var(--chalk); }
+  .stage svg { max-width: 100%; max-height: 52vh; overflow: visible; }
+  .stage .guides { position: absolute; inset: 0; pointer-events: none; }
+  .readout { display: flex; gap: 22px; flex-wrap: wrap; padding: 14px 24px; border-top: 1px solid var(--hairline); font-family: var(--mono); font-size: 11.5px; color: var(--ink-50); }
+  .readout b { color: var(--ink-100); font-weight: 400; }
+
+  aside.panel { padding: 20px 22px 32px; display: grid; gap: 22px; align-content: start; }
+  .group { display: grid; gap: 12px; }
+  .group h3 { margin: 0; font-weight: 500; font-size: 13px; color: var(--ink-50); }
+  .ctl { display: grid; grid-template-columns: 92px 1fr 52px; gap: 10px; align-items: center; font-size: 13px; color: var(--ink-80); }
+  .ctl output { font-family: var(--mono); font-size: 11.5px; color: var(--ink-50); text-align: right; }
+  input[type=range] { width: 100%; accent-color: var(--chalk); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { font: 500 12px var(--sans); color: var(--ink-60); background: rgba(0,0,0,.4); border: 1px solid var(--control); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+  .chips button.on { background: var(--chalk); color: #000; border-color: transparent; }
+  .chips button:hover:not(.on) { color: var(--ink-100); }
+  .text-in { width: 100%; font: 400 13px var(--sans); color: var(--ink-100); background: rgba(0,0,0,.4); border: 1px solid var(--control); border-radius: 10px; padding: 8px 10px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .actions .pill { height: 32px; font-size: 12.5px; cursor: pointer; }
+
+  .containers { border-top: 1px solid var(--hairline); padding: 36px 24px 48px; display: grid; gap: 18px; }
+  .containers h2 { margin: 0 0 6px; font-weight: 500; font-size: 22px; letter-spacing: -0.02em; }
+  .containers p { margin: 0 0 8px; color: var(--ink-50); font-size: 14px; max-width: 36rem; }
+  .containers .line { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .containers .line span.k { width: 90px; color: var(--ink-40); font: 400 11px var(--mono); }
+</style>
+</head>
+<body>
+<header class="top">
+  <svg class="mark" viewBox="0 0 540 270"><path d="M0 0H241L270 95L299 0H540V270H299V231L270 270L241 231V270H0Z"/></svg>
+  <b>Mark playground</b>
+  <nav><a href="index.html">Brand study</a><a href="landing.html">Landing</a></nav>
+</header>
+
+<div class="lab">
+  <div class="stage-wrap">
+    <div class="stage" id="stage">
+      <svg id="out" viewBox="0 0 540 270"><path id="outPath"/><path id="outTip" fill="#ff453a"/></svg>
+    </div>
+    <div class="readout" id="readout"></div>
+  </div>
+
+  <aside class="panel">
+    <div class="group">
+      <h3>State</h3>
+      <div class="chips" id="states">
+        <button data-state="still" class="on">Still</button><button data-state="listen">Listening</button>
+        <button data-state="work">Working</button><button data-state="captured">Captured</button>
+        <button data-state="rec">Recording</button><button data-state="refused">Refused</button>
+      </div>
+    </div>
+    <div class="group">
+      <h3>Shape</h3>
+      <label class="ctl">Width<input type="range" id="w" min="1.2" max="8" step="0.05" value="2"><output id="wO"></output></label>
+      <label class="ctl">Joint<input type="range" id="n" min="0.08" max="0.5" step="0.005" value="0.2175"><output id="nO"></output></label>
+      <label class="ctl">Top V<input type="range" id="top" min="0" max="0.95" step="0.005" value="0.353"><output id="topO"></output></label>
+      <label class="ctl">Slot<input type="range" id="bottom" min="0" max="0.95" step="0.005" value="0.145"><output id="bottomO"></output></label>
+      <label class="ctl">Edge<input type="range" id="edge" min="0" max="1" step="0.005" value="0.50"><output id="edgeO"></output></label>
+      <div class="actions"><button class="pill" id="reset">Back to the mark</button></div>
+    </div>
+    <div class="group">
+      <h3>Ground</h3>
+      <div class="chips" id="grounds"><button data-g="dark" class="on">Chalk on black</button><button data-g="light">Black on chalk</button></div>
+    </div>
+    <div class="group">
+      <h3>As a container</h3>
+      <div class="row2"><input class="text-in" id="tl" value="MATTER" aria-label="Left text"><input class="text-in" id="tr" value="430 MB" aria-label="Right text"></div>
+    </div>
+    <div class="group">
+      <h3>Export</h3>
+      <div class="actions"><button class="pill" id="copy">Copy SVG</button><button class="pill" id="download">Download SVG</button></div>
+    </div>
+  </aside>
+</div>
+
+<section class="containers">
+  <h2>The same rules, as interface</h2>
+  <p>Your text, at the sizes Matter would use. The points follow the height; the edge follows the state above.</p>
+  <div class="line"><span class="k">chip 30</span><m-slab class="c" style="height:30px;font:400 11px/1 var(--mono)"><span class="L"></span><span class="R"></span></m-slab></div>
+  <div class="line"><span class="k">button 44</span><m-slab class="c" style="height:44px;padding:0 22px;font-size:14px"><span class="L"></span><span class="R"></span></m-slab>
+    <m-slab class="c" variant="outline" style="height:44px;padding:0 22px;font-size:14px"><span class="L"></span><span class="R"></span></m-slab></div>
+  <div class="line"><span class="k">bar 22</span><m-slab class="c" style="height:22px;width:min(560px,100%);font:500 10.5px/1 var(--mono)"><span class="L"></span><span class="R"></span></m-slab></div>
+  <div class="line"><span class="k">head 72</span><m-slab class="c" variant="outline" style="height:72px;width:min(720px,100%);padding:0 28px;font-size:16px"><span class="L"></span><span class="R"></span></m-slab></div>
+  <div class="line"><span class="k">display</span><m-slab class="c" style="height:120px;padding:0 36px"><span class="L display" style="font-size:72px;line-height:1"></span><span class="R display" style="font-size:72px;line-height:1"></span></m-slab></div>
+</section>
+
+<script src="mark.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const H = 270;
+  const ui = { state: "still", ground: "dark" };
+  const sliders = ["w", "n", "top", "bottom", "edge"];
+  const defaults = { w: 1.98, n: 0.2175, top: 0.353, bottom: 0.145, edge: 0.50 };
+
+  // Edge and depths stay in step: moving the edge re-splits the depths in
+  // the mark's top/bottom balance; moving a depth updates the edge.
+  $("edge").addEventListener("input", () => {
+    const d = depthsForEdge(1, +$("edge").value);
+    $("top").value = d.top; $("bottom").value = d.bottom;
+  });
+  for (const id of ["top", "bottom"]) $(id).addEventListener("input", () => {
+    $("edge").value = Math.max(0, 1 - +$("top").value - +$("bottom").value);
+  });
+  $("reset").addEventListener("click", () => { for (const k in defaults) $(k).value = defaults[k]; });
+
+  document.querySelectorAll("#states button").forEach(b => b.addEventListener("click", () => {
+    ui.state = b.dataset.state;
+    document.querySelectorAll("#states button").forEach(x => x.classList.toggle("on", x === b));
+  }));
+  document.querySelectorAll("#grounds button").forEach(b => b.addEventListener("click", () => {
+    ui.ground = b.dataset.g;
+    document.querySelectorAll("#grounds button").forEach(x => x.classList.toggle("on", x === b));
+  }));
+
+  // The shape from the sliders, then the state moves only the edge: both
+  // points grow or shrink in proportion so they keep their balance.
+  function current(s) {
+    const w = +$("w").value * H, n = +$("n").value * H;
+    let top = +$("top").value * H, bottom = +$("bottom").value * H;
+    const depth = top + bottom, rest = Math.max(0, H - depth);
+    let edge = rest;
+    if (ui.state === "listen") edge = rest - voice(s) * rest * 0.55;
+    if (ui.state === "work") edge = rest * (1 - (s % 5) / 5);
+    if (ui.state === "captured") { const c = (s % 2.2) / 2.2; edge = c < 0.12 ? rest * (1 - c / 0.12) : c < 0.3 ? 0 : rest * Math.min(1, (c - 0.3) / 0.18); }
+    if (ui.state === "refused") { const e = (s % 3) / 3; edge = rest + (e < 0.3 ? Math.abs(Math.sin((e / 0.3) * Math.PI * 2)) : 0) * rest * 0.45; }
+    edge = Math.max(0, Math.min(H, edge));
+    if (edge !== rest && depth > 0) { const k = (H - edge) / depth; top *= k; bottom *= k; }
+    return { w, h: H, n, top, bottom, tip: ui.state === "rec" };
+  }
+
+  function svgFor(m, fill) {
+    const tip = m.tip ? `<path d="${toothPath(m)}" fill="#FF453A"/>` : "";
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${+m.w.toFixed(2)} ${H}"><path d="${slabPath(m)}" fill="${fill}"/>${tip}</svg>`;
+  }
+
+  let lastShape = null;
+  loop((s, isStill) => {
+    const m = current(isStill ? 0 : s);
+    lastShape = m;
+    const fill = ui.ground === "dark" ? "#F4F8E9" : "#000000";
+    $("stage").classList.toggle("light", ui.ground === "light");
+    $("out").setAttribute("viewBox", `0 0 ${m.w} ${H}`);
+    $("out").style.width = `${Math.min(900, m.w * 1.6)}px`;
+    $("outPath").setAttribute("d", slabPath(m));
+    $("outPath").setAttribute("fill", fill);
+    $("outTip").setAttribute("d", m.tip ? toothPath(m) : "");
+    for (const id of sliders) $(id + "O").textContent = id === "w" ? `${(+$(id).value).toFixed(2)}:1` : `${(+$(id).value).toFixed(2)} h`;
+    const edge = Math.max(0, H - m.top - m.bottom);
+    $("readout").innerHTML = `<span>n <b>${m.n.toFixed(0)}</b></span><span>V <b>${m.top.toFixed(0)}</b></span><span>slot <b>${m.bottom.toFixed(0)}</b></span><span>edge <b>${edge.toFixed(0)}</b></span><span>at h = 270</span>`;
+    // Containers follow the edge as a share of the height.
+    document.querySelectorAll("m-slab.c").forEach(el => {
+      el.setAttribute("edge", (edge / H).toFixed(3));
+      el.toggleAttribute("rec", m.tip);
+    });
+  });
+
+  const syncText = () => {
+    document.querySelectorAll("m-slab.c .L").forEach(e => e.textContent = $("tl").value);
+    document.querySelectorAll("m-slab.c .R").forEach(e => e.textContent = $("tr").value);
+  };
+  $("tl").addEventListener("input", syncText); $("tr").addEventListener("input", syncText); syncText();
+
+  const svgNow = () => svgFor(lastShape ?? current(0), ui.ground === "dark" ? "#F4F8E9" : "#000000");
+  $("copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(svgNow()); $("copy").textContent = "Copied"; } catch { $("copy").textContent = "Copy blocked"; }
+    setTimeout(() => $("copy").textContent = "Copy SVG", 1400);
+  });
+  $("download").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([svgNow()], { type: "image/svg+xml" }));
+    a.download = "matter-mark.svg";
+    a.click();
+  });
+</script>
+</body>
+</html>

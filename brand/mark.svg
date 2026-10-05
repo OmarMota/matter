@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 270" fill="#F4F8E9">
-  <!-- Matter mark. A 2:1 slab; n = 60 (1/9 of the width).
-       The V entering from the top is n wide and reaches 100 down (~3/8 of the height);
-       the slot at the bottom is n wide and 40 tall. Both sit on the vertical axis. -->
-  <path d="M0 0H240L270 100L300 0H540V270H300V230H240V270H0Z"/>
+  <!-- Matter mark (artwork: Figma "Work in Context" 317:209). Two blocks and a joint.
+       The joint is n = 0.2175 h wide (58.7 at h 270): a V cut down to 0.353 h, and a slot
+       0.145 h tall with a tooth hanging in it, tip on the baseline. Width is free:
+       only the blocks stretch. Below 28 px tall, use the small cut (no tooth). -->
+  <path d="M0 0H241L270 95L299 0H540V270H299V231L270 270L241 231V270H0Z"/>
 </svg>

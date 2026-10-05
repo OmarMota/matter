@@ -20,6 +20,7 @@
   --rec: #ff453a;
   --live: #33d678;
 
+  --display: "Archivo", "Arial Narrow", sans-serif;
   --sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --radius-card: 16px;
@@ -42,6 +43,24 @@ a { color: inherit; }
 img, svg { display: block; }
 
 .mono { font-family: var(--mono); font-size: 12px; letter-spacing: 0; }
+
+/* Display: Archivo condensed, heavy, set tight. Only for the few lines that
+   should hit hard; everything else is Instrument Sans. */
+.display { font-family: var(--display); font-stretch: 62%; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; line-height: 0.88; }
+
+/* <m-slab>: the mark as a container (see mark.js). Content hugs the tips. */
+m-slab {
+  position: relative; isolation: isolate;
+  display: inline-grid; grid-template-columns: 1fr 1fr; align-items: center;
+  column-gap: calc(var(--notch, 8px) + 24px); padding: 0 16px; min-height: 28px;
+  color: var(--black); font: 500 12px/1 var(--sans);
+}
+m-slab > svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; fill: var(--chalk); overflow: visible; }
+m-slab > svg path + path { fill: var(--rec); }
+m-slab > :nth-child(2) { justify-self: end; }
+m-slab > :nth-child(3) { justify-self: start; }
+m-slab[variant="outline"] { color: var(--ink-80); }
+m-slab[variant="outline"] > svg path:first-child { fill: rgba(0,0,0,.4); stroke: var(--control); stroke-width: 1; }
 
 /* The mark, inline: <svg class="mark" viewBox="0 0 540 270"><use href="#m"/></svg> */
 .mark { fill: currentColor; height: auto; }
