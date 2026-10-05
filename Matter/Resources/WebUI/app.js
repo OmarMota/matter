@@ -899,6 +899,18 @@ function showContextMenu(x, y, items) {
     menu.appendChild(btn);
   }
   document.body.appendChild(menu);
+  // Keep the whole menu in the window: open upward / leftward when there is
+  // no room below / right of the click, and scroll if the window is shorter.
+  const margin = 8;
+  menu.style.maxHeight = (window.innerHeight - margin * 2) + "px";
+  menu.style.overflowY = "auto";
+  const r = menu.getBoundingClientRect();
+  let left = x, top = y;
+  if (left + r.width > window.innerWidth - margin) left = Math.max(margin, x - r.width);
+  if (top + r.height > window.innerHeight - margin) top = Math.max(margin, y - r.height);
+  if (top + r.height > window.innerHeight - margin) top = Math.max(margin, window.innerHeight - margin - r.height);
+  menu.style.left = left + "px";
+  menu.style.top = top + "px";
   const dismiss = (e) => { if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener("mousedown", dismiss); } };
   document.addEventListener("mousedown", dismiss);
 }
