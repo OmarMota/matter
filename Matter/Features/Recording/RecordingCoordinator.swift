@@ -650,7 +650,7 @@ final class RecordingCoordinator: ObservableObject {
         DiagnosticLogger.shared.log(.info, .recording, "Recording restart completed")
 
         // Play sound to indicate restart
-        SoundManager.play("Purr")
+        SoundManager.playRecordingStarted()
 
       } catch let error as RecordingError {
         DiagnosticLogger.shared.logError(.recording, error, "Recording restart failed")
@@ -780,6 +780,7 @@ final class RecordingCoordinator: ObservableObject {
         )
         try await recorder.startRecording()
         removeEscapeMonitors()
+        SoundManager.playRecordingStarted()
 
         // Hide border on overlay (would appear in video), disable interaction, and
         // apply the dim preference — off keeps non-selected windows fully visible.
@@ -933,6 +934,7 @@ final class RecordingCoordinator: ObservableObject {
         )
         try await recorder.startRecording()
         removeEscapeMonitors()
+        SoundManager.playRecordingStarted()
 
         let dimNonSelectedArea = RecordingToolbarPreferences.dimNonSelectedArea()
         for overlay in regionOverlayWindows {

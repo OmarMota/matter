@@ -33,6 +33,12 @@ enum QuickAccessSound {
   /// - Parameter reduceMotion: When true, sounds are disabled for accessibility
   func play(reduceMotion: Bool = false) {
     guard shouldPlay(reduceMotion: reduceMotion) else { return }
+    // Copy and failure use Matter's own sounds (replaceable in Sound Studio).
+    switch self {
+    case .copy: MatterSound.copy.preview(volume: volume); return
+    case .failed: MatterSound.error.preview(volume: volume); return
+    default: break
+    }
     let soundName = self.soundName
     let vol = self.volume
     // Fire-and-forget async playback - never blocks UI

@@ -2,33 +2,14 @@
 //  SoundManager.swift
 //  Matter
 //
-//  Centralized sound playback gated by the user's "Play Sounds" preference
+//  Centralized sound playback gated by the user's "Play Sounds" preference.
+//  Matter's own event sounds live in MatterSound.
 //
 
 import AppKit
 
 /// Gates all sound playback on the `playSounds` user preference.
 enum SoundManager {
-  private static let fallbackScreenshotSoundName = "Glass"
-  private static let screenshotSoundTemplate: NSSound? = {
-    let candidatePaths = [
-      // Current macOS native screenshot sound.
-      "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Screen Capture.aif",
-      // Legacy fallback present on older systems.
-      "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Shutter.aif",
-      "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Grab.aif",
-    ]
-
-    for path in candidatePaths {
-      let url = URL(fileURLWithPath: path)
-      if let sound = NSSound(contentsOf: url, byReference: true) {
-        return sound
-      }
-    }
-
-    return nil
-  }()
-
   private static var soundsEnabled: Bool {
     UserDefaults.standard.object(forKey: PreferencesKeys.playSounds) as? Bool ?? true
   }
@@ -40,29 +21,18 @@ enum SoundManager {
     NSSound(named: name)?.play()
   }
 
-  /// Matter's own chime for a finished recording, so it never sounds like a
-  /// screenshot. Rendered by tools/sounds/make_recording_saved.py.
-  private static let recordingSavedTemplate: NSSound? = {
-    let url = Bundle.main.url(forResource: "RecordingSaved", withExtension: "wav", subdirectory: "Sounds")
-      ?? Bundle.main.url(forResource: "RecordingSaved", withExtension: "wav")
-    return url.flatMap { NSSound(contentsOf: $0, byReference: true) }
-  }()
-
-  /// Play the "recording saved" success chime (falls back to Glass).
+  /// A recording was saved: Matter's record-stop sound.
   static func playRecordingSaved() {
-    guard soundsEnabled else { return }
-    if let sound = recordingSavedTemplate?.copy() as? NSSound, sound.play() { return }
-    play("Glass")
+    MatterSound.recordStop.play()
   }
 
-  /// Play the closest available native macOS screenshot sound.
+  /// A recording started (or restarted): Matter's record-start sound.
+  static func playRecordingStarted() {
+    MatterSound.recordStart.play()
+  }
+
+  /// A capture was taken: Matter's capture sound.
   static func playScreenshotCapture() {
-    guard soundsEnabled else { return }
-
-    if let sound = screenshotSoundTemplate?.copy() as? NSSound, sound.play() {
-      return
-    }
-
-    play(fallbackScreenshotSoundName)
+    MatterSound.capture.play()
   }
 }

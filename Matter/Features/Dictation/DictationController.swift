@@ -197,6 +197,7 @@ final class DictationController {
     if refineEnabled { DictationRefiner.prewarm() }
     hud.model.locked = false
     hud.show(.listening)
+    MatterSound.dictationStart.play()
   }
 
   /// The audio of an Esc'd dictation, kept for a few seconds so Undo can
@@ -289,6 +290,7 @@ final class DictationController {
         appName: result.appName, duration: duration,
         transcribeSeconds: transcribeSeconds, polishSeconds: polishSeconds
       ))
+      MatterSound.dictationDone.play()
       if result.inserted {
         hud.show(.done(inserted: true), autoHideAfter: 1.2)
       } else {
