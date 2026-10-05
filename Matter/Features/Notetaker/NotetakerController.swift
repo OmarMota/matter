@@ -1,0 +1,275 @@
+//
+//  NotetakerController.swift
+//  Matter
+//
+//  Meeting notes, on device. When a call starts the pill offers to take
+//  notes; once started Matter records two tracks — your microphone ("Me")
+//  and what the Mac plays ("Others") — then, when you stop, transcribes both
+//  with Whisper, interleaves them by time and writes the notes with the
+//  local text model. Nothing joins the call and nothing leaves the Mac.
+//
+
+import AppKit
+import AVFoundation
+
+@MainActor
+final class NotetakerController {
+  static let shared = NotetakerController()
+
+  let store = MeetingStore()
+  private let detector = MeetingDetector()
+  private var mic: DictationAudioRecorder?
+  private var system: SystemAudioCapturer?
+  private var micWriter: StreamingWAVWriter?
+  private var systemWriter: StreamingWAVWriter?
+  private var suggestedApp: String?
+  private var dismissedUntilQuiet = false
+  private var processing: Set<String> = []
+
+  private(set) var activeMeetingID: String?
+  var isRecording: Bool { activeMeetingID != nil }
+
+  private static let suggestKey = "notetaker.suggest"
+
+  /// Offer to take notes when a call starts.
+  var suggestsAutomatically: Bool {
+    get { UserDefaults.standard.object(forKey: Self.suggestKey) as? Bool ?? true }
+    set {
+      UserDefaults.standard.set(newValue, forKey: Self.suggestKey)
+      syncDetector()
+    }
+  }
+
+  private var hud: DictationHUDController { DictationController.shared.hud }
+
+  private init() {
+    detector.isOwnMicrophoneBusy = { [weak self] in
+      (self?.isRecording ?? false) || DictationController.shared.isRecording
+    }
+    detector.onChange = { [weak self] signal in self?.meetingSignal(signal) }
+    let model = hud.model
+    model.onAcceptMeeting = { [weak self] in self?.start(app: self?.suggestedApp) }
+    model.onDismissMeeting = { [weak self] in
+      self?.dismissedUntilQuiet = true
+      self?.hud.restingPhase = .idle
+    }
+    model.onStopMeeting = { [weak self] in self?.stop() }
+  }
+
+  func startMonitoring() {
+    syncDetector()
+  }
+
+  private func syncDetector() {
+    if suggestsAutomatically { detector.start() } else { detector.stop() }
+  }
+
+  private func meetingSignal(_ signal: MeetingDetector.Signal?) {
+    guard let signal else {
+      // The call is over: drop a pending suggestion, allow the next one.
+      dismissedUntilQuiet = false
+      suggestedApp = nil
+      if case .meetingSuggestion = hud.restingPhase { hud.restingPhase = .idle }
+      return
+    }
+    guard !isRecording, !dismissedUntilQuiet else { return }
+    suggestedApp = signal.app
+    hud.restingPhase = .meetingSuggestion(signal.app)
+  }
+
+  // MARK: - Recording
+
+  func start(app: String? = nil) {
+    guard !isRecording else { return }
+    guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+      AVCaptureDevice.requestAccess(for: .audio) { _ in }
+      hud.show(.message("Allow the microphone, then start again"), autoHideAfter: 2.5)
+      return
+    }
+    let id = UUID().uuidString
+    let startedAt = Date()
+    do {
+      micWriter = try StreamingWAVWriter(url: MeetingStore.micURL(id))
+      systemWriter = try StreamingWAVWriter(url: MeetingStore.systemURL(id))
+    } catch {
+      hud.show(.message("Couldn't start notes"), autoHideAfter: 2.5)
+      return
+    }
+
+    let recorder = DictationAudioRecorder()
+    recorder.keepsSamples = false
+    let micWriter = self.micWriter
+    recorder.onSamples = { micWriter?.append($0) }
+    do {
+      try recorder.start()
+    } catch {
+      hud.show(.message(error.localizedDescription), autoHideAfter: 2.5)
+      return
+    }
+    mic = recorder
+
+    let capturer = SystemAudioCapturer()
+    let systemWriter = self.systemWriter
+    system = capturer
+    Task {
+      do {
+        try await capturer.start { systemWriter?.append($0) }
+      } catch {
+        // Notes still work from the microphone alone.
+        DiagnosticLogger.shared.logError(.recording, error, "Notetaker couldn't capture system audio")
+      }
+    }
+
+    activeMeetingID = id
+    store.upsert(Meeting(
+      id: id, title: app.map { "Meeting in \($0)" } ?? "Meeting", app: app, startedAt: startedAt,
+      endedAt: nil, status: .recording, error: nil, language: nil, segments: [], notes: nil
+    ))
+    hud.model.meetingStartedAt = startedAt
+    hud.restingPhase = .meeting
+    if DictationRefiner.isAvailable { DictationRefiner.prewarm() }
+  }
+
+  func stop() {
+    guard let id = activeMeetingID else { return }
+    activeMeetingID = nil
+    let endedAt = Date()
+    _ = mic?.stop()
+    mic = nil
+    let capturer = system
+    system = nil
+    let micWriter = self.micWriter, systemWriter = self.systemWriter
+    self.micWriter = nil
+    self.systemWriter = nil
+    dismissedUntilQuiet = true // don't offer again for the call just noted
+    hud.restingPhase = .idle
+    hud.show(.message("Writing your meeting notes…"), autoHideAfter: 2.5)
+
+    Task {
+      await capturer?.stop()
+      micWriter?.close()
+      systemWriter?.close()
+      store.update(id) {
+        $0.endedAt = endedAt
+        $0.status = .transcribing
+      }
+      // Each track starts at its own first sample; shift the later one's
+      // timestamps so the two interleave correctly.
+      let offsets = Self.offsets(mic: micWriter?.firstSampleAt, system: systemWriter?.firstSampleAt)
+      await process(id, micOffset: offsets.mic, systemOffset: offsets.system)
+    }
+  }
+
+  /// Seconds each track started after the earliest one.
+  private static func offsets(mic: Date?, system: Date?) -> (mic: Double, system: Double) {
+    guard let mic, let system else { return (0, 0) }
+    let origin = min(mic, system)
+    return (mic.timeIntervalSince(origin), system.timeIntervalSince(origin))
+  }
+
+  /// Transcribe both tracks, interleave them, write the notes. Also used to
+  /// retry an interrupted or failed meeting.
+  func process(_ id: String, micOffset: Double = 0, systemOffset: Double = 0) async {
+    guard !processing.contains(id) else { return }
+    processing.insert(id)
+    defer { processing.remove(id) }
+
+    let dictation = DictationController.shared
+    guard dictation.modelState == .ready else {
+      store.update(id) { $0.status = .failed; $0.error = "The speech model isn't ready — set up dictation first." }
+      return
+    }
+    store.update(id) { $0.status = .transcribing; $0.error = nil }
+    let transcriber = dictation.transcriberForNotes
+    let micURL = MeetingStore.micURL(id), systemURL = MeetingStore.systemURL(id)
+    let language = dictation.language == "auto" ? await transcriber.detectLanguage(of: micURL) : dictation.language
+
+    var segments: [Meeting.Segment] = []
+    for (url, speaker, offset) in [(micURL, "me", micOffset), (systemURL, "others", systemOffset)] {
+      guard Self.hasAudio(url) else { continue }
+      do {
+        let timed = try await transcriber.transcribeFile(url, language: language)
+        segments += timed.map { Meeting.Segment(speaker: speaker, start: $0.start + offset, end: $0.end + offset, text: $0.text) }
+      } catch {
+        DiagnosticLogger.shared.logError(.recording, error, "Notetaker transcription failed")
+      }
+    }
+    segments = Self.merge(Self.removingEcho(segments).sorted { $0.start < $1.start })
+    guard !segments.isEmpty else {
+      store.update(id) { $0.status = .failed; $0.error = "No speech was heard in this recording." }
+      return
+    }
+    store.update(id) {
+      $0.segments = segments
+      $0.language = language
+      $0.status = .summarizing
+    }
+    await summarize(id)
+  }
+
+  func summarize(_ id: String) async {
+    guard let meeting = store.meeting(id), !meeting.segments.isEmpty else { return }
+    guard DictationRefiner.isAvailable else {
+      store.update(id) { $0.status = .ready; $0.error = "Install the writing model to get notes; the transcript is ready." }
+      return
+    }
+    store.update(id) { $0.status = .summarizing; $0.error = nil }
+    if let result = await MeetingSummarizer.summarize(meeting.segments, language: meeting.language, app: meeting.app) {
+      store.update(id) {
+        $0.title = result.title
+        $0.notes = result.notes
+        $0.status = .ready
+      }
+      hud.show(.message("Meeting notes ready"), autoHideAfter: 3)
+    } else {
+      store.update(id) { $0.status = .ready; $0.error = "The notes couldn't be written — try again from the meeting." }
+    }
+  }
+
+  /// Without headphones the microphone also hears the call: a "Me" line that
+  /// repeats what "Others" said at the same moment is that echo, not you.
+  private static func removingEcho(_ segments: [Meeting.Segment]) -> [Meeting.Segment] {
+    func words(_ text: String) -> [String] {
+      text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 2 }
+    }
+    let others = segments.filter { $0.speaker == "others" }
+    return segments.filter { segment in
+      guard segment.speaker == "me" else { return true }
+      let mine = words(segment.text)
+      guard !mine.isEmpty else { return false }
+      let heard = Set(others.filter { $0.end > segment.start - 3 && $0.start < segment.end + 3 }.flatMap { words($0.text) })
+      let shared = mine.filter { heard.contains($0) }.count
+      return Double(shared) / Double(mine.count) < 0.6
+    }
+  }
+
+  /// Consecutive lines by the same speaker read as one turn.
+  private static func merge(_ segments: [Meeting.Segment]) -> [Meeting.Segment] {
+    var out: [Meeting.Segment] = []
+    for segment in segments {
+      if var last = out.last, last.speaker == segment.speaker, segment.start - last.end < 2.5, last.text.count < 600 {
+        last.text += " " + segment.text
+        last.end = segment.end
+        out[out.count - 1] = last
+      } else {
+        out.append(segment)
+      }
+    }
+    return out
+  }
+
+  /// Under a second of audio, or digital silence (e.g. nothing played).
+  private static func hasAudio(_ url: URL) -> Bool {
+    guard let data = try? Data(contentsOf: url, options: .alwaysMapped), data.count > 44 + 32_000 else { return false }
+    var peak: Int16 = 0
+    data.withUnsafeBytes { raw in
+      let samples = raw.bindMemory(to: Int16.self).dropFirst(22)
+      var i = samples.startIndex
+      while i < samples.endIndex {
+        peak = max(peak, abs(samples[i] == .min ? .max : samples[i]))
+        i += 160 // every 10 ms is plenty to tell silence
+      }
+    }
+    return peak > 300
+  }
+}

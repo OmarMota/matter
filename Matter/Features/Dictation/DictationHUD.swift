@@ -23,6 +23,8 @@ final class DictationHUDModel: ObservableObject {
     case refining
     case done(inserted: Bool)
     case message(String)
+    case meetingSuggestion(String)
+    case meeting
   }
 
   @Published var phase: Phase = .idle
@@ -30,7 +32,11 @@ final class DictationHUDModel: ObservableObject {
   @Published var level: Float = 0
   @Published var startedAt = Date()
   @Published var hovering = false
+  @Published var meetingStartedAt = Date()
   var onStop: () -> Void = {}
+  var onAcceptMeeting: () -> Void = {}
+  var onDismissMeeting: () -> Void = {}
+  var onStopMeeting: () -> Void = {}
   var onStartHandsFree: () -> Void = {}
   var onDrag: (_ ended: Bool) -> Void = { _ in }
 }
@@ -49,6 +55,17 @@ final class DictationHUDController {
   /// The resting pill stays on screen between dictations.
   var showsWhenIdle = true {
     didSet { if model.phase == .idle { showsWhenIdle ? showIdle() : panel?.orderOut(nil) } }
+  }
+
+  /// What the pill returns to after a dictation: idle, or a meeting being
+  /// noted / suggested.
+  var restingPhase: DictationHUDModel.Phase = .idle {
+    didSet {
+      switch model.phase {
+      case .idle, .meeting, .meetingSuggestion: hide()
+      default: break
+      }
+    }
   }
 
   init() {
@@ -76,7 +93,12 @@ final class DictationHUDController {
   func hide() {
     hideWork?.cancel()
     model.locked = false
-    if showsWhenIdle {
+    if restingPhase != .idle {
+      model.phase = restingPhase
+      let panel = ensurePanel()
+      layout(panel)
+      panel.orderFrontRegardless()
+    } else if showsWhenIdle {
       showIdle()
     } else {
       model.phase = .idle
@@ -210,10 +232,11 @@ struct DictationHUDView: View {
 
   var body: some View {
     Group {
-      if model.phase == .idle {
-        idlePill
-      } else {
-        activePill
+      switch model.phase {
+      case .idle: idlePill
+      case .meetingSuggestion(let app): suggestionPill(app)
+      case .meeting: meetingPill
+      default: activePill
       }
     }
     .padding(6) // room for the glow
@@ -244,6 +267,71 @@ struct DictationHUDView: View {
     }
     .gesture(dragGesture.exclusively(before: TapGesture().onEnded { model.onStartHandsFree() }))
     .help("Hold Ctrl to dictate · click for hands-free · drag to move")
+  }
+
+  /// A call started: offer to take notes. Never starts on its own.
+  private func suggestionPill(_ app: String) -> some View {
+    HStack(spacing: 10) {
+      Image(systemName: "video.fill")
+        .font(.system(size: 12))
+        .foregroundStyle(listeningGreen)
+      VStack(alignment: .leading, spacing: 1) {
+        Text("Meeting in \(app)").font(.system(size: 12.5, weight: .medium)).fixedSize()
+        Text("Take notes on this call?").font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).fixedSize()
+      }
+      Button(action: model.onAcceptMeeting) {
+        Text("Start notes")
+          .font(.system(size: 12, weight: .medium))
+          .foregroundStyle(.black)
+          .padding(.horizontal, 12).padding(.vertical, 6)
+          .background(Capsule().fill(.white))
+      }
+      .buttonStyle(.plain)
+      Button(action: model.onDismissMeeting) {
+        Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+          .frame(width: 24, height: 24)
+      }
+      .buttonStyle(.plain)
+      .help("Not this time")
+    }
+    .padding(.leading, 14).padding(.trailing, 8)
+    .frame(height: 48)
+    .foregroundStyle(.white)
+    .background(Capsule().fill(Color.black.opacity(0.88)))
+    .overlay(Capsule().strokeBorder(listeningGreen.opacity(0.5), lineWidth: 1))
+    .contentShape(Capsule())
+    .gesture(dragGesture)
+  }
+
+  /// Notes running: a steady green dot, elapsed time, stop.
+  private var meetingPill: some View {
+    HStack(spacing: 10) {
+      TimelineView(.animation(minimumInterval: 0.05)) { context in
+        let pulse = (sin(context.date.timeIntervalSinceReferenceDate * 2.4) + 1) / 2
+        Circle().fill(listeningGreen)
+          .frame(width: 8, height: 8)
+          .shadow(color: listeningGreen.opacity(0.4 + pulse * 0.5), radius: 2 + pulse * 5)
+      }
+      .frame(width: 14)
+      Text("Taking notes").font(.system(size: 12.5, weight: .medium)).fixedSize()
+      ElapsedTime(since: model.meetingStartedAt)
+      Button(action: model.onStopMeeting) {
+        RoundedRectangle(cornerRadius: 2.5)
+          .fill(.black)
+          .frame(width: 9, height: 9)
+          .frame(width: 24, height: 24)
+          .background(Circle().fill(.white))
+      }
+      .buttonStyle(.plain)
+      .help("Stop and write the notes")
+    }
+    .padding(.leading, 14).padding(.trailing, 8)
+    .frame(height: 40)
+    .foregroundStyle(.white)
+    .background(Capsule().fill(Color.black.opacity(0.85)))
+    .overlay(Capsule().strokeBorder(listeningGreen.opacity(0.45), lineWidth: 1))
+    .contentShape(Capsule())
+    .gesture(dragGesture)
   }
 
   private var activePill: some View {
@@ -313,7 +401,7 @@ struct DictationHUDView: View {
 
   @ViewBuilder private var leading: some View {
     switch model.phase {
-    case .idle, .listening:
+    case .idle, .listening, .meeting, .meetingSuggestion:
       LevelMeter(level: model.level)
     case .transcribing, .refining:
       ProgressView().controlSize(.small).tint(.white)
@@ -326,7 +414,7 @@ struct DictationHUDView: View {
 
   private var title: String {
     switch model.phase {
-    case .idle: return ""
+    case .idle, .meeting, .meetingSuggestion: return ""
     case .listening: return model.locked ? "Hands-free" : "Listening"
     case .transcribing: return "Transcribing…"
     case .refining: return "Polishing…"

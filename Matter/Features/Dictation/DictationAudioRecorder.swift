@@ -15,6 +15,11 @@ nonisolated final class DictationAudioRecorder: @unchecked Sendable {
   /// Called on the main queue with a 0…1 level, roughly 20 times a second.
   var onLevel: (@MainActor (Float) -> Void)?
 
+  /// Called on the audio thread with every converted chunk (meeting notes
+  /// stream to disk instead of keeping everything in memory).
+  var onSamples: (([Float]) -> Void)?
+  var keepsSamples = true
+
   private let engine = AVAudioEngine()
   private let lock = NSLock()
   private var samples: [Float] = []
@@ -78,8 +83,9 @@ nonisolated final class DictationAudioRecorder: @unchecked Sendable {
     // Speech sits around 0.02–0.2 RMS; stretch that to fill the meter.
     let level = min(1, rms * 8)
 
+    onSamples?(chunk)
     lock.lock()
-    samples.append(contentsOf: chunk)
+    if keepsSamples { samples.append(contentsOf: chunk) }
     peakLevel = max(peakLevel, rms)
     lock.unlock()
 

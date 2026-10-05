@@ -181,6 +181,17 @@ final class WallAPI {
       guard let ids: [String] = decode(request.body, key: "ids"), !ids.isEmpty else { return .badRequest() }
       copyToClipboard(ids: ids)
       return .json(OKDTO())
+    case ("GET", "/api/meetings"):
+      return .json(MeetingsDTO(NotetakerController.shared))
+    case ("POST", "/api/meetings/start"):
+      NotetakerController.shared.start(app: decode(request.body, key: "app"))
+      return .json(MeetingsDTO(NotetakerController.shared))
+    case ("POST", "/api/meetings/stop"):
+      NotetakerController.shared.stop()
+      return .json(MeetingsDTO(NotetakerController.shared))
+    case ("POST", "/api/meetings/settings"):
+      if let v: Bool = decode(request.body, key: "suggest") { NotetakerController.shared.suggestsAutomatically = v }
+      return .json(MeetingsDTO(NotetakerController.shared))
     case ("POST", "/api/setup/show"):
       MatterSetupWindowController.shared.show()
       return .json(OKDTO())
@@ -267,6 +278,9 @@ final class WallAPI {
       }
       return .json(OKDTO())
     }
+    if let rest = request.pathComponent(after: "/api/meetings/") {
+      return meetingSubroute(rest, method: request.method, body: request.body)
+    }
     if let tool = request.pathComponent(after: "/api/tools/"), request.method == "POST" {
       return openTool(tool)
     }
@@ -306,6 +320,41 @@ final class WallAPI {
       return .json(OKDTO())
     }
     return .notFound()
+  }
+
+  // MARK: - Meetings: /api/meetings/{id}, /{id}/process, /{id}/summarize, /{id}/copy
+
+  private func meetingSubroute(_ rest: String, method: String, body: Data) -> HTTPResponse {
+    let parts = rest.split(separator: "/").map(String.init)
+    guard let id = parts.first else { return .notFound() }
+    let notetaker = NotetakerController.shared
+    if parts.count == 1, method == "GET" {
+      return notetaker.store.meeting(id).map { .json($0) } ?? .notFound()
+    }
+    if parts.count == 1, method == "DELETE" {
+      notetaker.store.delete(id)
+      return .json(OKDTO())
+    }
+    guard parts.count == 2, method == "POST" else { return .notFound() }
+    switch parts[1] {
+    case "process":
+      Task { await notetaker.process(id) }
+    case "summarize":
+      Task { await notetaker.summarize(id) }
+    case "copy":
+      guard let meeting = notetaker.store.meeting(id) else { return .notFound() }
+      let what: String = decode(body, key: "what") ?? "notes"
+      let text = what == "transcript" ? MeetingSummarizer.transcriptText(meeting) : MeetingSummarizer.markdown(meeting)
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(text, forType: .string)
+    case "rename":
+      if let title: String = decode(body, key: "title"), !title.isEmpty {
+        notetaker.store.update(id) { $0.title = title }
+      }
+    default:
+      return .notFound()
+    }
+    return .json(OKDTO())
   }
 
   // MARK: - Detail

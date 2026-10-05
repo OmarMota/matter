@@ -86,6 +86,50 @@ actor DictationTranscriber {
     return (Self.clean(text), resolved ?? Self.autoLanguages[0])
   }
 
+  struct TimedSegment {
+    var start: Double
+    var end: Double
+    var text: String
+  }
+
+  /// Picks Italian or English for a recording (from its first 30 s).
+  func detectLanguage(of url: URL) async -> String {
+    let detected = (try? await whisper?.detectLanguage(audioPath: url.path))?.language
+    return detected.flatMap { Self.autoLanguages.contains($0) ? $0 : nil } ?? Self.autoLanguages[0]
+  }
+
+  /// A whole recording with timestamps (meeting notes). Silence between
+  /// speech is skipped by voice-activity chunking.
+  func transcribeFile(_ url: URL, language: String) async throws -> [TimedSegment] {
+    guard let whisper else { throw DictationError.modelNotReady }
+    let options = DecodingOptions(
+      task: .transcribe,
+      language: language,
+      temperature: 0,
+      usePrefillPrompt: true,
+      detectLanguage: false,
+      skipSpecialTokens: true,
+      withoutTimestamps: false,
+      chunkingStrategy: .vad
+    )
+    let results = try await whisper.transcribe(audioPath: url.path, decodeOptions: options)
+    return results.flatMap(\.segments).compactMap { segment in
+      // Low-confidence, highly repetitive segments are Whisper inventing
+      // text over noise or silence.
+      guard segment.avgLogprob > -1.2, segment.compressionRatio < 2.6 else { return nil }
+      let text = Self.clean(segment.text)
+      guard !text.isEmpty, !Self.isClosingHallucination(text) else { return nil }
+      return TimedSegment(start: Double(segment.start), end: Double(segment.end), text: text)
+    }.sorted { $0.start < $1.start }
+  }
+
+  /// A lone "Grazie." / "Thank you." is what Whisper writes over silence at
+  /// the end of a recording far more often than anyone says it alone.
+  private static func isClosingHallucination(_ text: String) -> Bool {
+    let bare = text.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
+    return ["grazie", "grazie a tutti", "grazie mille", "thank you", "thanks", "thank you very much", "ciao"].contains(bare)
+  }
+
   /// Whisper's habits on near-silence: subtitle credits and bracketed tags.
   private static func clean(_ text: String) -> String {
     var t = text.replacingOccurrences(of: #"\[[^\]]*\]|\([^)]*\)"#, with: "", options: .regularExpression)

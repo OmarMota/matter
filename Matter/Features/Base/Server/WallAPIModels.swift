@@ -280,3 +280,39 @@ struct DictationStatusDTO: Encodable {
     wordsUntilProfileUpdate = voice.wordsUntilNextUpdate(totalWords: totalWords)
   }
 }
+
+// MARK: - Meetings
+
+struct MeetingsDTO: Encodable {
+  struct Item: Encodable {
+    var id: String
+    var title: String
+    var app: String?
+    var startedAt: Date
+    var duration: Double
+    var status: String
+    var error: String?
+    var words: Int
+    var overview: String?
+  }
+
+  var recording: Item?
+  var suggest: Bool
+  var speechReady: Bool
+  var writerReady: Bool
+  var meetings: [Item]
+
+  @MainActor
+  init(_ notetaker: NotetakerController) {
+    func item(_ m: Meeting) -> Item {
+      Item(id: m.id, title: m.title, app: m.app, startedAt: m.startedAt, duration: m.duration,
+           status: m.status.rawValue, error: m.error, words: m.wordCount, overview: m.notes?.overview)
+    }
+    let all = notetaker.store.meetings
+    recording = notetaker.activeMeetingID.flatMap { id in all.first { $0.id == id } }.map(item)
+    suggest = notetaker.suggestsAutomatically
+    speechReady = DictationController.shared.modelState == .ready
+    writerReady = DictationRefiner.isAvailable
+    meetings = all.filter { $0.id != notetaker.activeMeetingID }.map(item)
+  }
+}

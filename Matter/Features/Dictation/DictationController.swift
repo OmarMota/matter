@@ -36,9 +36,12 @@ final class DictationController {
 
   private let recorder = DictationAudioRecorder()
   private let transcriber = DictationTranscriber()
+  /// The loaded Whisper instance, shared with meeting notes.
+  var transcriberForNotes: DictationTranscriber { transcriber }
   private let hotkeys = DictationHotkeyMonitor()
-  private let hud = DictationHUDController()
-  private var isRecording = false
+  /// Shared with the notetaker, which parks its own states in the pill.
+  let hud = DictationHUDController()
+  private(set) var isRecording = false
   private var isProcessing = false
   private var startedAt = Date()
 

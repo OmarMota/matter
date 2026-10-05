@@ -15,7 +15,7 @@ import MLXLMCommon
 actor TextRunner {
   private var container: ModelContainer?
   private var loadedFrom: URL?
-  private let maxReplyCharacters = 6_000
+  private let maxReplyCharacters = 12_000
 
   /// True when `directory` holds a text-only model (no image processor).
   nonisolated static func isTextModel(_ directory: URL) -> Bool {
