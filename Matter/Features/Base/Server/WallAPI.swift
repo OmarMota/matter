@@ -74,8 +74,24 @@ final class WallAPI {
       let target = request.query["target"].flatMap { Double($0.replacingOccurrences(of: ",", with: ".")) }
       return .json(PDFCompressionJob.shared.snapshot(
         targetMB: target.flatMap { $0 > 0 ? $0 : nil }, grayscale: request.query["gray"] == "1"))
-    case ("POST", "/api/pdf/choose"):
-      return choosePDF()
+    case ("POST", "/api/pdf/choose"), ("POST", "/api/compress/choose"):
+      return chooseToCompress()
+    case ("GET", "/api/compress/mode"):
+      return .json(["mode": CompressionSession.current.rawValue])
+    case ("GET", "/api/img/state"):
+      let format = ImageCompressionFormat(rawValue: request.query["format"] ?? "") ?? .jpeg
+      return .json(ImageCompressionJob.shared.snapshot(format: format))
+    case ("POST", "/api/compress/upload"):
+      guard !request.body.isEmpty else { return .badRequest("Empty upload") }
+      let name = request.query["name"] ?? "file"
+      let error: String?
+      if name.lowercased().hasSuffix(".pdf") {
+        error = PDFCompressionJob.shared.loadUpload(name: name, data: request.body)
+      } else {
+        error = ImageCompressionJob.shared.addUpload(name: name, data: request.body, startNew: request.query["first"] == "1")
+      }
+      if let error { return .json(ErrorDTO(error: error), status: 422) }
+      return .json(OKDTO())
     case ("POST", "/api/pdf/upload"):
       guard !request.body.isEmpty else { return .badRequest("Empty upload") }
       if let error = PDFCompressionJob.shared.loadUpload(name: request.query["name"] ?? "document.pdf", data: request.body) {
@@ -251,6 +267,18 @@ final class WallAPI {
       let page = max(0, (request.query["page"].flatMap(Int.init) ?? 1) - 1)
       guard let data = await PDFCompressionJob.shared.preview(id: id, page: page) else { return .notFound() }
       return HTTPResponse(status: 200, headers: ["Content-Type": "image/jpeg", "Cache-Control": "no-store"], body: data)
+    }
+    if let id = request.pathComponent(after: "/api/img/preview/"), request.method == "GET" {
+      let format = ImageCompressionFormat(rawValue: request.query["format"] ?? "") ?? .jpeg
+      let index = request.query["i"].flatMap(Int.init) ?? 0
+      guard let url = ImageCompressionJob.shared.previewURL(presetID: id, format: format, index: index),
+            let data = try? Data(contentsOf: url) else { return .notFound() }
+      let type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+      return HTTPResponse(status: 200, headers: ["Content-Type": type, "Cache-Control": "no-store"], body: data)
+    }
+    if let id = request.pathComponent(after: "/api/img/save/"), request.method == "POST" {
+      let format = ImageCompressionFormat(rawValue: request.query["format"] ?? "") ?? .jpeg
+      return .json(SavedDTO(saved: ImageCompressionJob.shared.save(presetID: id, format: format)))
     }
     if let id = request.pathComponent(after: "/api/pdf/save/"), request.method == "POST" {
       return .json(SavedDTO(saved: PDFCompressionJob.shared.save(presetID: id) != nil))
@@ -454,13 +482,16 @@ final class WallAPI {
     pb.writeObjects(urls as [NSURL])
   }
 
-  private func choosePDF() -> HTTPResponse {
+  /// A PDF, or one or more images: the Compress window takes either.
+  private func chooseToCompress() -> HTTPResponse {
     NSApp.activate(ignoringOtherApps: true)
     let panel = NSOpenPanel()
-    panel.allowedContentTypes = [.pdf]
-    panel.allowsMultipleSelection = false
-    guard panel.runModal() == .OK, let url = panel.url else { return .json(OKDTO()) }
-    if let error = PDFCompressionJob.shared.load(url) { return .json(ErrorDTO(error: error), status: 422) }
+    panel.allowedContentTypes = [.pdf] + CompressionSession.imageTypes
+    panel.allowsMultipleSelection = true
+    panel.message = "Choose a PDF, or one or more images."
+    guard panel.runModal() == .OK, !panel.urls.isEmpty else { return .json(OKDTO()) }
+    let error = PDFCompressorWindowController.load(panel.urls)
+    if let error { return .json(ErrorDTO(error: error), status: 422) }
     return .json(OKDTO())
   }
 

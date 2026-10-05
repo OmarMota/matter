@@ -1,7 +1,11 @@
-// Matter — PDF compressor page. Polls /api/pdf/state and renders the
-// advisor's cards (see PDFCompressionAdvisor.swift for why only a few).
+// Matter — Compress page. A PDF (polls /api/pdf/state and renders the
+// advisor's cards, see PDFCompressionAdvisor.swift) or images (polls
+// /api/img/state: three web levels, JPEG or AVIF), whichever was loaded last.
 
 const ui = {
+  mode: "none",
+  format: localStorage.getItem("matter.compress.format") || "jpeg",
+  image: 0,
   page: 1,
   target: localStorage.getItem("matter.compress.target") || "",
   gray: localStorage.getItem("matter.compress.gray") === "1",
@@ -14,6 +18,8 @@ const INTENTS = {
   screen: "SCREEN & EMAIL",
   smallest: "SMALLEST",
   target: "FITS TARGET",
+  quality: "QUALITY",
+  web: "WEB",
 };
 
 document.documentElement.setAttribute("data-theme", localStorage.getItem("matter.theme") || "dark");
@@ -47,12 +53,17 @@ function showToast(message) {
 // ---------- State ----------
 
 async function refresh() {
-  const query = new URLSearchParams({ target: ui.target, gray: ui.gray ? "1" : "0" });
   try {
-    ui.state = await fetch(`/api/pdf/state?${query}`).then(r => r.json());
+    ui.mode = (await fetch("/api/compress/mode").then(r => r.json())).mode;
+    if (ui.mode === "images") {
+      ui.state = await fetch(`/api/img/state?format=${ui.format}`).then(r => r.json());
+    } else {
+      const query = new URLSearchParams({ target: ui.target, gray: ui.gray ? "1" : "0" });
+      ui.state = await fetch(`/api/pdf/state?${query}`).then(r => r.json());
+    }
   } catch { return; }
   const s = ui.state;
-  const signature = JSON.stringify([s, ui.page]);
+  const signature = JSON.stringify([ui.mode, s, ui.page, ui.image, ui.format]);
   if (signature !== ui.signature) {
     ui.signature = signature;
     render();
@@ -60,13 +71,20 @@ async function refresh() {
 }
 
 function schedule() {
-  const busy = !ui.state || !ui.state.file || ui.state.running;
+  const busy = !ui.state || ui.state.running || ui.mode === "none";
   setTimeout(async () => { await refresh(); schedule(); }, busy ? 500 : 1500);
 }
 
 // ---------- Rendering ----------
 
 function render() {
+  const images = ui.mode === "images" && ui.state.files?.length;
+  $("formatToggle").hidden = !images;
+  $("targetControl").hidden = !!images;
+  $("grayToggle").hidden = !!images;
+  $("thumbs").hidden = true;
+  if (images) { renderImages(ui.state); return; }
+
   const s = ui.state;
   const hasFile = !!s.file;
   $("emptyState").hidden = hasFile;
@@ -74,6 +92,7 @@ function render() {
   $("fileChip").hidden = !hasFile;
   $("pager").hidden = !hasFile || s.file.pages < 2;
   $("grayToggle").classList.toggle("active", ui.gray);
+  $("allLevels").hidden = !hasFile;
   if (!hasFile) return;
 
   ui.page = Math.min(Math.max(1, ui.page), s.file.pages);
@@ -190,17 +209,96 @@ function renderAllLevels(s) {
   $("allRows").querySelectorAll("[data-save]").forEach(btn => btn.addEventListener("click", () => save(btn.dataset.save)));
 }
 
+// ---------- Images ----------
+
+function renderImages(s) {
+  ui.image = Math.min(Math.max(0, ui.image), s.files.length - 1);
+  $("emptyState").hidden = true;
+  $("results").hidden = false;
+  $("fileChip").hidden = false;
+  $("pager").hidden = true;
+  $("allLevels").hidden = true;
+  document.querySelectorAll("#formatToggle [data-format]").forEach(b => b.classList.toggle("active", b.dataset.format === s.format));
+
+  const file = s.files[ui.image];
+  $("fileChip").innerHTML = s.files.length === 1
+    ? `<span class="cz-file-name">${escapeHTML(file.name)}</span>
+       <span class="cz-meta">${formatBytes(file.size)} · ${file.width}×${file.height}</span>`
+    : `<span class="cz-file-name">${s.files.length} images</span><span class="cz-meta">${formatBytes(s.totalSize)}</span>`;
+
+  const alpha = s.files.filter(f => f.alpha).length;
+  const notice = $("notice");
+  notice.innerHTML = s.format === "jpeg" && alpha
+    ? `<strong>${alpha === s.files.length ? "These images have" : `${alpha} of these images have`} transparency.</strong> JPEG fills it with white; choose AVIF to keep it.`
+    : s.format === "avif"
+      ? `AVIF is about a third lighter than JPEG and every current browser shows it. Instagram, LinkedIn, WhatsApp and most email apps don't accept it yet: use JPEG there.`
+      : "";
+  notice.hidden = !notice.innerHTML;
+
+  const thumbs = $("thumbs");
+  thumbs.hidden = s.files.length < 2;
+  if (s.files.length > 1) {
+    thumbs.innerHTML = s.files.map((f, i) => `<button class="cz-thumb ${i === ui.image ? "active" : ""}" data-i="${i}" title="${escapeHTML(f.name)}">
+      <img src="/api/img/preview/original?i=${i}&v=${encodeURIComponent(f.name + f.size)}" alt=""></button>`).join("");
+    thumbs.querySelectorAll("[data-i]").forEach(b => b.addEventListener("click", () => { ui.image = +b.dataset.i; render(); }));
+  }
+
+  const many = s.files.length > 1;
+  const version = encodeURIComponent(`${s.files.map(f => f.name + f.size).join("|")}`);
+  const photo = (id) => `<div class="cz-preview loading"><img src="/api/img/preview/${id}?i=${ui.image}&format=${s.format}&v=${version}" alt="" onload="this.parentElement.classList.remove('loading')"><div class="cz-loupe"></div></div>`;
+
+  $("cards").innerHTML = `
+    <div class="cz-card cz-card--original">
+      ${photo("original")}
+      <div class="cz-body">
+        <span class="cz-meta">ORIGINAL${many ? ` · ${ui.image + 1}/${s.files.length}` : ""}</span>
+        <div class="cz-size-row"><span class="cz-size">${formatBytes(many ? s.totalSize : file.size)}</span></div>
+        <div class="cz-spec">${file.width}×${file.height}${many ? " · total of all images" : ""}. Hover to compare up close.</div>
+      </div>
+    </div>` + s.cards.map(card => {
+      if (card.status !== "done") {
+        return `<div class="cz-card"><div class="cz-preview loading"></div><div class="cz-body">
+          <span class="cz-meta">${card.status === "failed" ? escapeHTML(card.error || "FAILED") : `${INTENTS[card.intent]} · ENCODING…`}</span></div></div>`;
+      }
+      return `<div class="cz-card ${card.intent === "web" ? "cz-card--pick" : ""}">
+        ${photo(card.presetID)}
+        <div class="cz-body">
+          <div class="cz-intent">
+            <span class="cz-meta">${INTENTS[card.intent] || ""}</span>
+            ${card.intent === "web" ? `<span class="cz-badge">RECOMMENDED</span>` : ""}
+          </div>
+          <div class="cz-size-row">
+            <span class="cz-size">${formatBytes(card.size)}</span>
+            <span class="cz-saving">${saving(card.size, s.totalSize)}</span>
+          </div>
+          <div class="cz-spec">${escapeHTML(card.spec)}${many ? ` · this one ${formatBytes(card.sizes[ui.image])}` : ""}</div>
+          <button class="cz-save" data-save="${card.presetID}">${icon("download")} ${many ? `Save ${s.files.length}…` : "Save…"}</button>
+        </div>
+      </div>`;
+    }).join("");
+  $("cards").querySelectorAll("[data-save]").forEach(btn => btn.addEventListener("click", () => save(btn.dataset.save)));
+  wireLoupes();
+}
+
+document.querySelectorAll("#formatToggle [data-format]").forEach(btn => btn.addEventListener("click", () => {
+  ui.format = btn.dataset.format;
+  localStorage.setItem("matter.compress.format", ui.format);
+  refresh();
+}));
+
 // ---------- Actions ----------
 
 async function save(id) {
-  const result = await fetch(`/api/pdf/save/${id}`, { method: "POST" }).then(r => r.json()).catch(() => ({}));
+  const url = ui.mode === "images" ? `/api/img/save/${id}?format=${ui.format}` : `/api/pdf/save/${id}`;
+  const result = await fetch(url, { method: "POST" }).then(r => r.json()).catch(() => ({}));
   if (result.saved) showToast("Saved");
 }
 
 async function choose() {
-  const result = await fetch("/api/pdf/choose", { method: "POST" }).then(r => r.json()).catch(() => ({}));
+  const result = await fetch("/api/compress/choose", { method: "POST" }).then(r => r.json()).catch(() => ({}));
   if (result.error) showToast(result.error);
   ui.page = 1;
+  ui.image = 0;
   refresh();
 }
 
@@ -223,11 +321,12 @@ $("targetInput").addEventListener("input", (e) => {
 
 document.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
-  if (e.key === "ArrowLeft") { ui.page -= 1; refresh(); }
-  if (e.key === "ArrowRight") { ui.page += 1; refresh(); }
+  const step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+  if (!step) return;
+  if (ui.mode === "images") { ui.image += step; render(); } else { ui.page += step; refresh(); }
 });
 
-// ---------- Drop a PDF anywhere ----------
+// ---------- Drop a PDF or images anywhere ----------
 
 let dragDepth = 0;
 window.addEventListener("dragenter", (e) => { e.preventDefault(); dragDepth += 1; $("dropOverlay").hidden = false; });
@@ -236,12 +335,24 @@ window.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth -
 window.addEventListener("drop", async (e) => {
   e.preventDefault();
   dragDepth = 0; $("dropOverlay").hidden = true;
-  const file = [...(e.dataTransfer?.files || [])].find(f => f.name.toLowerCase().endsWith(".pdf"));
-  if (!file) { showToast("Drop a PDF"); return; }
-  const result = await fetch(`/api/pdf/upload?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file })
+  const files = [...(e.dataTransfer?.files || [])];
+  const pdf = files.find(f => f.name.toLowerCase().endsWith(".pdf"));
+  const images = files.filter(f => f.type.startsWith("image/") || /\.(heic|heif|avif|webp)$/i.test(f.name));
+  const upload = (file, first) => fetch(`/api/compress/upload?name=${encodeURIComponent(file.name)}&first=${first ? 1 : 0}`, { method: "POST", body: file })
     .then(r => r.json()).catch(() => ({}));
-  if (result.error) showToast(result.error);
+  if (!pdf && !images.length) { showToast("Drop a PDF or images"); return; }
+  let error = null;
+  if (pdf) {
+    error = (await upload(pdf, true)).error;
+  } else {
+    for (const [i, image] of images.entries()) {
+      const result = await upload(image, i === 0);
+      if (result.error) error = result.error;
+    }
+  }
+  if (error) showToast(error);
   ui.page = 1;
+  ui.image = 0;
   refresh();
 });
 

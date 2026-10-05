@@ -3,43 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Compress PDF</title>
+<title>Compress</title>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/compress.css">
 </head>
 <body>
 <div id="compress">
   <header id="toolbar">
-    <span class="brand"><span class="brand-dot"></span>Compress PDF</span>
+    <span class="brand"><span class="brand-dot"></span>Compress</span>
     <span class="cz-file" id="fileChip" hidden></span>
     <div class="spacer"></div>
+    <div class="segmented segmented--labels" id="formatToggle" hidden title="JPEG works everywhere; AVIF is lighter, for images on a website">
+      <button data-format="jpeg">JPEG</button>
+      <button data-format="avif">AVIF · for the web</button>
+    </div>
     <div class="cz-pager" id="pager" hidden>
       <button class="icon-btn" id="prevPage" title="Previous page" data-icon="chevron-left"></button>
       <span class="cz-meta" id="pageLabel">1 / 1</span>
       <button class="icon-btn" id="nextPage" title="Next page" data-icon="chevron-right"></button>
     </div>
-    <label class="cz-target" title="Highlights the best-looking option that fits">
+    <label class="cz-target" id="targetControl" title="Highlights the best-looking option that fits">
       <span class="cz-meta">Target ≤</span>
       <input id="targetInput" class="search-input cz-target-input" inputmode="decimal" placeholder="—">
       <span class="cz-meta">MB</span>
     </label>
     <button class="icon-btn toggle-btn" id="grayToggle" title="Allow black &amp; white for the smallest option" data-icon="contrast"></button>
-    <button class="icon-btn" id="openBtn" title="Open a PDF…" data-icon="folder-open"></button>
+    <button class="icon-btn" id="openBtn" title="Open a PDF or images…" data-icon="folder-open"></button>
   </header>
 
   <main id="czContent">
     <section class="empty-state cz-empty" id="emptyState">
       <div class="cz-drop">
         <span class="empty-icon" data-icon="file-archive"></span>
-        <div class="empty-title">Drop a PDF</div>
-        <div class="empty-subtitle">Matter compresses it at six levels and shows you the few worth choosing.</div>
-        <button class="modal-btn modal-btn--primary" id="chooseBtn">Choose PDF…</button>
+        <div class="empty-title">Drop a PDF or images</div>
+        <div class="empty-subtitle">A PDF is compressed at six levels; images are resized and re-encoded for the web. Either way you see only the few options worth choosing.</div>
+        <button class="modal-btn modal-btn--primary" id="chooseBtn">Choose Files…</button>
         <div class="cz-meta cz-local">LOCAL · NOTHING LEAVES YOUR MAC</div>
       </div>
     </section>
 
     <section id="results" hidden>
       <div class="cz-notice" id="notice" hidden></div>
+      <div class="cz-thumbs" id="thumbs" hidden></div>
       <div class="cz-grid" id="cards"></div>
       <details class="cz-all" id="allLevels">
         <summary><span class="cz-meta">ALL SIX LEVELS</span></summary>

@@ -2,10 +2,12 @@
 //  PDFCompressorWindowController.swift
 //  Matter
 //
-//  The PDF compressor window. Like the Wall, its content is a local web page
-//  (Resources/WebUI/compress.*) served by WallAPI, so it shares the Wall's
-//  look exactly; the page talks to PDFCompressionJob through /api/pdf/*.
-//  Opened from the menu bar or Finder "Open With → Matter" on a PDF.
+//  The Compress window: a PDF, or one or more images. Like the Wall, its
+//  content is a local web page (Resources/WebUI/compress.*) served by
+//  WallAPI, so it shares the Wall's look exactly; the page talks to
+//  PDFCompressionJob (/api/pdf/*) or ImageCompressionJob (/api/img/*),
+//  whichever was loaded last. Opened from the Wall, the menu bar, Finder
+//  "Open With → Matter" on a PDF, or the "Compress with Matter" service.
 //
 
 import AppKit
@@ -24,7 +26,7 @@ final class PDFCompressorWindowController: NSWindowController, NSWindowDelegate 
       backing: .buffered,
       defer: false
     )
-    window.title = "Compress PDF"
+    window.title = "Compress"
     window.backgroundColor = NSColor(red: 0.043, green: 0.043, blue: 0.047, alpha: 1)
     window.minSize = NSSize(width: 860, height: 560)
     window.isReleasedWhenClosed = false
@@ -45,12 +47,26 @@ final class PDFCompressorWindowController: NSWindowController, NSWindowDelegate 
   required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
   func show(loading url: URL? = nil) {
-    if let url { PDFCompressionJob.shared.load(url) }
+    show(loading: url.map { [$0] } ?? [])
+  }
+
+  func show(loading urls: [URL]) {
+    if !urls.isEmpty { Self.load(urls) }
     NSApp.setActivationPolicy(.regular)
     NSApp.activate(ignoringOtherApps: true)
     loadPage()
     showWindow(nil)
     window?.makeKeyAndOrderFront(nil)
+  }
+
+  /// A PDF goes to the PDF job (the first one, if several); otherwise the
+  /// images go to the image job together.
+  @discardableResult
+  static func load(_ urls: [URL]) -> String? {
+    if let pdf = urls.first(where: { $0.pathExtension.lowercased() == "pdf" }) {
+      return PDFCompressionJob.shared.load(pdf)
+    }
+    return ImageCompressionJob.shared.load(urls.filter(CompressionSession.isImage))
   }
 
   private func loadPage() {
@@ -61,6 +77,8 @@ final class PDFCompressorWindowController: NSWindowController, NSWindowDelegate 
 
   func windowWillClose(_ notification: Notification) {
     PDFCompressionJob.shared.reset()
+    ImageCompressionJob.shared.reset()
+    CompressionSession.current = .none
     NSApp.revertActivationPolicyToAccessoryIfNeeded()
   }
 }

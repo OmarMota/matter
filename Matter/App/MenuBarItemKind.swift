@@ -88,7 +88,7 @@ enum MenuBarItemKind: String, CaseIterable {
     case .editFile: return "Edit a File…"
     case .browserStudio: return "Browser Studio…"
     case .cameraStudio: return "Camera Studio…"
-    case .compressPDF: return "Compress PDF…"
+    case .compressPDF: return "Compress…"
     case .openBase: return "Open Matter"
     case .openHistory: return L10n.Actions.openHistory
     case .shortcutList: return L10n.Menu.keyboardShortcuts

@@ -726,7 +726,7 @@ final class AppStatusBarController: ObservableObject {
 
     case .compressPDF:
       let item = NSMenuItem(
-        title: "Compress PDF…",
+        title: "Compress…",
         action: #selector(compressPDFAction),
         keyEquivalent: ""
       )

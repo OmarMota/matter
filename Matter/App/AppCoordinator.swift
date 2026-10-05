@@ -74,6 +74,7 @@ final class AppCoordinator {
     CaptureFileNamer.shared.start()
     DictationController.shared.start()
     ClipboardHistory.shared.start()
+    CompressService.shared.register()
     NotetakerController.shared.startMonitoring()
     DiagnosticLogger.shared.log(.debug, .lifecycle, "Background schedulers started")
 

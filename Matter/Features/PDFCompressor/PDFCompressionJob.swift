@@ -37,6 +37,8 @@ final class PDFCompressionJob {
   func load(_ url: URL) -> String? {
     guard let document = PDFDocument(url: url) else { return "\(url.lastPathComponent) is not a readable PDF." }
     reset()
+    ImageCompressionJob.shared.reset()
+    CompressionSession.current = .pdf
     sourceURL = url
     originalSize = Self.fileSize(url)
     pageCount = document.pageCount
