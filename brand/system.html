@@ -42,6 +42,30 @@
   .actions { display: flex; gap: 8px; flex-wrap: wrap; }
   .actions .pill { height: 32px; font-size: 12.5px; cursor: pointer; }
 
+  /* <m-slider>: a wide glass bar, label and value inside, the fill ends in a
+     line handle; dots mark the empty part. Drag anywhere, click to jump. */
+  m-slider, .m-row {
+    position: relative; display: flex; align-items: center; justify-content: space-between;
+    height: 52px; padding: 0 18px 0 26px; border-radius: 16px; overflow: hidden; cursor: ew-resize;
+    background: rgba(244,248,233,.045); border: 1px solid rgba(244,248,233,.07);
+    font: 400 16px/1 var(--sans); color: var(--ink-50); user-select: none; touch-action: none;
+    transition: background-color 150ms;
+  }
+  m-slider:hover, .m-row:hover { background: rgba(244,248,233,.07); }
+  m-slider:focus-visible, .m-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  m-slider .fill { position: absolute; inset: 0 auto 0 0; border-radius: 16px; background: rgba(244,248,233,.16);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 rgba(244,248,233,.08); }
+  m-slider .handle { position: absolute; top: 50%; width: 2px; height: 22px; margin-top: -11px; border-radius: 2px; background: rgba(244,248,233,.85); z-index: 2; pointer-events: none; }
+  m-slider .dots { position: absolute; inset: 0 18px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+  m-slider .dots i { width: 3px; height: 3px; border-radius: 50%; background: rgba(244,248,233,.22); }
+  m-slider .label, m-slider .value, .m-row span, .m-row b { position: relative; z-index: 1; }
+  m-slider .label { color: var(--ink-60); }
+  m-slider .value, .m-row b { color: var(--ink-100); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .m-row { cursor: pointer; width: 100%; text-align: left; }
+  .m-row span { color: var(--ink-60); }
+  .m-row::before { content: ""; position: absolute; left: 12px; top: 50%; width: 2px; height: 22px; margin-top: -11px; border-radius: 2px; background: rgba(244,248,233,.35); }
+  .sliders { display: grid; gap: 8px; }
+
   .containers { border-top: 1px solid var(--hairline); padding: 36px 24px 48px; display: grid; gap: 18px; }
   .containers h2 { margin: 0 0 6px; font-weight: 500; font-size: 22px; letter-spacing: -0.02em; }
   .containers p { margin: 0 0 8px; color: var(--ink-50); font-size: 14px; max-width: 36rem; }
@@ -75,16 +99,17 @@
     </div>
     <div class="group">
       <h3>Shape</h3>
-      <label class="ctl">Width<input type="range" id="w" min="1.2" max="8" step="0.05" value="2"><output id="wO"></output></label>
-      <label class="ctl">Joint<input type="range" id="n" min="0.08" max="0.5" step="0.005" value="0.2175"><output id="nO"></output></label>
-      <label class="ctl">Top V<input type="range" id="top" min="0" max="0.95" step="0.005" value="0.353"><output id="topO"></output></label>
-      <label class="ctl">Slot<input type="range" id="bottom" min="0" max="0.95" step="0.005" value="0.145"><output id="bottomO"></output></label>
-      <label class="ctl">Edge<input type="range" id="edge" min="0" max="1" step="0.005" value="0.50"><output id="edgeO"></output></label>
+      <div class="sliders">
+        <m-slider id="w" label="Width" min="1.2" max="8" step="0.05" value="1.98" unit=":1"></m-slider>
+        <m-slider id="n" label="Joint" min="0.08" max="0.5" step="0.005" value="0.2175" unit=" h"></m-slider>
+        <m-slider id="top" label="Top V" min="0" max="0.95" step="0.005" value="0.353" unit=" h"></m-slider>
+        <m-slider id="bottom" label="Slot" min="0" max="0.95" step="0.005" value="0.145" unit=" h"></m-slider>
+        <m-slider id="edge" label="Edge" min="0" max="1" step="0.005" value="0.50" unit=" h"></m-slider>
+      </div>
       <div class="actions"><button class="pill" id="reset">Back to the mark</button></div>
     </div>
     <div class="group">
-      <h3>Ground</h3>
-      <div class="chips" id="grounds"><button data-g="dark" class="on">Chalk on black</button><button data-g="light">Black on chalk</button></div>
+      <button class="m-row" id="groundRow" type="button"><span>Ground</span><b id="groundName">Chalk on black</b></button>
     </div>
     <div class="group">
       <h3>As a container</h3>
@@ -110,6 +135,62 @@
 
 <script src="mark.js"></script>
 <script>
+  // <m-slider>: the same contract as <input type=range> (value, min, max,
+  // step, "input" events), drawn as a wide glass bar.
+  class MSlider extends HTMLElement {
+    connectedCallback() {
+      if (this.ready) return;
+      this.ready = true;
+      this.min = +this.getAttribute("min"); this.max = +this.getAttribute("max");
+      this.step = +this.getAttribute("step") || 0.01;
+      this._v = +this.getAttribute("value");
+      this.setAttribute("role", "slider");
+      this.setAttribute("tabindex", "0");
+      this.setAttribute("aria-label", this.getAttribute("label"));
+      this.setAttribute("aria-valuemin", this.min); this.setAttribute("aria-valuemax", this.max);
+      this.innerHTML = `<div class="dots">${"<i></i>".repeat(9)}</div><div class="fill"></div><i class="handle"></i><span class="label">${this.getAttribute("label")}</span><span class="value"></span>`;
+      this.fill = this.querySelector(".fill"); this.out = this.querySelector(".value");
+      this.handle = this.querySelector(".handle"); this.label = this.querySelector(".label");
+      const fromPointer = (e) => {
+        const r = this.getBoundingClientRect();
+        this.set(this.min + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (this.max - this.min), true);
+      };
+      this.addEventListener("pointerdown", (e) => { this.setPointerCapture(e.pointerId); fromPointer(e); this.focus(); });
+      this.addEventListener("pointermove", (e) => { if (this.hasPointerCapture(e.pointerId)) fromPointer(e); });
+      this.addEventListener("keydown", (e) => {
+        const big = e.shiftKey ? 10 : 1;
+        const moves = { ArrowRight: this.step * big, ArrowUp: this.step * big, ArrowLeft: -this.step * big, ArrowDown: -this.step * big };
+        if (e.key in moves) { e.preventDefault(); this.set(this._v + moves[e.key], true); }
+        if (e.key === "Home") { e.preventDefault(); this.set(this.min, true); }
+        if (e.key === "End") { e.preventDefault(); this.set(this.max, true); }
+      });
+      this.render();
+      new ResizeObserver(() => this.render()).observe(this);
+    }
+    get value() { return this._v; }
+    set value(v) { this.set(+v, false); }
+    set(v, user) {
+      const snapped = Math.round((Math.min(this.max, Math.max(this.min, v)) - this.min) / this.step) * this.step + this.min;
+      this._v = +snapped.toFixed(4);
+      if (this.ready) this.render();
+      if (user) this.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    render() {
+      // The fill runs to the value with the handle line just inside it; when
+      // that would cross the label, the line waits at the left edge instead.
+      const p = (this._v - this.min) / (this.max - this.min);
+      const w = this.clientWidth;
+      const end = p * w;
+      this.fill.style.width = `${end}px`;
+      const labelEnd = this.label.offsetLeft + this.label.offsetWidth + 10;
+      const x = end - 14;
+      this.handle.style.left = `${x < labelEnd ? 9 : x}px`;
+      this.out.textContent = `${this._v.toFixed(this.step < 0.01 ? 3 : 2)}${this.getAttribute("unit") || ""}`;
+      this.setAttribute("aria-valuenow", this._v);
+    }
+  }
+  customElements.define("m-slider", MSlider);
+
   const $ = (id) => document.getElementById(id);
   const H = 270;
   const ui = { state: "still", ground: "dark" };
@@ -131,10 +212,10 @@
     ui.state = b.dataset.state;
     document.querySelectorAll("#states button").forEach(x => x.classList.toggle("on", x === b));
   }));
-  document.querySelectorAll("#grounds button").forEach(b => b.addEventListener("click", () => {
-    ui.ground = b.dataset.g;
-    document.querySelectorAll("#grounds button").forEach(x => x.classList.toggle("on", x === b));
-  }));
+  $("groundRow").addEventListener("click", () => {
+    ui.ground = ui.ground === "dark" ? "light" : "dark";
+    $("groundName").textContent = ui.ground === "dark" ? "Chalk on black" : "Black on chalk";
+  });
 
   // The shape from the sliders, then the state moves only the edge: both
   // points grow or shrink in proportion so they keep their balance.
@@ -168,7 +249,6 @@
     $("outPath").setAttribute("d", slabPath(m));
     $("outPath").setAttribute("fill", fill);
     $("outTip").setAttribute("d", m.tip ? toothPath(m) : "");
-    for (const id of sliders) $(id + "O").textContent = id === "w" ? `${(+$(id).value).toFixed(2)}:1` : `${(+$(id).value).toFixed(2)} h`;
     const edge = Math.max(0, H - m.top - m.bottom);
     $("readout").innerHTML = `<span>n <b>${m.n.toFixed(0)}</b></span><span>V <b>${m.top.toFixed(0)}</b></span><span>slot <b>${m.bottom.toFixed(0)}</b></span><span>edge <b>${edge.toFixed(0)}</b></span><span>at h = 270</span>`;
     // Containers follow the edge as a share of the height.
