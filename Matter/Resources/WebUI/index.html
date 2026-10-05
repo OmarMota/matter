@@ -91,6 +91,7 @@
         <div class="menu" id="moreMenu" hidden>
           <label class="switch-row"><span>Send new captures to the Base</span><input type="checkbox" class="switch" id="autoImportCheck"></label>
           <label class="switch-row"><span>Name captures with AI</span><input type="checkbox" class="switch" id="autoNameCheck"></label>
+          <button class="switch-row menu-action" id="aboutBtn"><span>About Matter</span></button>
           <button class="switch-row menu-action" id="setupBtn"><span>Setup &amp; permissions…</span></button>
           <button class="switch-row menu-action" id="reportBtn"><span>Export report…</span></button>
           <button class="switch-row crash-row" id="crashRow" hidden><span></span></button>
@@ -158,6 +159,10 @@
 </div>
 
 <div id="marquee" class="marquee" hidden></div>
+
+<div id="aboutOverlay" class="modal-overlay" hidden>
+  <div class="about-box" id="aboutBox"></div>
+</div>
 
 <div id="toastHost"></div>
 

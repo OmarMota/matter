@@ -192,6 +192,13 @@ final class WallAPI {
     case ("POST", "/api/meetings/settings"):
       if let v: Bool = decode(request.body, key: "suggest") { NotetakerController.shared.suggestsAutomatically = v }
       return .json(MeetingsDTO(NotetakerController.shared))
+    case ("GET", "/api/about"):
+      return .json(await AboutDTO.measure())
+    case ("POST", "/api/about/reveal"):
+      if let path: String = decode(request.body, key: "path"), AboutDTO.revealablePaths().contains(path) {
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+      }
+      return .json(OKDTO())
     case ("POST", "/api/setup/show"):
       MatterSetupWindowController.shared.show()
       return .json(OKDTO())

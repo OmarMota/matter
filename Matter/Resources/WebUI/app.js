@@ -89,6 +89,40 @@ async function loadCrashes() {
   } catch {}
 }
 document.getElementById("crashRow").addEventListener("click", () => api.post("/api/crashes/reveal"));
+// ---------- About ----------
+
+const aboutOverlay = document.getElementById("aboutOverlay");
+async function openAbout() {
+  document.getElementById("moreMenu").hidden = true;
+  const box = document.getElementById("aboutBox");
+  box.innerHTML = `<div class="about-loading"><span class="spinner">${icon("loader-circle")}</span> Measuring…</div>`;
+  aboutOverlay.hidden = false;
+  const a = await api.get("/api/about").catch(() => null);
+  if (!a) { box.innerHTML = `<div class="about-loading">Couldn't read the sizes.</div>`; return; }
+  const max = Math.max(1, ...a.rows.map(r => r.bytes));
+  box.innerHTML = `
+    <div class="about-head">
+      <div><div class="eyebrow">About</div><div class="about-title">Matter</div>
+      <div class="about-meta">Version ${escapeHTML(a.version)} (${escapeHTML(a.build)})<br>${escapeHTML(a.system)}</div></div>
+      <button class="icon-btn" id="aboutClose" data-icon-x>${icon("x")}</button>
+    </div>
+    <div class="about-total"><span class="eyebrow">Space on this Mac</span><span class="about-total-num">${formatBytes(a.total)}</span></div>
+    <div class="about-rows">${a.rows.map(r => `
+      <div class="about-row">
+        <div class="about-row-text"><span class="about-row-label">${escapeHTML(r.label)}</span>
+          <span class="about-row-note">${escapeHTML(r.note || "")}${r.files ? ` · ${r.files.toLocaleString()} ${r.files === 1 ? "file" : "files"}` : ""}</span></div>
+        <div class="about-bar"><div style="width:${Math.max(r.bytes ? 2 : 0, r.bytes / max * 100)}%"></div></div>
+        <span class="about-size">${formatBytes(r.bytes)}</span>
+        <button class="icon-btn" data-reveal="${escapeAttr(r.path)}" title="Show in Finder">${icon("folder-open")}</button>
+      </div>`).join("")}</div>
+    <div class="about-foot">Everything stays on this Mac. Models can be removed from Finder and downloaded again from Setup.</div>`;
+  box.querySelector("#aboutClose").addEventListener("click", () => { aboutOverlay.hidden = true; });
+  box.querySelectorAll("[data-reveal]").forEach(b => b.addEventListener("click", () => api.post("/api/about/reveal", { path: b.dataset.reveal })));
+}
+document.getElementById("aboutBtn").addEventListener("click", openAbout);
+aboutOverlay.addEventListener("click", (e) => { if (e.target === aboutOverlay) aboutOverlay.hidden = true; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !aboutOverlay.hidden) aboutOverlay.hidden = true; });
+
 document.getElementById("setupBtn").addEventListener("click", () => { document.getElementById("moreMenu").hidden = true; api.post("/api/setup/show"); });
 document.getElementById("reportBtn").addEventListener("click", async () => {
   document.getElementById("moreMenu").hidden = true;
@@ -1728,6 +1762,7 @@ function showConfirm(title, message) {
 
 function formatBytes(bytes) {
   if (!bytes) return "0 KB";
+  if (bytes >= 1099511627776) return `${(bytes / 1099511627776).toFixed(1)} TB`;
   if (bytes >= 1073741824) return `${(bytes / 1073741824).toFixed(1)} GB`;
   if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(bytes >= 104857600 ? 0 : 1)} MB`;
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
