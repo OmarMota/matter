@@ -34,6 +34,18 @@ final class CameraStudioState: ObservableObject {
     }
   }
 
+  /// How the person is separated from the room.
+  enum Cutout: String, CaseIterable, Identifiable {
+    case person, screen
+    var id: String { rawValue }
+    var label: String {
+      switch self {
+      case .person: "Person (AI)"
+      case .screen: "Green Screen"
+      }
+    }
+  }
+
   let capture = CameraStudioCapture()
 
   @Published private(set) var cameras: [RecordingCameraDevice] = []
@@ -43,6 +55,10 @@ final class CameraStudioState: ObservableObject {
   @Published var backgroundMode: BackgroundMode { didSet { defaults.set(backgroundMode.rawValue, forKey: Keys.background); applyBackground() } }
   @Published var backgroundColor: NSColor = .init(red: 0.06, green: 0.06, blue: 0.07, alpha: 1) { didSet { applyBackground() } }
   @Published private(set) var backgroundImageURL: URL?
+  @Published var cutout: Cutout { didSet { defaults.set(cutout.rawValue, forKey: Keys.cutout); applyChromaKey() } }
+  @Published var chromaKey: CameraStudioChromaKey { didSet { saveChromaKey(); applyChromaKey() } }
+  /// The next click on the preview picks the screen color.
+  @Published var isPickingKeyColor = false
   @Published var mirrorPreview: Bool { didSet { defaults.set(mirrorPreview, forKey: Keys.mirror) } }
 
   @Published var prompterSpeed: Double { didSet { defaults.set(prompterSpeed, forKey: Keys.speed) } }
@@ -78,6 +94,8 @@ final class CameraStudioState: ObservableObject {
     static let speed = "cameraStudio.prompterSpeed"
     static let fontSize = "cameraStudio.prompterFontSize"
     static let project = "cameraStudio.lastProject"
+    static let cutout = "cameraStudio.cutout"
+    static let chromaKey = "cameraStudio.chromaKey"
   }
 
   init() {
@@ -85,6 +103,8 @@ final class CameraStudioState: ObservableObject {
     microphoneID = defaults.string(forKey: Keys.microphone) ?? RecordingMicrophoneDevice.systemDefaultID
     backgroundMode = BackgroundMode(rawValue: defaults.string(forKey: Keys.background) ?? "") ?? .none
     mirrorPreview = defaults.object(forKey: Keys.mirror) as? Bool ?? true
+    cutout = Cutout(rawValue: defaults.string(forKey: Keys.cutout) ?? "") ?? .person
+    chromaKey = Self.loadChromaKey(defaults)
     prompterSpeed = defaults.object(forKey: Keys.speed) as? Double ?? 40
     prompterFontSize = defaults.object(forKey: Keys.fontSize) as? Double ?? 30
     if FileManager.default.fileExists(atPath: Self.backgroundImageFile.path) { backgroundImageURL = Self.backgroundImageFile }
@@ -113,6 +133,7 @@ final class CameraStudioState: ObservableObject {
       errorMessage = "Matter needs Camera and Microphone access: System Settings → Privacy & Security."
     }
     applyBackground()
+    applyChromaKey()
     restartCapture()
     if document == nil, let last = defaults.string(forKey: Keys.project),
        let url = projects.first(where: { $0.lastPathComponent == last }) {
@@ -187,6 +208,44 @@ final class CameraStudioState: ObservableObject {
     } catch {
       errorMessage = "Couldn't use that image: \(error.localizedDescription)"
     }
+  }
+
+  // MARK: - Green screen
+
+  private func applyChromaKey() {
+    capture.setChromaKey(cutout == .screen ? chromaKey : nil)
+  }
+
+  /// Samples the screen color where the preview was clicked. `point` is
+  /// 0…1 in the preview as shown; mirroring is undone here.
+  func pickKeyColor(at point: CGPoint) {
+    isPickingKeyColor = false
+    let unmirrored = CGPoint(x: mirrorPreview ? 1 - point.x : point.x, y: point.y)
+    capture.sampleColor(at: unmirrored) { [weak self] r, g, b in
+      Task { @MainActor in
+        guard let self else { return }
+        var key = self.chromaKey
+        key.red = r
+        key.green = g
+        key.blue = b
+        self.chromaKey = key
+        if self.cutout != .screen { self.cutout = .screen }
+      }
+    }
+  }
+
+  func resetChromaKey() {
+    chromaKey = CameraStudioChromaKey()
+  }
+
+  private func saveChromaKey() {
+    let k = chromaKey
+    defaults.set([k.red, k.green, k.blue, k.tolerance, k.softness, k.spill], forKey: Keys.chromaKey)
+  }
+
+  private static func loadChromaKey(_ defaults: UserDefaults) -> CameraStudioChromaKey {
+    guard let v = defaults.array(forKey: Keys.chromaKey) as? [Double], v.count == 6 else { return CameraStudioChromaKey() }
+    return CameraStudioChromaKey(red: v[0], green: v[1], blue: v[2], tolerance: v[3], softness: v[4], spill: v[5])
   }
 
   private func applyBackground() {

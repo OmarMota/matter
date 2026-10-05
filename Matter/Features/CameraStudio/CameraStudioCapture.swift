@@ -56,6 +56,11 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
   private var format: CameraStudioFormat = .portrait
   private var background: CameraStudioBackground = .none
   private var backgroundImage: CIImage?
+  /// Green screen cube; nil cuts the person out with Vision instead.
+  private var chromaCube: Data?
+  /// The last cropped frame, before any background work, for picking the
+  /// screen color.
+  private var lastFramed: CIImage?
   private var pool: CVPixelBufferPool?
   private var poolSize: CGSize = .zero
   private var lastLevelTime = CFAbsoluteTimeGetCurrent()
@@ -120,6 +125,30 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
 
   func setFormat(_ format: CameraStudioFormat) {
     lock.withLock { self.format = format }
+  }
+
+  /// Key a green/blue screen instead of segmenting the person; nil goes
+  /// back to the person cutout.
+  func setChromaKey(_ key: CameraStudioChromaKey?) {
+    let cube = key?.cubeData()
+    lock.withLock { chromaCube = cube }
+  }
+
+  /// The average color around a point of the frame (0…1, origin top-left
+  /// as seen in the unmirrored preview), sRGB.
+  func sampleColor(at point: CGPoint, completion: @escaping @Sendable (Double, Double, Double) -> Void) {
+    videoQueue.async { [self] in
+      guard let frame = lock.withLock({ lastFramed }) else { return }
+      let x = point.x * frame.extent.width, y = (1 - point.y) * frame.extent.height
+      let average = CIFilter.areaAverage()
+      average.inputImage = frame
+      average.extent = CGRect(x: x - 8, y: y - 8, width: 16, height: 16).intersection(frame.extent)
+      guard let output = average.outputImage else { return }
+      var pixel = [UInt8](repeating: 0, count: 4)
+      context.render(output, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
+                     format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+      completion(Double(pixel[0]) / 255, Double(pixel[1]) / 255, Double(pixel[2]) / 255)
+    }
   }
 
   func setBackground(_ background: CameraStudioBackground) {
@@ -258,9 +287,12 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
     guard let source = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
     let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
     countFrame()
-    let (format, background, backgroundImage) = lock.withLock { (self.format, self.background, self.backgroundImage) }
+    let (format, background, backgroundImage, cube) = lock.withLock {
+      (self.format, self.background, self.backgroundImage, self.chromaCube)
+    }
 
-    let image = compose(CIImage(cvPixelBuffer: source), format: format, background: background, backgroundImage: backgroundImage)
+    let image = compose(CIImage(cvPixelBuffer: source), format: format, background: background,
+                        backgroundImage: backgroundImage, chromaCube: cube)
     guard let output = makeBuffer(size: format.size) else { return }
     context.render(image, to: output, bounds: CGRect(origin: .zero, size: format.size), colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
 
@@ -292,7 +324,10 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
 
   /// Crop to the format's aspect (centered), scale to its size, then the
   /// background.
-  private func compose(_ input: CIImage, format: CameraStudioFormat, background: CameraStudioBackground, backgroundImage: CIImage?) -> CIImage {
+  private func compose(
+    _ input: CIImage, format: CameraStudioFormat, background: CameraStudioBackground,
+    backgroundImage: CIImage?, chromaCube: Data?
+  ) -> CIImage {
     let extent = input.extent
     var crop = extent
     if extent.width / extent.height > format.aspect {
@@ -306,6 +341,7 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
     let framed = input.cropped(to: crop)
       .transformed(by: CGAffineTransform(translationX: -crop.minX, y: -crop.minY).concatenating(CGAffineTransform(scaleX: scale, y: scale)))
       .cropped(to: CGRect(origin: .zero, size: format.size))
+    lock.withLock { lastFramed = framed }
 
     let fill: CIImage
     switch background {
@@ -323,6 +359,13 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
         translationX: (framed.extent.width - scaled.extent.width) / 2 - scaled.extent.minX,
         y: (framed.extent.height - scaled.extent.height) / 2 - scaled.extent.minY
       )).cropped(to: framed.extent)
+    }
+
+    if let chromaCube {
+      // Blur would only smear the screen itself; behind a keyed screen it
+      // falls back to black.
+      let behind = background == .blur ? CIImage(color: .black).cropped(to: framed.extent) : fill
+      return CameraStudioChromaKey.apply(cube: chromaCube, to: framed).composited(over: behind)
     }
 
     guard let maskImage = personMask(for: framed) else { return framed }
@@ -350,11 +393,28 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
     if let previous = smoothedMask,
        CVPixelBufferGetWidth(previous) == CVPixelBufferGetWidth(raw),
        CVPixelBufferGetHeight(previous) == CVPixelBufferGetHeight(raw) {
+      // Smooth only where the matte is steady: where it changed a lot you
+      // are moving, and the old matte would trail behind as a smear.
+      let current = small
+      let earlier = CIImage(cvPixelBuffer: previous)
       let mix = CIFilter.dissolveTransition()
-      mix.inputImage = CIImage(cvPixelBuffer: previous)
-      mix.targetImage = small
+      mix.inputImage = earlier
+      mix.targetImage = current
       mix.time = 0.65
-      if let blended = mix.outputImage { small = blended.cropped(to: small.extent) }
+      let change = CIFilter.differenceBlendMode()
+      change.inputImage = current
+      change.backgroundImage = earlier
+      let gain = CIFilter.colorMatrix()
+      gain.inputImage = change.outputImage
+      gain.rVector = CIVector(x: 6, y: 0, z: 0, w: 0)
+      gain.gVector = CIVector(x: 6, y: 0, z: 0, w: 0)
+      gain.bVector = CIVector(x: 6, y: 0, z: 0, w: 0)
+      let moving = gain.outputImage?.applyingFilter("CIColorClamp")
+      let pick = CIFilter.blendWithMask()
+      pick.inputImage = current
+      pick.backgroundImage = mix.outputImage
+      pick.maskImage = moving
+      if let blended = pick.outputImage { small = blended.cropped(to: current.extent) }
     }
     if let stored = makeMaskBuffer(width: CVPixelBufferGetWidth(raw), height: CVPixelBufferGetHeight(raw)) {
       context.render(small, to: stored, bounds: small.extent, colorSpace: nil)

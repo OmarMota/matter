@@ -194,6 +194,16 @@ struct CameraStudioView: View {
         }
         Divider()
         Button("Choose Image…") { state.chooseBackgroundImage() }
+        Divider()
+        Section("Cut Out With") {
+          ForEach(CameraStudioState.Cutout.allCases) { cutout in
+            Button {
+              state.cutout = cutout
+            } label: {
+              if cutout == state.cutout { Label(cutout.label, systemImage: "checkmark") } else { Text(cutout.label) }
+            }
+          }
+        }
       } label: {
         pillLabel(symbol: "person.crop.rectangle", text: "Background: \(state.backgroundMode.label)")
       }
@@ -267,6 +277,18 @@ struct CameraStudioView: View {
         CameraStudioPreview(layer: state.capture.previewLayer)
           .scaleEffect(x: state.mirrorPreview ? -1 : 1, y: 1)
           .frame(width: frame.width, height: frame.height)
+          .overlay {
+            if state.isPickingKeyColor {
+              Color.white.opacity(0.001)
+                .onTapGesture { location in
+                  state.pickKeyColor(at: CGPoint(x: location.x / frame.width, y: location.y / frame.height))
+                }
+                .onHover { inside in if inside { NSCursor.crosshair.push() } else { NSCursor.pop() } }
+                .overlay(alignment: .top) {
+                  badge(dot: nil, text: "Click the screen behind you").padding(.top, 16).allowsHitTesting(false)
+                }
+            }
+          }
           .background(Color.black)
           .overlay(Rectangle().strokeBorder(isRecording ? Color.red.opacity(0.8) : Umbra.hairline, lineWidth: 1).padding(-1))
         if case .countdown(let n) = state.phase {
@@ -365,6 +387,10 @@ struct CameraStudioView: View {
         .padding(.bottom, 12)
       }
 
+      if state.cutout == .screen {
+        Rectangle().fill(Umbra.hairline).frame(height: 1)
+        greenScreenControls
+      }
       Rectangle().fill(Umbra.hairline).frame(height: 1)
       prompterControls
     }
@@ -387,6 +413,39 @@ struct CameraStudioView: View {
         .toggleStyle(.checkbox).font(.system(size: 11.5)).foregroundStyle(Umbra.ink60)
     }
     .padding(14)
+  }
+
+  private var greenScreenControls: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 8) {
+        Text("GREEN SCREEN").font(Umbra.mono).tracking(1).foregroundStyle(Umbra.ink40)
+        Spacer()
+        Circle()
+          .fill(Color(red: state.chromaKey.red, green: state.chromaKey.green, blue: state.chromaKey.blue))
+          .frame(width: 14, height: 14)
+          .overlay(Circle().strokeBorder(Umbra.control))
+          .help("The screen color being removed")
+        Button(state.isPickingKeyColor ? "Cancel" : "Pick Color") { state.isPickingKeyColor.toggle() }
+          .buttonStyle(.plain).font(.system(size: 11.5, weight: .medium))
+          .foregroundStyle(state.isPickingKeyColor ? Umbra.accent : Umbra.ink60)
+          .help("Then click the screen in the preview")
+        Button("Reset") { state.resetChromaKey() }
+          .buttonStyle(.plain).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Umbra.ink60)
+      }
+      sliderRow("Range", value: keyBinding(\.tolerance, scale: 100), range: 10...90)
+      sliderRow("Edge", value: keyBinding(\.softness, scale: 100), range: 5...60)
+      sliderRow("Spill", value: keyBinding(\.spill, scale: 100), range: 0...100)
+      Text("Range removes more of the screen; Edge softens the cut; Spill takes the green cast off skin and hair.")
+        .font(.system(size: 11)).foregroundStyle(Umbra.ink40).fixedSize(horizontal: false, vertical: true)
+    }
+    .padding(14)
+  }
+
+  private func keyBinding(_ path: WritableKeyPath<CameraStudioChromaKey, Double>, scale: Double) -> Binding<Double> {
+    Binding(
+      get: { state.chromaKey[keyPath: path] * scale },
+      set: { state.chromaKey[keyPath: path] = $0 / scale }
+    )
   }
 
   private func sliderRow(_ label: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
