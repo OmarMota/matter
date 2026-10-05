@@ -114,6 +114,12 @@ struct ShortcutConfig: Equatable, Codable {
     modifiers: UInt32(cmdKey | shiftKey)
   )
 
+  /// Option + Cmd + V
+  static let defaultClipboardHistory = ShortcutConfig(
+    keyCode: UInt32(kVK_ANSI_V),
+    modifiers: UInt32(optionKey | cmdKey)
+  )
+
   var displayString: String {
     var parts: [String] = []
 
@@ -483,6 +489,7 @@ enum GlobalShortcutKind: String, CaseIterable, Codable {
   case smartElement
   case objectCutout
   case history
+  case clipboardHistory
 
   var isSystemConflictRelevant: Bool {
     switch self {
@@ -535,6 +542,8 @@ extension GlobalShortcutKind {
       return L10n.Actions.captureSubject
     case .history:
       return L10n.Actions.openHistory
+    case .clipboardHistory:
+      return "Paste from Clipboard History"
     }
   }
 }
@@ -562,6 +571,7 @@ enum ShortcutAction {
   case openVideoEditor
   case openShortcutList
   case openHistory
+  case openClipboardHistory
 }
 
 /// Protocol for handling shortcut events
@@ -595,6 +605,7 @@ final class KeyboardShortcutManager {
   private(set) var smartElementShortcut: ShortcutConfig
   private(set) var objectCutoutShortcut: ShortcutConfig
   private(set) var historyShortcut: ShortcutConfig
+  private(set) var clipboardHistoryShortcut: ShortcutConfig
   private(set) var activeWindowShortcut: ShortcutConfig
   private(set) var togglePenRecordingShortcut: ShortcutConfig
   private(set) var restartRecordingShortcut: ShortcutConfig
@@ -655,6 +666,7 @@ final class KeyboardShortcutManager {
   private var smartElementHotkeyRef: EventHotKeyRef?
   private var objectCutoutHotkeyRef: EventHotKeyRef?
   private var historyHotkeyRef: EventHotKeyRef?
+  private var clipboardHistoryHotkeyRef: EventHotKeyRef?
   private var activeWindowHotkeyRef: EventHotKeyRef?
   private var togglePenRecordingHotkeyRef: EventHotKeyRef?
   private var restartRecordingHotkeyRef: EventHotKeyRef?
@@ -678,6 +690,7 @@ final class KeyboardShortcutManager {
   private let objectCutoutHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4639), id: 9)  // "ZSF9"
   private let shortcutListHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4641), id: 10)  // "ZSFA"
   private let historyHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4642), id: 11)  // "ZSFB"
+  private let clipboardHistoryHotkeyID = EventHotKeyID(signature: OSType(0x5A53_464E), id: 23)  // "ZSFN"
   private let applicationCaptureHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4643), id: 12)  // "ZSFC"
   private let applicationRecordingHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4644), id: 13)  // "ZSFD"
   private let areaAnnotateHotkeyID = EventHotKeyID(signature: OSType(0x5A53_4645), id: 14)  // "ZSFE"
@@ -707,6 +720,7 @@ final class KeyboardShortcutManager {
   private let smartElementShortcutKey = PreferencesKeys.smartElementShortcut
   private let objectCutoutShortcutKey = "objectCutoutShortcut"
   private let historyShortcutKey = "historyShortcut"
+  private let clipboardHistoryShortcutKey = "clipboardHistoryShortcut"
   private let activeWindowShortcutKey = "activeWindowShortcut"
   private let togglePenRecordingShortcutKey = "togglePenRecordingShortcut"
   private let restartRecordingShortcutKey = "restartRecordingShortcut"
@@ -731,6 +745,7 @@ final class KeyboardShortcutManager {
     smartElementShortcut = .defaultSmartElement
     objectCutoutShortcut = .defaultObjectCutout
     historyShortcut = .defaultHistory
+    clipboardHistoryShortcut = .defaultClipboardHistory
     activeWindowShortcut = .defaultActiveWindowCapture
     togglePenRecordingShortcut = ShortcutConfig(keyCode: 0, modifiers: 0)
     restartRecordingShortcut = ShortcutConfig(keyCode: 0, modifiers: 0)
@@ -854,6 +869,7 @@ final class KeyboardShortcutManager {
     case .smartElement: return smartElementShortcut
     case .objectCutout: return objectCutoutShortcut
     case .history: return historyShortcut
+    case .clipboardHistory: return clipboardHistoryShortcut
     }
   }
 
@@ -1071,6 +1087,17 @@ final class KeyboardShortcutManager {
     }
   }
 
+  /// Update clipboard history shortcut
+  func setClipboardHistoryShortcut(_ config: ShortcutConfig?) {
+    mutateShortcutRegistration {
+      setShortcut(config, for: .clipboardHistory) {
+        clipboardHistoryShortcut = $0
+      }
+      saveShortcuts()
+      saveClearedShortcuts()
+    }
+  }
+
   /// Update history shortcut
   func setHistoryShortcut(_ config: ShortcutConfig?) {
     mutateShortcutRegistration {
@@ -1166,6 +1193,9 @@ final class KeyboardShortcutManager {
     if let historyData = try? encoder.encode(historyShortcut) {
       UserDefaults.standard.set(historyData, forKey: historyShortcutKey)
     }
+    if let clipboardData = try? encoder.encode(clipboardHistoryShortcut) {
+      UserDefaults.standard.set(clipboardData, forKey: clipboardHistoryShortcutKey)
+    }
   }
 
   private func loadShortcuts() {
@@ -1259,6 +1289,11 @@ final class KeyboardShortcutManager {
       let config = try? decoder.decode(ShortcutConfig.self, from: historyData)
     {
       historyShortcut = config
+    }
+    if let clipboardData = UserDefaults.standard.data(forKey: clipboardHistoryShortcutKey),
+      let config = try? decoder.decode(ShortcutConfig.self, from: clipboardData)
+    {
+      clipboardHistoryShortcut = config
     }
     if let activeWindowData = UserDefaults.standard.data(forKey: activeWindowShortcutKey),
       let config = try? decoder.decode(ShortcutConfig.self, from: activeWindowData)
@@ -1440,6 +1475,9 @@ final class KeyboardShortcutManager {
     case historyHotkeyID.id:
       actionName = "history"
       action = .openHistory
+    case clipboardHistoryHotkeyID.id:
+      actionName = "clipboard-history"
+      action = .openClipboardHistory
     default:
       return
     }
@@ -1584,6 +1622,12 @@ final class KeyboardShortcutManager {
       config: shortcut(for: .history),
       hotkeyID: historyHotkeyID,
       ref: &historyHotkeyRef
+    )
+    registerShortcutIfNeeded(
+      kind: .clipboardHistory,
+      config: shortcut(for: .clipboardHistory),
+      hotkeyID: clipboardHistoryHotkeyID,
+      ref: &clipboardHistoryHotkeyRef
     )
 
     logRegistrationAudit()
@@ -1845,6 +1889,10 @@ final class KeyboardShortcutManager {
     if let ref = historyHotkeyRef {
       UnregisterEventHotKey(ref)
       historyHotkeyRef = nil
+    }
+    if let ref = clipboardHistoryHotkeyRef {
+      UnregisterEventHotKey(ref)
+      clipboardHistoryHotkeyRef = nil
     }
   }
 

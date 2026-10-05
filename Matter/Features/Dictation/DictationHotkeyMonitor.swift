@@ -17,7 +17,9 @@ final class DictationHotkeyMonitor {
   var onStart: () -> Void = {}
   var onLock: () -> Void = {}
   var onFinish: () -> Void = {}
-  var onCancel: () -> Void = {}
+  /// `byUser` is true for Esc (worth a "Cancelled"), false when another key
+  /// pressed with Ctrl turned out to be a shortcut (stay quiet).
+  var onCancel: (_ byUser: Bool) -> Void = { _ in }
 
   private static let holdThreshold: TimeInterval = 0.2
   private static let doubleTapWindow: TimeInterval = 0.4
@@ -86,10 +88,12 @@ final class DictationHotkeyMonitor {
         contaminate()
       }
     case .keyDown:
-      if locked, event.keyCode == 53 { // Esc
+      if event.keyCode == 53, locked || started { // Esc, hands-free or while holding Ctrl
         locked = false
         started = false
-        onCancel()
+        isSecondPress = false
+        contaminated = true
+        onCancel(true)
       } else if ctrlDown {
         contaminate()
       }
@@ -163,7 +167,7 @@ final class DictationHotkeyMonitor {
     if started, !locked {
       started = false
       isSecondPress = false
-      onCancel()
+      onCancel(false)
     }
   }
 }

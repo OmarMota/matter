@@ -10,11 +10,11 @@ import AppKit
 
 /// Remembers the display a floating panel was placed on.
 ///
-/// The panel is positioned once when it appears, so every later reposition
-/// (corner preference, resize, slide-out) must resolve against the *same*
-/// screen — re-reading the cursor there would teleport a visible panel as soon
-/// as the user moved the mouse to another display. Only a new capture re-anchors
-/// it, via `anchor(to:)`.
+/// Every reposition (corner preference, resize, slide-out) resolves against
+/// the anchored screen, not the cursor, so the panel never teleports mid
+/// animation. It moves only on purpose: a new capture, or the controller's
+/// pointer follow (which skips while a mouse button is down, so dragging a
+/// capture to the other display doesn't pull the panel along).
 struct QuickAccessScreenAnchor {
 
   private(set) var displayID: CGDirectDisplayID?

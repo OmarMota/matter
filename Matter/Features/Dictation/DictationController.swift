@@ -4,8 +4,9 @@
 //
 //  Push-to-talk dictation, end to end and on device:
 //  Ctrl (hold or double-tap) → microphone → Whisper → local clean-up in the
-//  speaker's style → pasted into the focused text field and left on the
-//  clipboard → kept in the history shown in the Wall.
+//  speaker's style → pasted into the focused text field (what you had copied
+//  comes back to the clipboard; if the paste didn't land, the text stays
+//  there instead) → kept in the history shown in the Wall.
 //
 
 import AppKit
@@ -77,7 +78,7 @@ final class DictationController {
     hotkeys.onStart = { [weak self] in self?.begin() }
     hotkeys.onLock = { [weak self] in self?.hud.model.locked = true }
     hotkeys.onFinish = { [weak self] in self?.finish() }
-    hotkeys.onCancel = { [weak self] in self?.cancel() }
+    hotkeys.onCancel = { [weak self] byUser in self?.cancel(byUser: byUser) }
     hud.model.onStartHandsFree = { [weak self] in self?.beginHandsFree() }
     hud.model.onStop = { [weak self] in
       self?.hotkeys.endLockedSession()
@@ -194,11 +195,16 @@ final class DictationController {
     hud.show(.listening)
   }
 
-  private func cancel() {
+  private func cancel(byUser: Bool) {
     guard isRecording else { return }
     _ = recorder.stop()
     isRecording = false
-    hud.hide()
+    if byUser {
+      hud.model.locked = false
+      hud.show(.message("Cancelled"), autoHideAfter: 1.2)
+    } else {
+      hud.hide()
+    }
   }
 
   private func finish() {
@@ -250,7 +256,7 @@ final class DictationController {
         }
       }
 
-      let result = DictationInserter.deliver(text)
+      let result = await DictationInserter.deliver(text)
       history.add(DictationEntry(
         id: id, date: Date(), raw: raw, text: text,
         refined: refined, edited: false, inserted: result.inserted,

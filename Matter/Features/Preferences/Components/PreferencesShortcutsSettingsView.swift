@@ -31,6 +31,7 @@ struct ShortcutsSettingsView: View {
   @State private var videoEditorShortcut: ShortcutConfig?
   @State private var shortcutListShortcut: ShortcutConfig?
   @State private var historyShortcut: ShortcutConfig?
+  @State private var clipboardHistoryShortcut: ShortcutConfig?
   @State private var openEditorShortcut: ShortcutConfig?
   @State private var openEditorShortcutEnabled: Bool
   @State private var copyAndCloseShortcut: ShortcutConfig?
@@ -89,6 +90,7 @@ struct ShortcutsSettingsView: View {
     _videoEditorShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .videoEditor))
     _shortcutListShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .shortcutList))
     _historyShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .history))
+    _clipboardHistoryShortcut = State(initialValue: KeyboardShortcutManager.shared.shortcut(for: .clipboardHistory))
     _openEditorShortcut = State(initialValue: QuickAccessManager.shared.openEditorShortcut)
     _openEditorShortcutEnabled = State(initialValue: QuickAccessManager.shared.openEditorShortcutEnabled)
     _copyAndCloseShortcut = State(initialValue: AnnotateShortcutManager.shared.copyAndCloseShortcut)
@@ -580,6 +582,17 @@ struct ShortcutsSettingsView: View {
           )
 
           ShortcutRecorderView(
+            label: "Paste from Clipboard History",
+            icon: "doc.on.clipboard",
+            description: "The last things you copied: pick one to paste it where you are.",
+            shortcut: $clipboardHistoryShortcut,
+            defaultShortcut: .defaultClipboardHistory,
+            isEnabled: globalEnabledBinding(for: .clipboardHistory),
+            validationIssue: globalValidationIssues[.clipboardHistory],
+            onShortcutChanged: { handleGlobalShortcutChange($0, for: .clipboardHistory) }
+          )
+
+          ShortcutRecorderView(
             label: L10n.PreferencesHistory.toggleModeShortcutTitle,
             icon: "arrow.left.and.right",
             description: L10n.PreferencesHistory.toggleModeShortcutDescription,
@@ -873,6 +886,11 @@ struct ShortcutsSettingsView: View {
     manager.setShortcutEnabled(true, for: .history)
     globalValidationIssues.removeValue(forKey: .history)
     manager.setHistoryShortcut(.defaultHistory)
+    clipboardHistoryShortcut = .defaultClipboardHistory
+    globalShortcutEnabled[.clipboardHistory] = true
+    manager.setShortcutEnabled(true, for: .clipboardHistory)
+    globalValidationIssues.removeValue(forKey: .clipboardHistory)
+    manager.setClipboardHistoryShortcut(.defaultClipboardHistory)
 
     HistoryFloatingManager.shared.resetToggleModeShortcut()
 
@@ -1087,6 +1105,9 @@ struct ShortcutsSettingsView: View {
       case .history:
         historyShortcut = config
         manager.setHistoryShortcut(config)
+      case .clipboardHistory:
+        clipboardHistoryShortcut = config
+        manager.setClipboardHistoryShortcut(config)
       }
 
       if kind.isSystemConflictRelevant {

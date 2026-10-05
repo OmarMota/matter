@@ -2,8 +2,10 @@
 //  DictationHUD.swift
 //  Matter
 //
-//  The dictation widget. At rest it is a small pill parked where you left it
-//  (bottom left by default): drag it to any edge, click it to start a
+//  The dictation widget. At rest it is a small pill parked on an edge of the
+//  screen you are working on (left by default): drag it to any of the four
+//  edges and along it — on the left and right edges it stands upright —
+//  and it follows the pointer from screen to screen. Click it to start a
 //  hands-free dictation. While listening it grows into a black pill with a
 //  live level meter and a green ring that breathes with your voice.
 //  It never takes focus — the text field you were in stays the paste target —
@@ -33,6 +35,8 @@ final class DictationHUDModel: ObservableObject {
   @Published var startedAt = Date()
   @Published var hovering = false
   @Published var meetingStartedAt = Date()
+  /// Parked on the left or right edge: the pill stands upright.
+  @Published var vertical = false
   var onStop: () -> Void = {}
   var onAcceptMeeting: () -> Void = {}
   var onDismissMeeting: () -> Void = {}
@@ -48,9 +52,49 @@ final class DictationHUDController {
   private var hideWork: DispatchWorkItem?
   private var sizeObservation: AnyCancellable?
   private var dragOffset: CGPoint?
+  private var placement: Placement
+  private var screenID: CGDirectDisplayID?
+  private var followTimer: Timer?
 
-  private static let positionKey = "dictation.hud.position"
+  private static let placementKey = "dictation.hud.placement"
+  private static let legacyPositionKey = "dictation.hud.position"
   private static let margin: CGFloat = 16
+
+  /// An edge and where along it (0 = left/bottom end, 1 = right/top end).
+  /// Relative, so the same spot works on every screen.
+  struct Placement: Equatable {
+    enum Edge: String { case left, right, top, bottom }
+    var edge: Edge
+    var fraction: CGFloat
+
+    var isVertical: Bool { edge == .left || edge == .right }
+
+    var stored: String { "\(edge.rawValue):\(fraction)" }
+
+    init(edge: Edge, fraction: CGFloat) {
+      self.edge = edge
+      self.fraction = min(1, max(0, fraction))
+    }
+
+    init?(stored: String) {
+      let parts = stored.split(separator: ":")
+      guard parts.count == 2, let edge = Edge(rawValue: String(parts[0])), let f = Double(parts[1]) else { return nil }
+      self.init(edge: edge, fraction: f)
+    }
+
+    /// The nearest edge of `frame` to `point`, and where along it.
+    init(nearest point: CGPoint, in frame: CGRect) {
+      let distances: [(Edge, CGFloat)] = [
+        (.left, point.x - frame.minX), (.right, frame.maxX - point.x),
+        (.bottom, point.y - frame.minY), (.top, frame.maxY - point.y),
+      ]
+      let edge = distances.min { $0.1 < $1.1 }!.0
+      let along = edge == .left || edge == .right
+        ? (point.y - frame.minY) / frame.height
+        : (point.x - frame.minX) / frame.width
+      self.init(edge: edge, fraction: along)
+    }
+  }
 
   /// The resting pill stays on screen between dictations.
   var showsWhenIdle = true {
@@ -69,7 +113,14 @@ final class DictationHUDController {
   }
 
   init() {
+    placement = Self.loadPlacement()
+    model.vertical = placement.isVertical
     model.onDrag = { [weak self] ended in self?.drag(ended: ended) }
+    // Follow the pointer to another screen. Two cheap checks a second;
+    // nothing runs per mouse move.
+    followTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated { self?.followPointer() }
+    }
   }
 
   func show(_ phase: DictationHUDModel.Phase, autoHideAfter seconds: TimeInterval? = nil) {
@@ -152,6 +203,7 @@ final class DictationHUDController {
     sizeObservation = model.$phase.removeDuplicates().map { _ in () }
       .merge(with: model.$locked.removeDuplicates().map { _ in () })
       .merge(with: model.$hovering.removeDuplicates().map { _ in () })
+      .merge(with: model.$vertical.removeDuplicates().map { _ in () })
       .receive(on: DispatchQueue.main)
       .sink { [weak self] _ in
         guard let self, let panel = self.panel, self.dragOffset == nil else { return }
@@ -160,61 +212,86 @@ final class DictationHUDController {
     return panel
   }
 
-  /// Where the pill sits: a point on an edge, stored in global coordinates.
-  /// The pill grows away from the edge it is parked on.
-  private func layout(_ panel: NSPanel) {
-    guard let content = panel.contentView else { return }
-    let size = content.fittingSize
-    let anchor = storedAnchor()
-    guard let screen = NSScreen.screens.first(where: { $0.frame.contains(anchor) }) ?? NSScreen.main else { return }
-    let frame = screen.visibleFrame
+  /// The screen under the pointer: the one you are working on.
+  private static func pointerScreen() -> NSScreen? {
+    let mouse = NSEvent.mouseLocation
+    return NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
+  }
 
-    var origin = CGPoint(x: anchor.x - size.width / 2, y: anchor.y - size.height / 2)
-    if anchor.x <= frame.minX + Self.margin * 2 + 30 { origin.x = frame.minX + Self.margin }
-    if anchor.x >= frame.maxX - Self.margin * 2 - 30 { origin.x = frame.maxX - Self.margin - size.width }
-    if anchor.y <= frame.minY + Self.margin * 2 + 10 { origin.y = frame.minY + Self.margin }
-    if anchor.y >= frame.maxY - Self.margin * 2 - 10 { origin.y = frame.maxY - Self.margin - size.height }
+  private static func displayID(_ screen: NSScreen) -> CGDirectDisplayID? {
+    screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+  }
+
+  private func followPointer() {
+    guard let panel, panel.isVisible, dragOffset == nil,
+          let screen = Self.pointerScreen(), Self.displayID(screen) != screenID else { return }
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = 0.2
+      layout(panel)
+    }
+  }
+
+  /// Parks the pill on its edge of the pointer's screen, at its spot along
+  /// that edge. It grows away from the edge.
+  private func layout(_ panel: NSPanel) {
+    guard let content = panel.contentView, let screen = Self.pointerScreen() else { return }
+    screenID = Self.displayID(screen)
+    let size = content.fittingSize
+    let frame = screen.visibleFrame
+    let along = placement.fraction
+
+    var origin: CGPoint
+    switch placement.edge {
+    case .left:
+      origin = CGPoint(x: frame.minX + Self.margin, y: frame.minY + along * frame.height - size.height / 2)
+    case .right:
+      origin = CGPoint(x: frame.maxX - Self.margin - size.width, y: frame.minY + along * frame.height - size.height / 2)
+    case .top:
+      origin = CGPoint(x: frame.minX + along * frame.width - size.width / 2, y: frame.maxY - Self.margin - size.height)
+    case .bottom:
+      origin = CGPoint(x: frame.minX + along * frame.width - size.width / 2, y: frame.minY + Self.margin)
+    }
     origin.x = min(max(origin.x, frame.minX + 4), frame.maxX - size.width - 4)
     origin.y = min(max(origin.y, frame.minY + 4), frame.maxY - size.height - 4)
     panel.setFrame(NSRect(origin: origin, size: size), display: true)
   }
 
-  private func storedAnchor() -> CGPoint {
-    if let raw = UserDefaults.standard.string(forKey: Self.positionKey) {
+  private static func loadPlacement() -> Placement {
+    let defaults = UserDefaults.standard
+    if let raw = defaults.string(forKey: placementKey), let placement = Placement(stored: raw) { return placement }
+    // The older absolute position: keep its edge and spot.
+    if let raw = defaults.string(forKey: legacyPositionKey) {
       let parts = raw.split(separator: ",").compactMap { Double($0) }
       if parts.count == 2 {
         let point = CGPoint(x: parts[0], y: parts[1])
-        if NSScreen.screens.contains(where: { $0.frame.contains(point) }) { return point }
+        if let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) {
+          return Placement(nearest: point, in: screen.visibleFrame)
+        }
       }
     }
     // Left edge, halfway up: within reach, out of the way.
-    let frame = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
-    return CGPoint(x: frame.minX + Self.margin, y: frame.midY)
+    return Placement(edge: .left, fraction: 0.5)
   }
 
-  /// Follows the pointer; on release, snaps to the nearest edge when close.
+  /// Follows the pointer; the pill stands upright as soon as the nearest
+  /// edge is a side one. On release it parks on that edge, where you let go.
   private func drag(ended: Bool) {
     guard let panel else { return }
     let mouse = NSEvent.mouseLocation
     if dragOffset == nil {
-      dragOffset = CGPoint(x: mouse.x - panel.frame.minX, y: mouse.y - panel.frame.minY)
+      dragOffset = CGPoint(x: mouse.x - panel.frame.midX, y: mouse.y - panel.frame.midY)
     }
-    guard let offset = dragOffset else { return }
-    var frame = panel.frame
-    frame.origin = CGPoint(x: mouse.x - offset.x, y: mouse.y - offset.y)
-    panel.setFrame(frame, display: true)
+    guard let offset = dragOffset, let screen = Self.pointerScreen() else { return }
+    let center = CGPoint(x: mouse.x - offset.x, y: mouse.y - offset.y)
+    let target = Placement(nearest: center, in: screen.visibleFrame)
+    if model.vertical != target.isVertical { model.vertical = target.isVertical }
+    let size = panel.contentView?.fittingSize ?? panel.frame.size
+    panel.setFrame(NSRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height), display: true)
     guard ended else { return }
     dragOffset = nil
 
-    let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
-    guard let visible = screen?.visibleFrame else { return }
-    var anchor = CGPoint(x: frame.midX, y: frame.midY)
-    let snap: CGFloat = 60
-    if frame.minX - visible.minX < snap { anchor.x = visible.minX + Self.margin }
-    if visible.maxX - frame.maxX < snap { anchor.x = visible.maxX - Self.margin }
-    if frame.minY - visible.minY < snap { anchor.y = visible.minY + Self.margin }
-    if visible.maxY - frame.maxY < snap { anchor.y = visible.maxY - Self.margin }
-    UserDefaults.standard.set("\(anchor.x),\(anchor.y)", forKey: Self.positionKey)
+    placement = target
+    UserDefaults.standard.set(target.stored, forKey: Self.placementKey)
     NSAnimationContext.runAnimationGroup { context in
       context.duration = 0.18
       layout(panel)
@@ -230,13 +307,27 @@ struct DictationHUDView: View {
   @ObservedObject var model: DictationHUDModel
   private var hovering: Bool { model.hovering }
 
+  /// Upright on a side edge, for the states without a sentence to read;
+  /// results and messages always lie flat, growing in from the edge.
+  private var upright: Bool {
+    guard model.vertical else { return false }
+    switch model.phase {
+    case .idle, .listening, .transcribing, .refining, .meeting: return true
+    default: return false
+    }
+  }
+
   var body: some View {
     Group {
-      switch model.phase {
-      case .idle: idlePill
-      case .meetingSuggestion(let app): suggestionPill(app)
-      case .meeting: meetingPill
-      default: activePill
+      if upright {
+        uprightPill
+      } else {
+        switch model.phase {
+        case .idle: idlePill
+        case .meetingSuggestion(let app): suggestionPill(app)
+        case .meeting: meetingPill
+        default: activePill
+        }
       }
     }
     .padding(6) // room for the glow
@@ -267,6 +358,63 @@ struct DictationHUDView: View {
     }
     .gesture(dragGesture.exclusively(before: TapGesture().onEnded { model.onStartHandsFree() }))
     .help("Hold Ctrl to dictate · click for hands-free · drag to move")
+  }
+
+  /// The pill standing on a side edge: icon or meter on top, then time,
+  /// then stop — 40 points wide, like the flat pill is tall.
+  private var uprightPill: some View {
+    VStack(spacing: 8) {
+      switch model.phase {
+      case .idle:
+        Image(systemName: "mic.fill")
+          .font(.system(size: 13, weight: .medium))
+          .foregroundStyle(.white.opacity(hovering ? 1 : 0.75))
+        Text("Ctrl")
+          .font(.system(size: 10, design: .monospaced))
+          .foregroundStyle(.white.opacity(hovering ? 0.85 : 0.5))
+      case .meeting:
+        Circle().fill(listeningGreen).frame(width: 8, height: 8)
+        ElapsedTime(since: model.meetingStartedAt)
+        stopButton(model.onStopMeeting, help: "Stop and write the notes")
+      case .transcribing, .refining:
+        ProgressView().controlSize(.small).tint(.white)
+      default:
+        LevelMeter(level: model.level).frame(width: 26, height: 18)
+        ElapsedTime(since: model.startedAt)
+        if model.locked { stopButton(model.onStop, help: "Stop dictation") }
+      }
+    }
+    .padding(.vertical, 12)
+    .frame(width: 40)
+    .foregroundStyle(.white)
+    .background(Capsule().fill(Color.black.opacity(model.phase == .idle && !hovering ? 0.72 : 0.88)))
+    .overlay {
+      if model.phase == .meeting {
+        Capsule().strokeBorder(listeningGreen.opacity(0.45), lineWidth: 1)
+      } else {
+        ring
+      }
+    }
+    .contentShape(Capsule())
+    .onHover { inside in
+      if model.hovering != inside { model.hovering = inside }
+    }
+    .gesture(dragGesture.exclusively(before: TapGesture().onEnded {
+      if model.phase == .idle { model.onStartHandsFree() }
+    }))
+    .help(model.phase == .idle ? "Hold Ctrl to dictate · click for hands-free · drag to move" : "")
+  }
+
+  private func stopButton(_ action: @escaping () -> Void, help: String) -> some View {
+    Button(action: action) {
+      RoundedRectangle(cornerRadius: 2.5)
+        .fill(.black)
+        .frame(width: 9, height: 9)
+        .frame(width: 24, height: 24)
+        .background(Circle().fill(.white))
+    }
+    .buttonStyle(.plain)
+    .help(help)
   }
 
   /// A call started: offer to take notes. Never starts on its own.

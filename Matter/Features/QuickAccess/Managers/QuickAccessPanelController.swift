@@ -44,6 +44,8 @@ final class QuickAccessPanelController {
   private var overlayScale: CGFloat = 1
   /// Display the visible panel is pinned to; see `QuickAccessScreenAnchor`.
   private var screenAnchor = QuickAccessScreenAnchor()
+  /// While the panel is up it follows the pointer to another display.
+  private var followTimer: Timer?
   /// Screen the panel is currently positioned against.
   var anchoredScreen: NSScreen { screenAnchor.screen }
   private var isAnimating: Bool { activeTransition != nil }
@@ -92,6 +94,22 @@ final class QuickAccessPanelController {
     }
 
     QuickAccessSound.appear.play(reduceMotion: reduceMotion)
+    startFollowingPointer()
+  }
+
+  /// Two cheap checks a second while the panel is visible: if the pointer
+  /// is on another display, the panel slides in there. Never while a mouse
+  /// button is down, so dragging a capture out to an app on the other
+  /// screen doesn't pull the panel along.
+  private func startFollowingPointer() {
+    followTimer?.invalidate()
+    followTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] timer in
+      MainActor.assumeIsolated {
+        guard let self, self.panel != nil else { timer.invalidate(); return }
+        guard !self.isAnimating, NSEvent.pressedMouseButtons == 0 else { return }
+        self.moveToActiveScreenIfNeeded()
+      }
+    }
   }
 
   /// Re-anchor a visible panel to the display the user is capturing on.
