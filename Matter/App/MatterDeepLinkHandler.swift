@@ -94,6 +94,8 @@ struct MatterDeepLinkHandler {
       StudioWindowController.shared.show(url: url)
     case .openCameraStudio:
       CameraStudioWindowController.shared.show()
+    case .openSoundStudio:
+      SoundStudioWindowController.shared.show()
     case .openHistory:
       HistoryFloatingManager.shared.toggle()
     case .showShortcuts:
@@ -131,6 +133,7 @@ enum MatterDeepLinkAction: Equatable {
   case openBase
   case openStudio(URL?)
   case openCameraStudio
+  case openSoundStudio
   case openHistory
   case showShortcuts
   case openSettings(PreferencesTab?)
@@ -187,6 +190,8 @@ enum MatterDeepLinkAction: Equatable {
       self = .openStudio(components?.queryItems?.first { $0.name == "url" }?.value.flatMap(StudioState.url(from:)))
     case "camera-studio", "open/camera-studio", "teleprompter":
       self = .openCameraStudio
+    case "sound-studio", "open/sound-studio", "sounds":
+      self = .openSoundStudio
     case "open/history", "history", "capture-history":
       self = .openHistory
     case "show/shortcuts", "shortcuts", "keyboard-shortcuts", "show-shortcuts":
@@ -223,6 +228,7 @@ enum MatterDeepLinkAction: Equatable {
     case .openBase: return "openBase"
     case .openStudio: return "openStudio"
     case .openCameraStudio: return "openCameraStudio"
+    case .openSoundStudio: return "openSoundStudio"
     case .openHistory: return "openHistory"
     case .showShortcuts: return "showShortcuts"
     case .openSettings(let tab): return "openSettings(\(String(describing: tab)))"

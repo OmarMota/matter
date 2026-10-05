@@ -1,0 +1,237 @@
+//
+//  SoundStudioView.swift
+//  Matter
+//
+//  Sound Studio in the brand's hard edges: Matter's sounds on the left, the
+//  take and its five re-interpretations in the middle, the mix on the right.
+//
+
+import SwiftUI
+
+private enum Ink {
+  static let chalk = Color(red: 0.957, green: 0.973, blue: 0.914)
+  static let page = Color(red: 0.039, green: 0.039, blue: 0.039)
+  static let card = Color(red: 0.02, green: 0.02, blue: 0.02)
+  static let rec = Color(red: 1, green: 0.271, blue: 0.227)
+  static func ink(_ a: Double) -> Color { chalk.opacity(a) }
+  static let mono = Font.system(size: 11, design: .monospaced)
+}
+
+struct SoundStudioView: View {
+  @ObservedObject var state: SoundStudioState
+
+  var body: some View {
+    HStack(spacing: 0) {
+      sounds.frame(width: 250)
+      Rectangle().fill(Ink.ink(0.1)).frame(width: 1)
+      center
+      Rectangle().fill(Ink.ink(0.1)).frame(width: 1)
+      mixPanel.frame(width: 300)
+    }
+    .background(Ink.page)
+    .foregroundStyle(Ink.chalk)
+    .preferredColorScheme(.dark)
+    .background(shortcuts)
+  }
+
+  // MARK: - Matter's sounds
+
+  private var sounds: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text("MATTER SOUNDS").font(Ink.mono).tracking(1).foregroundStyle(Ink.ink(0.4))
+        .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 10)
+      ForEach(MatterSound.allCases) { sound in
+        let selected = state.target == sound
+        HStack(spacing: 8) {
+          Button { sound.preview() } label: {
+            Image(systemName: "play.fill").font(.system(size: 9)).frame(width: 22, height: 22)
+              .overlay(Rectangle().strokeBorder(Ink.ink(0.2)))
+          }
+          .buttonStyle(.plain)
+          .help("Play")
+          VStack(alignment: .leading, spacing: 2) {
+            Text(sound.title).font(.system(size: 13, weight: selected ? .medium : .regular))
+            Text(state.customized.contains(sound) ? "YOURS" : "BUILT-IN")
+              .font(.system(size: 9.5, design: .monospaced)).foregroundStyle(Ink.ink(state.customized.contains(sound) ? 0.8 : 0.35))
+          }
+          Spacer()
+          if state.customized.contains(sound) {
+            Button("Reset") { state.reset(sound) }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(Ink.ink(0.5))
+              .help("Back to the built-in sound")
+          }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 9)
+        .background(selected ? Ink.ink(0.08) : .clear)
+        .overlay(alignment: .leading) { if selected { Rectangle().fill(Ink.chalk).frame(width: 2) } }
+        .contentShape(Rectangle())
+        .onTapGesture { state.target = sound }
+      }
+      Spacer()
+      Text("Pick a sound, then make it with your mouth. The middle shows what Matter hears in it.")
+        .font(.system(size: 11.5)).foregroundStyle(Ink.ink(0.4)).padding(16)
+    }
+  }
+
+  // MARK: - Take and variants
+
+  private var center: some View {
+    VStack(alignment: .leading, spacing: 18) {
+      HStack(alignment: .center, spacing: 16) {
+        recordButton
+        VStack(alignment: .leading, spacing: 4) {
+          Text(headline).font(.system(size: 20, weight: .medium))
+          Text(state.analysis?.summary ?? "Up to 4 seconds. Silence is cut for you.")
+            .font(Ink.mono).foregroundStyle(Ink.ink(0.5))
+        }
+        Spacer()
+        if !state.take.isEmpty {
+          Button("Play take") { state.playTake() }.buttonStyle(HardButton())
+        }
+      }
+
+      ZStack(alignment: .leading) {
+        Rectangle().fill(Ink.card)
+        if state.phase == .recording {
+          Rectangle().fill(Ink.rec.opacity(0.85)).frame(width: max(2, CGFloat(state.level) * 400), height: 6)
+            .frame(maxHeight: .infinity).padding(.horizontal, 12)
+        } else {
+          Waveform(samples: state.take, color: Ink.ink(0.55)).padding(12)
+        }
+      }
+      .frame(height: 110)
+      .overlay(Rectangle().strokeBorder(Ink.ink(0.1)))
+
+      Text("RE-INTERPRETED").font(Ink.mono).tracking(1).foregroundStyle(Ink.ink(0.4))
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+        ForEach(SoundDSP.Variant.allCases) { v in
+          let selected = state.variant == v
+          VStack(alignment: .leading, spacing: 8) {
+            Waveform(samples: state.rendered[v] ?? [], color: selected ? Ink.chalk : Ink.ink(0.45)).frame(height: 44)
+            Text(v.title).font(.system(size: 14, weight: .medium))
+            Text(v.detail).font(.system(size: 11.5)).foregroundStyle(Ink.ink(0.5)).lineLimit(2)
+          }
+          .padding(12)
+          .background(selected ? Ink.ink(0.08) : Ink.card)
+          .overlay(Rectangle().strokeBorder(selected ? Ink.ink(0.6) : Ink.ink(0.1)))
+          .contentShape(Rectangle())
+          .onTapGesture { if state.variant == v { state.play() } else { state.variant = v } }
+          .opacity(state.rendered.isEmpty ? 0.4 : 1)
+          .disabled(state.rendered.isEmpty)
+        }
+      }
+      Spacer()
+      if let message = state.message {
+        Text(message).font(.system(size: 12.5)).foregroundStyle(Ink.ink(0.7))
+      }
+      Text("⌘R RECORD · SPACE PLAY · ⌘↩ USE FOR “\(state.target.title.uppercased())”")
+        .font(Ink.mono).foregroundStyle(Ink.ink(0.35))
+    }
+    .padding(20)
+  }
+
+  private var headline: String {
+    switch state.phase {
+    case .recording: "Listening… click again to stop"
+    case .processing: "Reading your sound…"
+    case .idle: state.take.isEmpty ? "Make the sound for “\(state.target.title)”" : "Pick the one that works"
+    }
+  }
+
+  private var recordButton: some View {
+    Button { state.toggleRecording() } label: {
+      ZStack {
+        Rectangle().fill(state.phase == .recording ? Ink.rec : Ink.chalk)
+        if state.phase == .recording {
+          Rectangle().fill(.white).frame(width: 14, height: 14)
+        } else {
+          Rectangle().fill(Ink.rec).frame(width: 16, height: 16)
+        }
+      }
+      .frame(width: 56, height: 56)
+    }
+    .buttonStyle(.plain)
+    .disabled(state.phase == .processing)
+    .help(state.phase == .recording ? "Stop (⌘R)" : "Record (⌘R)")
+  }
+
+  // MARK: - Mix
+
+  private var mixPanel: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text("MIX").font(Ink.mono).tracking(1).foregroundStyle(Ink.ink(0.4)).padding(.bottom, 4)
+      MatterSlider(label: "Pitch", value: $state.mix.pitch, range: -12...12, format: { $0 == 0 ? "0 st" : String(format: "%+.0f st", $0) })
+      MatterSlider(label: "Length", value: $state.mix.length, range: 50...200, step: 5, format: { "\(Int($0))%" })
+      MatterSlider(label: "Brightness", value: $state.mix.brightness, range: 0...100)
+      MatterSlider(label: "Body", value: $state.mix.body, range: -9...9, format: { String(format: "%+.0f dB", $0) })
+      MatterSlider(label: "Space", value: $state.mix.space, range: 0...100)
+      MatterSlider(label: "Punch", value: $state.mix.punch, range: 0...100)
+      MatterSlider(label: "Level", value: $state.mix.level, range: -18...(-1), format: { "\(Int($0)) dB" })
+      Button("Reset mix") { state.mix = SoundDSP.Mix() }.buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(Ink.ink(0.5))
+        .padding(.top, 2)
+      Spacer()
+      Button { state.useForTarget() } label: {
+        Text("Use for “\(state.target.title)”").frame(maxWidth: .infinity)
+      }
+      .buttonStyle(HardButton(primary: true))
+      .disabled(state.rendered.isEmpty)
+      .opacity(state.rendered.isEmpty ? 0.4 : 1)
+      HStack(spacing: 8) {
+        Button { state.exportWAV() } label: { Text("Save WAV…").frame(maxWidth: .infinity) }
+          .buttonStyle(HardButton()).disabled(state.rendered.isEmpty)
+        Button { state.sendToVideoProducer() } label: { Text("Video Producer").frame(maxWidth: .infinity) }
+          .buttonStyle(HardButton()).disabled(state.rendered.isEmpty)
+      }
+      .opacity(state.rendered.isEmpty ? 0.4 : 1)
+    }
+    .padding(18)
+  }
+
+  private var shortcuts: some View {
+    ZStack {
+      Button("") { state.toggleRecording() }.keyboardShortcut("r", modifiers: .command)
+      Button("") { state.play() }.keyboardShortcut(.space, modifiers: [])
+      Button("") { state.useForTarget() }.keyboardShortcut(.return, modifiers: .command)
+    }
+    .hidden().frame(width: 0, height: 0)
+  }
+}
+
+/// Hard-edged button: chalk fill for the main action, hairline otherwise.
+private struct HardButton: ButtonStyle {
+  var primary = false
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .font(.system(size: 13, weight: .medium))
+      .padding(.horizontal, 14).frame(height: 36)
+      .foregroundStyle(primary ? Color.black : Ink.chalk)
+      .background(primary ? Ink.chalk.opacity(configuration.isPressed ? 0.8 : 1) : Ink.ink(configuration.isPressed ? 0.12 : 0.05))
+      .overlay(Rectangle().strokeBorder(primary ? Color.clear : Ink.ink(0.15)))
+  }
+}
+
+/// Min/max per column, centred.
+private struct Waveform: View {
+  let samples: [Float]
+  let color: Color
+
+  var body: some View {
+    Canvas { context, size in
+      guard !samples.isEmpty else {
+        context.fill(Path(CGRect(x: 0, y: size.height / 2, width: size.width, height: 1)), with: .color(color.opacity(0.4)))
+        return
+      }
+      let columns = max(1, Int(size.width / 2))
+      let per = max(1, samples.count / columns)
+      var path = Path()
+      for c in 0..<columns {
+        let start = c * per
+        guard start < samples.count else { break }
+        let slice = samples[start..<min(samples.count, start + per)]
+        let hi = CGFloat(slice.max() ?? 0), lo = CGFloat(slice.min() ?? 0)
+        let x = CGFloat(c) * 2
+        path.addRect(CGRect(x: x, y: size.height / 2 - hi * size.height / 2, width: 1.2, height: max(1, (hi - lo) * size.height / 2)))
+      }
+      context.fill(path, with: .color(color))
+    }
+  }
+}

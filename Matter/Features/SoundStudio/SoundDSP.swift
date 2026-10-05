@@ -1,0 +1,454 @@
+//
+//  SoundDSP.swift
+//  Matter
+//
+//  Turns a vocal imitation into clean sounds. A take is trimmed, analysed
+//  every 5 ms (loudness envelope, pitch by YIN, brightness as spectral
+//  centroid, how noisy it is) and re-synthesised from that analysis:
+//
+//    Clean   your voice, filtered, gated, compressed
+//    Tone    a clean oscillator that follows your pitch and loudness
+//    Pluck   a struck note at your median pitch, with your attack
+//    Air     filtered noise that follows your loudness and brightness
+//    Blend   Tone and Air, mixed by how voiced the take was
+//
+//  Then a mix: pitch, length, brightness, body, space, punch, level.
+//  Everything is mono Float at `rate`, offline (takes are a few seconds).
+//
+
+import Accelerate
+import Foundation
+
+nonisolated enum SoundDSP {
+  static let rate: Double = 48_000
+  static let hop = 240 // 5 ms
+
+  struct Analysis: Sendable {
+    var envelope: [Float]   // RMS per hop, 0…1
+    var pitch: [Float]      // Hz per hop, 0 where unvoiced
+    var centroid: [Float]   // Hz per hop
+    var voicedShare: Float  // 0…1, energy-weighted
+    var medianPitch: Float
+    var duration: Double
+
+    var summary: String {
+      let pitch = medianPitch > 0 ? "\(Int(medianPitch)) Hz" : "unpitched"
+      return String(format: "%.2f s · %@ · %d%% voiced", duration, pitch, Int(voicedShare * 100))
+    }
+  }
+
+  enum Variant: String, CaseIterable, Identifiable, Sendable {
+    case clean, tone, pluck, air, blend
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var detail: String {
+      switch self {
+      case .clean: "Your voice, cleaned and tightened"
+      case .tone: "A pure tone that follows your pitch"
+      case .pluck: "One struck note, your attack"
+      case .air: "Filtered air that follows your shape"
+      case .blend: "Tone and air, as voiced as you were"
+      }
+    }
+  }
+
+  struct Mix: Equatable, Sendable {
+    var pitch: Double = 0        // semitones, -12…12
+    var length: Double = 100     // %, 50…200
+    var brightness: Double = 70  // 0…100 (low-pass from 1 kHz to 18 kHz)
+    var body: Double = 0         // dB at 180 Hz, -9…9
+    var space: Double = 0        // 0…100 (a short room)
+    var punch: Double = 15       // 0…100 (drive)
+    var level: Double = -1       // peak dBFS, -18…-1
+  }
+
+  // MARK: - Trim
+
+  /// Cuts the silence before and after the sound, keeping 10 ms before the
+  /// attack and 40 ms after the tail.
+  static func trim(_ x: [Float]) -> [Float] {
+    let env = envelope(x)
+    guard let peak = env.max(), peak > 0.002 else { return [] }
+    let gate = max(peak * 0.06, 0.004)
+    guard let first = env.firstIndex(where: { $0 > gate }), let last = env.lastIndex(where: { $0 > gate }) else { return [] }
+    let start = max(0, first * hop - 480)
+    let end = min(x.count, (last + 1) * hop + 1920)
+    return Array(x[start..<end])
+  }
+
+  // MARK: - Analysis
+
+  static func analyse(_ x: [Float]) -> Analysis {
+    let env = envelope(x)
+    let peak = env.max() ?? 1
+    let normalized = env.map { $0 / max(peak, 1e-6) }
+    var pitch = [Float](repeating: 0, count: env.count)
+    var centroid = [Float](repeating: 0, count: env.count)
+    let window = 1024
+    for i in 0..<env.count where normalized[i] > 0.05 {
+      let start = i * hop
+      guard start + window <= x.count else { break }
+      let frame = Array(x[start..<start + window])
+      pitch[i] = yin(frame)
+      centroid[i] = spectralCentroid(frame)
+    }
+    // Fill unvoiced gaps inside the sound with the nearest pitch, for the oscillator.
+    var energyTotal: Float = 0, voicedEnergy: Float = 0
+    for i in 0..<env.count {
+      energyTotal += normalized[i]
+      if pitch[i] > 0 { voicedEnergy += normalized[i] }
+    }
+    let voiced = pitch.filter { $0 > 0 }.sorted()
+    let median = voiced.isEmpty ? 0 : voiced[voiced.count / 2]
+    // Spread centroid into silent hops so the filter does not jump.
+    var lastC: Float = 2000
+    for i in 0..<centroid.count { if centroid[i] > 0 { lastC = centroid[i] } else { centroid[i] = lastC } }
+    return Analysis(
+      envelope: normalized, pitch: pitch, centroid: centroid,
+      voicedShare: energyTotal > 0 ? voicedEnergy / energyTotal : 0,
+      medianPitch: median, duration: Double(x.count) / rate
+    )
+  }
+
+  static func envelope(_ x: [Float]) -> [Float] {
+    let count = x.count / hop
+    var env = [Float](repeating: 0, count: max(count, 1))
+    x.withUnsafeBufferPointer { p in
+      for i in 0..<count {
+        var rms: Float = 0
+        vDSP_rmsqv(p.baseAddress! + i * hop, 1, &rms, vDSP_Length(hop))
+        env[i] = rms
+      }
+    }
+    // Smooth (attack fast, release slower) so it reads as a shape, not noise.
+    var y: Float = 0
+    for i in 0..<env.count {
+      let k: Float = env[i] > y ? 0.6 : 0.25
+      y += (env[i] - y) * k
+      env[i] = y
+    }
+    return env
+  }
+
+  /// YIN fundamental estimate, 70–1500 Hz; 0 when not periodic enough.
+  static func yin(_ frame: [Float], threshold: Float = 0.15) -> Float {
+    let half = frame.count / 2
+    let minLag = Int(rate / 1500), maxLag = min(half - 1, Int(rate / 70))
+    var d = [Float](repeating: 0, count: maxLag + 1)
+    var diff = [Float](repeating: 0, count: half)
+    frame.withUnsafeBufferPointer { p in
+      for lag in 1...maxLag {
+        var sum: Float = 0
+        vDSP_vsub(p.baseAddress! + lag, 1, p.baseAddress!, 1, &diff, 1, vDSP_Length(half))
+        vDSP_svesq(diff, 1, &sum, vDSP_Length(half))
+        d[lag] = sum
+      }
+    }
+    var running: Float = 0
+    var cmnd = [Float](repeating: 1, count: maxLag + 1)
+    for lag in 1...maxLag {
+      running += d[lag]
+      cmnd[lag] = running > 0 ? d[lag] * Float(lag) / running : 1
+    }
+    var lag = minLag
+    while lag < maxLag {
+      if cmnd[lag] < threshold {
+        while lag + 1 < maxLag && cmnd[lag + 1] < cmnd[lag] { lag += 1 }
+        // Parabolic refinement.
+        let a = cmnd[lag - 1], b = cmnd[lag], c = cmnd[lag + 1]
+        let shift = (a - c) / (2 * (a - 2 * b + c))
+        let refined = Float(lag) + (shift.isFinite ? shift : 0)
+        return Float(rate) / refined
+      }
+      lag += 1
+    }
+    return 0
+  }
+
+  static func spectralCentroid(_ frame: [Float]) -> Float {
+    let n = frame.count
+    let log2n = vDSP_Length(log2(Float(n)))
+    guard let setup = vDSP_create_fftsetup(log2n, FFTRadix(kFFTRadix2)) else { return 0 }
+    defer { vDSP_destroy_fftsetup(setup) }
+    var windowed = [Float](repeating: 0, count: n)
+    var hann = [Float](repeating: 0, count: n)
+    vDSP_hann_window(&hann, vDSP_Length(n), Int32(vDSP_HANN_NORM))
+    vDSP_vmul(frame, 1, hann, 1, &windowed, 1, vDSP_Length(n))
+    var real = [Float](repeating: 0, count: n / 2), imag = [Float](repeating: 0, count: n / 2)
+    var mags = [Float](repeating: 0, count: n / 2)
+    real.withUnsafeMutableBufferPointer { r in
+      imag.withUnsafeMutableBufferPointer { i in
+        var split = DSPSplitComplex(realp: r.baseAddress!, imagp: i.baseAddress!)
+        windowed.withUnsafeBytes { raw in
+          vDSP_ctoz(raw.bindMemory(to: DSPComplex.self).baseAddress!, 2, &split, 1, vDSP_Length(n / 2))
+        }
+        vDSP_fft_zrip(setup, &split, 1, log2n, FFTDirection(FFT_FORWARD))
+        vDSP_zvabs(&split, 1, &mags, 1, vDSP_Length(n / 2))
+      }
+    }
+    var weighted: Float = 0, total: Float = 0
+    for k in 1..<n / 2 {
+      let f = Float(k) * Float(rate) / Float(n)
+      weighted += f * mags[k]; total += mags[k]
+    }
+    return total > 0 ? weighted / total : 0
+  }
+
+  // MARK: - Re-synthesis
+
+  /// The variant, before the mix. `length` stretches the analysis (not the voice).
+  static func render(_ variant: Variant, take: [Float], analysis a: Analysis, mix: Mix) -> [Float] {
+    let stretch = max(0.5, min(2, mix.length / 100))
+    let pitchFactor = Float(pow(2, mix.pitch / 12))
+    switch variant {
+    case .clean:
+      return cleanVoice(take, pitchFactor: pitchFactor)
+    case .tone:
+      return tone(a, stretch: stretch, pitchFactor: pitchFactor)
+    case .pluck:
+      return pluck(a, stretch: stretch, pitchFactor: pitchFactor)
+    case .air:
+      return air(a, stretch: stretch)
+    case .blend:
+      let t = tone(a, stretch: stretch, pitchFactor: pitchFactor)
+      let n = air(a, stretch: stretch)
+      let v = a.voicedShare
+      return (0..<max(t.count, n.count)).map { i in
+        (i < t.count ? t[i] * v : 0) + (i < n.count ? n[i] * (1 - v) * 0.8 : 0)
+      }
+    }
+  }
+
+  /// Envelope (and other curves) read at time `t` seconds of the stretched sound.
+  private static func curve(_ c: [Float], at t: Double, stretch: Double) -> Float {
+    let pos = t / stretch * rate / Double(hop)
+    let i = Int(pos), f = Float(pos - Double(i))
+    guard i + 1 < c.count else { return i < c.count ? c[i] : 0 }
+    return c[i] + (c[i + 1] - c[i]) * f
+  }
+
+  private static func filledPitch(_ a: Analysis) -> [Float] {
+    var p = a.pitch
+    let fallback = a.medianPitch > 0 ? a.medianPitch : 660
+    var last: Float = 0
+    for i in 0..<p.count { if p[i] > 0 { last = p[i] } else { p[i] = last } }
+    var next: Float = 0
+    for i in stride(from: p.count - 1, through: 0, by: -1) { if p[i] > 0 { next = p[i] } else { p[i] = next } }
+    // Smooth pitch so YIN jitter does not warble.
+    var y = p.first(where: { $0 > 0 }) ?? fallback
+    for i in 0..<p.count {
+      let target = p[i] > 0 ? p[i] : fallback
+      y += (target - y) * 0.35
+      p[i] = y
+    }
+    return p
+  }
+
+  static func tone(_ a: Analysis, stretch: Double, pitchFactor: Float) -> [Float] {
+    let pitch = filledPitch(a)
+    let count = Int(a.duration * stretch * rate)
+    var out = [Float](repeating: 0, count: count)
+    var phase: Double = 0
+    for i in 0..<count {
+      let t = Double(i) / rate
+      let f = Double(curve(pitch, at: t, stretch: stretch) * pitchFactor)
+      phase += 2 * .pi * f / rate
+      let e = curve(a.envelope, at: t, stretch: stretch)
+      out[i] = Float(sin(phase) + 0.28 * sin(2 * phase) + 0.08 * sin(3 * phase)) * e * 0.7
+    }
+    return out
+  }
+
+  static func pluck(_ a: Analysis, stretch: Double, pitchFactor: Float) -> [Float] {
+    let f = Double((a.medianPitch > 0 ? a.medianPitch : 660) * pitchFactor)
+    // Decay: how long the take stayed above a third of its peak.
+    let held = Double(a.envelope.filter { $0 > 0.33 }.count * hop) / rate
+    let decay = max(0.03, held * 0.6) * stretch
+    let peakAt = Double((a.envelope.firstIndex(of: a.envelope.max() ?? 1) ?? 0) * hop) / rate
+    let attack = max(0.001, min(0.03, peakAt * 0.5))
+    let count = Int((attack + decay * 5) * rate)
+    var out = [Float](repeating: 0, count: count)
+    var noiseState: Float = 0
+    for i in 0..<count {
+      let t = Double(i) / rate
+      let env = min(1, t / attack) * exp(-max(0, t - attack) / decay)
+      let body = sin(2 * .pi * f * t) + 0.35 * sin(2 * .pi * f * 2 * t) * exp(-t / (decay * 0.4))
+      // A 3 ms click on the strike.
+      let n = Float.random(in: -1...1)
+      noiseState += (n - noiseState) * 0.5
+      let click = t < 0.003 ? Double(noiseState) * (1 - t / 0.003) * 0.5 : 0
+      out[i] = Float(body * env * 0.7 + click)
+    }
+    return out
+  }
+
+  static func air(_ a: Analysis, stretch: Double) -> [Float] {
+    let count = Int(a.duration * stretch * rate)
+    var out = [Float](repeating: 0, count: count)
+    var bp = Biquad()
+    for i in 0..<count {
+      let t = Double(i) / rate
+      if i % 64 == 0 {
+        let c = Double(max(300, min(9000, curve(a.centroid, at: t, stretch: stretch))))
+        bp = bp.retuned(.bandpass(frequency: c, q: 1.1))
+      }
+      let e = curve(a.envelope, at: t, stretch: stretch)
+      out[i] = bp.process(Float.random(in: -1...1)) * e * 1.6
+    }
+    return out
+  }
+
+  static func cleanVoice(_ x: [Float], pitchFactor: Float) -> [Float] {
+    var y = x
+    if pitchFactor != 1 { y = resample(y, factor: pitchFactor) }
+    var hp = Biquad(.highpass(frequency: 110, q: 0.7))
+    y = y.map { hp.process($0) }
+    // Downward expander: what is under 6% of the peak envelope fades away.
+    let env = envelope(y)
+    let peak = env.max() ?? 1
+    for i in 0..<y.count {
+      let e = env[min(env.count - 1, i / hop)] / max(peak, 1e-6)
+      let g = e < 0.06 ? Float(pow(Double(e / 0.06), 2)) : 1
+      y[i] *= g
+    }
+    return compress(y, threshold: 0.25, ratio: 4)
+  }
+
+  // MARK: - Mix
+
+  static func applyMix(_ x: [Float], mix: Mix) -> [Float] {
+    var y = x
+    // Brightness: low-pass from 1 kHz (0) to 18 kHz (100).
+    let cutoff = 1000 * pow(18, mix.brightness / 100)
+    var lp = Biquad(.lowpass(frequency: cutoff, q: 0.7))
+    y = y.map { lp.process($0) }
+    // Body: a bell at 180 Hz.
+    if abs(mix.body) > 0.1 {
+      var bell = Biquad(.peak(frequency: 180, q: 0.9, gain: mix.body))
+      y = y.map { bell.process($0) }
+    }
+    // Punch: soft drive, then level back.
+    if mix.punch > 0 {
+      let drive = Float(1 + mix.punch / 100 * 3)
+      let norm = tanh(drive)
+      y = y.map { tanh($0 * drive) / norm }
+    }
+    // Space: a short, dark room (Schroeder: 4 combs, 2 all-passes).
+    if mix.space > 0 { y = room(y, wet: Float(mix.space / 100) * 0.45) }
+    // Level: peak to the target, 4 ms fade in, 15 ms fade out.
+    let peak = y.map { abs($0) }.max() ?? 0
+    if peak > 0 {
+      let gain = Float(pow(10, mix.level / 20)) / peak
+      y = y.map { $0 * gain }
+    }
+    let fadeIn = min(y.count, Int(0.004 * rate)), fadeOut = min(y.count, Int(0.015 * rate))
+    for i in 0..<fadeIn { y[i] *= Float(i) / Float(fadeIn) }
+    for i in 0..<fadeOut { y[y.count - 1 - i] *= Float(i) / Float(fadeOut) }
+    return y
+  }
+
+  static func compress(_ x: [Float], threshold: Float, ratio: Float) -> [Float] {
+    var env: Float = 0
+    let attack: Float = 1 - exp(-1 / Float(0.003 * rate)), release: Float = 1 - exp(-1 / Float(0.08 * rate))
+    let peak = x.map { abs($0) }.max() ?? 1
+    return x.map { s in
+      let level = abs(s) / max(peak, 1e-6)
+      env += (level - env) * (level > env ? attack : release)
+      let gain = env > threshold ? pow(threshold / env, 1 - 1 / ratio) : 1
+      return s * gain
+    }
+  }
+
+  static func room(_ x: [Float], wet: Float) -> [Float] {
+    let tail = Int(0.35 * rate)
+    var y = x + [Float](repeating: 0, count: tail)
+    let combs = [1557, 1617, 1491, 1422].map { Int(Double($0) * rate / 44_100) }
+    var out = [Float](repeating: 0, count: y.count)
+    for d in combs {
+      var buf = [Float](repeating: 0, count: d), idx = 0, low: Float = 0
+      for i in 0..<y.count {
+        let v = buf[idx]
+        low += (v - low) * 0.35 // damping
+        buf[idx] = y[i] + low * 0.72
+        out[i] += v * 0.25
+        idx = (idx + 1) % d
+      }
+    }
+    for d in [225, 556].map({ Int(Double($0) * rate / 44_100) }) {
+      var buf = [Float](repeating: 0, count: d), idx = 0
+      for i in 0..<out.count {
+        let b = buf[idx]
+        let v = -out[i] + b
+        buf[idx] = out[i] + b * 0.5
+        out[i] = v
+        idx = (idx + 1) % d
+      }
+    }
+    for i in 0..<y.count { y[i] = y[i] * (1 - wet * 0.5) + out[i] * wet }
+    return y
+  }
+
+  static func resample(_ x: [Float], factor: Float) -> [Float] {
+    let count = Int(Float(x.count) / factor)
+    return (0..<count).map { i in
+      let pos = Float(i) * factor
+      let j = Int(pos), f = pos - Float(j)
+      guard j + 1 < x.count else { return j < x.count ? x[j] : 0 }
+      return x[j] + (x[j + 1] - x[j]) * f
+    }
+  }
+
+  // MARK: - WAV
+
+  static func wavData(_ x: [Float]) -> Data {
+    var data = Data()
+    let samples = x.map { Int16(max(-1, min(1, $0)) * 32767) }
+    let byteCount = UInt32(samples.count * 2)
+    func le<T: FixedWidthInteger>(_ v: T) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+    data.append(contentsOf: Array("RIFF".utf8)); le(UInt32(36) + byteCount)
+    data.append(contentsOf: Array("WAVEfmt ".utf8)); le(UInt32(16)); le(UInt16(1)); le(UInt16(1))
+    le(UInt32(rate)); le(UInt32(rate * 2)); le(UInt16(2)); le(UInt16(16))
+    data.append(contentsOf: Array("data".utf8)); le(byteCount)
+    samples.withUnsafeBufferPointer { p in data.append(UnsafeBufferPointer(start: UnsafeRawPointer(p.baseAddress!).assumingMemoryBound(to: UInt8.self), count: samples.count * 2)) }
+    return data
+  }
+}
+
+/// A biquad (RBJ cookbook), direct form I.
+nonisolated struct Biquad: Sendable {
+  enum Kind { case lowpass(frequency: Double, q: Double), highpass(frequency: Double, q: Double), bandpass(frequency: Double, q: Double), peak(frequency: Double, q: Double, gain: Double) }
+  private var b0: Float = 1, b1: Float = 0, b2: Float = 0, a1: Float = 0, a2: Float = 0
+  private var x1: Float = 0, x2: Float = 0, y1: Float = 0, y2: Float = 0
+
+  init() {}
+  init(_ kind: Kind) { setCoefficients(kind) }
+
+  func retuned(_ kind: Kind) -> Biquad { var c = self; c.setCoefficients(kind); return c }
+
+  private mutating func setCoefficients(_ kind: Kind) {
+    let fs = SoundDSP.rate
+    func w(_ f: Double) -> Double { 2 * .pi * min(f, fs * 0.45) / fs }
+    var nb0 = 1.0, nb1 = 0.0, nb2 = 0.0, na0 = 1.0, na1 = 0.0, na2 = 0.0
+    switch kind {
+    case .lowpass(let f, let q):
+      let o = w(f), al = sin(o) / (2 * q), c = cos(o)
+      nb0 = (1 - c) / 2; nb1 = 1 - c; nb2 = (1 - c) / 2; na0 = 1 + al; na1 = -2 * c; na2 = 1 - al
+    case .highpass(let f, let q):
+      let o = w(f), al = sin(o) / (2 * q), c = cos(o)
+      nb0 = (1 + c) / 2; nb1 = -(1 + c); nb2 = (1 + c) / 2; na0 = 1 + al; na1 = -2 * c; na2 = 1 - al
+    case .bandpass(let f, let q):
+      let o = w(f), al = sin(o) / (2 * q), c = cos(o)
+      nb0 = al; nb1 = 0; nb2 = -al; na0 = 1 + al; na1 = -2 * c; na2 = 1 - al
+    case .peak(let f, let q, let gain):
+      let o = w(f), al = sin(o) / (2 * q), c = cos(o), A = pow(10, gain / 40)
+      nb0 = 1 + al * A; nb1 = -2 * c; nb2 = 1 - al * A; na0 = 1 + al / A; na1 = -2 * c; na2 = 1 - al / A
+    }
+    b0 = Float(nb0 / na0); b1 = Float(nb1 / na0); b2 = Float(nb2 / na0); a1 = Float(na1 / na0); a2 = Float(na2 / na0)
+  }
+
+  mutating func process(_ x: Float) -> Float {
+    let y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+    x2 = x1; x1 = x; y2 = y1; y1 = y
+    return y
+  }
+}

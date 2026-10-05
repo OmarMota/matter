@@ -32,7 +32,8 @@ struct MatterSlider: View {
       let width = geometry.size.width
       let end = fraction * width
       let labelEnd = 16 + Self.textWidth(label) + 10
-      let handleX = end - 12 < labelEnd ? 7 : end - 12
+      let valueStart = width - 12 - Self.textWidth(format(value)) - 10
+      let handleX = end - 12 < labelEnd ? 7 : min(end - 12, valueStart)
       ZStack(alignment: .leading) {
         Rectangle().fill(ink.opacity(focused ? 0.07 : 0.045))
         HStack(spacing: 0) {

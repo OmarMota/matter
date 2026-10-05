@@ -739,6 +739,17 @@ final class AppStatusBarController: ObservableObject {
       item.isEnabled = true
       return item
 
+    case .soundStudio:
+      let item = NSMenuItem(
+        title: "Sound Studio…",
+        action: #selector(soundStudioAction),
+        keyEquivalent: ""
+      )
+      item.target = self
+      item.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: nil)
+      item.isEnabled = true
+      return item
+
     case .compressPDF:
       let item = NSMenuItem(
         title: "Compress…",
@@ -888,6 +899,11 @@ final class AppStatusBarController: ObservableObject {
   @objc private func cameraStudioAction() {
     logMenuAction("cameraStudio")
     CameraStudioWindowController.shared.show()
+  }
+
+  @objc private func soundStudioAction() {
+    logMenuAction("soundStudio")
+    SoundStudioWindowController.shared.show()
   }
 
   @objc private func compressPDFAction() {
