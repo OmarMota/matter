@@ -62,7 +62,7 @@ actor DictationTranscriber {
 
   /// `language` is an ISO code ("it", "en") or nil to detect between
   /// `autoLanguages`.
-  func transcribe(_ samples: [Float], language: String?) async throws -> String {
+  func transcribe(_ samples: [Float], language: String?) async throws -> (text: String, language: String) {
     guard let whisper else { throw DictationError.modelNotReady }
     var resolved = language
     if resolved == nil {
@@ -83,7 +83,7 @@ actor DictationTranscriber {
     )
     let results = try await whisper.transcribe(audioArray: samples, decodeOptions: options)
     let text = results.map(\.text).joined(separator: " ")
-    return Self.clean(text)
+    return (Self.clean(text), resolved ?? Self.autoLanguages[0])
   }
 
   /// Whisper's habits on near-silence: subtitle credits and bracketed tags.

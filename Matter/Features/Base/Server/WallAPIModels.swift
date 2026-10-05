@@ -224,6 +224,8 @@ struct DictationStatusDTO: Encodable {
   var modelProgress: Double?
   var modelError: String?
   var refinerAvailable: Bool
+  var textModelState: String
+  var textModelProgress: Double?
   var accessibility: Bool
   var microphone: String
   var entries: [Entry]
@@ -247,6 +249,12 @@ struct DictationStatusDTO: Encodable {
     case .failed(let message): modelState = "failed"; modelError = message
     }
     refinerAvailable = DictationRefiner.isAvailable
+    switch DictationTextModel.shared.state {
+    case .notInstalled: textModelState = "notInstalled"
+    case .downloading(let p): textModelState = "downloading"; textModelProgress = p
+    case .installed: textModelState = "installed"
+    case .failed(let message): textModelState = "failed: \(message)"
+    }
     accessibility = AXIsProcessTrusted()
     switch AVCaptureDevice.authorizationStatus(for: .audio) {
     case .authorized: microphone = "granted"

@@ -220,9 +220,10 @@ final class DictationController {
     Task {
       defer { isProcessing = false }
       let raw: String
+      let spokenLanguage: String
       let transcribeStart = Date()
       do {
-        raw = try await transcriber.transcribe(samples, language: language)
+        (raw, spokenLanguage) = try await transcriber.transcribe(samples, language: language)
       } catch {
         hud.show(.message("Couldn't transcribe"), autoHideAfter: 2.5)
         return
@@ -240,7 +241,7 @@ final class DictationController {
         let polishStart = Date()
         defer { polishSeconds = Date().timeIntervalSince(polishStart) }
         hud.show(.refining)
-        if let polished = await DictationRefiner.refine(raw, styleSamples: history.styleSamples()) {
+        if let polished = await DictationRefiner.refine(raw, language: spokenLanguage, styleSamples: history.styleSamples()) {
           text = polished
           refined = polished != raw
         }

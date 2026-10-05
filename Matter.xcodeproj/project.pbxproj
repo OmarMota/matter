@@ -10,6 +10,7 @@
 		3C17CC422219C72ABCE05A00 /* MLXVLM in Frameworks */ = {isa = PBXBuildFile; productRef = 7BEA63C372102E0D7D2D1CF9 /* MLXVLM */; };
 		B42DE1A02FA1B90000WEBP01 /* WebP in Frameworks */ = {isa = PBXBuildFile; productRef = B42DE1A12FA1B90000WEBP01 /* WebP */; };
 		C73DB2A02FA3GRDB00GRDB01 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = C73DB2A12FA3GRDB00GRDB01 /* GRDB */; };
+		E2A1B3C42FB1MLXLLM000001 /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = E2A1B3C52FB1MLXLLM000001 /* MLXLLM */; };
 		D1C7A7E02FB0WHSPKIT00001 /* WhisperKit in Frameworks */ = {isa = PBXBuildFile; productRef = D1C7A7E12FB0WHSPKIT00001 /* WhisperKit */; };
 		D7A40278481F61E84DE48ED5 /* MatterAIService.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = B76D1A05C9959794A7CAA117 /* MatterAIService.xpc */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EDBAD2C4B1AADB7267AF5AA4 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = 6187CC374FE1AB8E22B93B0D /* MLXLMCommon */; };
@@ -107,6 +108,7 @@
 			files = (
 				3C17CC422219C72ABCE05A00 /* MLXVLM in Frameworks */,
 				EDBAD2C4B1AADB7267AF5AA4 /* MLXLMCommon in Frameworks */,
+				E2A1B3C42FB1MLXLLM000001 /* MLXLLM in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -174,6 +176,7 @@
 			packageProductDependencies = (
 				7BEA63C372102E0D7D2D1CF9 /* MLXVLM */,
 				6187CC374FE1AB8E22B93B0D /* MLXLMCommon */,
+				E2A1B3C52FB1MLXLLM000001 /* MLXLLM */,
 			);
 			productName = MatterAIService;
 			productReference = B76D1A05C9959794A7CAA117 /* MatterAIService.xpc */;
@@ -775,6 +778,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = D1C7A7E22FB0WHSPKIT00001 /* XCRemoteSwiftPackageReference "WhisperKit" */;
 			productName = WhisperKit;
+		};
+		E2A1B3C52FB1MLXLLM000001 /* MLXLLM */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AAAAAA0000000000000000A1 /* XCRemoteSwiftPackageReference "mlx-swift-examples" */;
+			productName = MLXLLM;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

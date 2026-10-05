@@ -74,6 +74,17 @@ async function loadAIStatus() {
   } catch { /* server not up yet on first tick */ }
 }
 
+async function loadCrashes() {
+  try {
+    const { count } = await api.get("/api/crashes");
+    const row = document.getElementById("crashRow");
+    row.hidden = !count;
+    row.querySelector("span").textContent = `${count} crash ${count === 1 ? "report" : "reports"} — show in Finder`;
+  } catch {}
+}
+document.getElementById("crashRow").addEventListener("click", () => api.post("/api/crashes/reveal"));
+loadCrashes();
+
 async function loadAutoImport() {
   try {
     const { enabled } = await api.get("/api/preferences/auto-import");
@@ -599,6 +610,10 @@ function voiceSettingsHTML(d) {
       <label class="switch-row"><span>Dictate with Ctrl</span><input type="checkbox" class="switch" data-setting="enabled" ${d.enabled ? "checked" : ""}></label>
       <label class="switch-row"><span>Keep the widget on screen — drag it to any edge</span><input type="checkbox" class="switch" data-setting="widget" ${d.widget ? "checked" : ""}></label>
       <label class="switch-row"><span>Polish in my style with local AI${d.refinerAvailable ? "" : " — model not installed"}</span><input type="checkbox" class="switch" data-setting="refine" ${d.refine ? "checked" : ""} ${d.refinerAvailable ? "" : "disabled"}></label>
+      <div class="dict-row"><span>Fast polish model<span class="dict-sub">Qwen3 4B, text only · 2.1 GB · about twice as fast</span></span>${
+        d.textModelState === "installed" ? `<span class="eyebrow">Installed</span>`
+        : d.textModelState === "downloading" ? `<span class="eyebrow">Downloading ${Math.round((d.textModelProgress || 0) * 100)}%</span>`
+        : `<button class="pill" data-dict="textmodel">${icon("download")} ${d.textModelState.startsWith("failed") ? "Retry" : "Install"}</button>`}</div>
       <div class="dict-row"><span>Language</span><div class="segmented segmented--labels" id="dictLang">${lang("auto", "Auto IT/EN")}${lang("it", "Italiano")}${lang("en", "English")}</div></div>
       ${d.microphone === "denied" ? `<div class="dict-warn">The microphone is blocked for Matter in System Settings → Privacy &amp; Security.</div>` : ""}
     </div>
@@ -616,6 +631,7 @@ function wireVoice(host, d) {
     b.blur(); refresh();
   }));
   host.querySelectorAll('[data-dict="prepare"]').forEach(b => b.addEventListener("click", async () => { b.blur(); await api.post("/api/dictation/prepare"); loadAll(); }));
+  host.querySelectorAll('[data-dict="textmodel"]').forEach(b => b.addEventListener("click", async () => { b.blur(); await api.post("/api/dictation/text-model/install"); loadAll(); }));
   host.querySelectorAll('[data-dict="accessibility"]').forEach(b => b.addEventListener("click", () => { b.blur(); api.post("/api/dictation/accessibility"); }));
   host.querySelectorAll('[data-dict="profile"]').forEach(b => b.addEventListener("click", async () => {
     b.blur(); state.dictation = await api.post("/api/dictation/profile/refresh"); refresh();
@@ -671,7 +687,7 @@ function wireVoice(host, d) {
 // Download/setup and profile writing move faster than the library's 4s poll.
 setInterval(() => {
   const s = state.dictation;
-  if (state.scope.kind === "dictation" && s && (s.modelState === "downloading" || s.modelState === "loading" || s.profileGenerating)) loadAll();
+  if (state.scope.kind === "dictation" && s && (s.modelState === "downloading" || s.modelState === "loading" || s.profileGenerating || s.textModelState === "downloading")) loadAll();
 }, 1000);
 
 // ---------- Context menu ----------
@@ -865,6 +881,7 @@ function buildCard(item) {
 function showCardContextMenu(x, y, item) {
   if (state.selected.size > 1 && state.selected.has(item.id)) { showBulkMenu(x, y); return; }
   const items = [
+    { label: "Copy", action: () => { api.post(`/api/copy/${item.id}`); showToast("Copied"); } },
     { label: state.selected.has(item.id) ? "Deselect" : "Select", action: () => toggleSelected(item.id) },
     { label: item.isFavorite ? "Remove Favorite" : "Favorite", action: () => api.post(`/api/favorite/${item.id}`, { value: !item.isFavorite }).then(loadAll) },
   ];
@@ -1041,6 +1058,13 @@ async function bulk(work) {
   await loadAll();
 }
 
+async function bulkCopy() {
+  const ids = [...state.selected];
+  if (!ids.length) return;
+  await api.post("/api/copy-many", { ids });
+  showToast(ids.length === 1 ? "Copied" : `Copied ${ids.length} files`);
+}
+
 async function bulkFavorite() {
   const items = selectedItems();
   const value = !items.every(i => i.isFavorite);
@@ -1085,6 +1109,7 @@ function showCollectionPicker(x, y) {
 function showBulkMenu(x, y) {
   const items = selectedItems();
   showContextMenu(x, y, [
+    { label: `Copy ${items.length}`, action: bulkCopy },
     { label: items.every(i => i.isFavorite) ? "Remove Favorite" : "Favorite", action: bulkFavorite },
     { label: "Add to Collection…", action: () => showCollectionPicker(x, y) },
     { label: items.every(i => i.isArchived) ? "Unarchive" : "Archive", action: bulkArchive },
@@ -1094,6 +1119,7 @@ function showBulkMenu(x, y) {
 }
 
 document.getElementById("selAll").addEventListener("click", () => setSelection(visibleItems().map(i => i.id)));
+document.getElementById("selCopy").addEventListener("click", bulkCopy);
 document.getElementById("selFavorite").addEventListener("click", bulkFavorite);
 document.getElementById("selArchive").addEventListener("click", bulkArchive);
 document.getElementById("selDelete").addEventListener("click", bulkDelete);
@@ -1108,6 +1134,9 @@ document.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
     e.preventDefault();
     setSelection(visibleItems().map(i => i.id));
+  } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "c" && state.selected.size) {
+    e.preventDefault();
+    bulkCopy();
   } else if (e.key === "Escape" && state.selected.size) {
     clearSelection();
   } else if ((e.key === "Backspace" || e.key === "Delete") && state.selected.size) {

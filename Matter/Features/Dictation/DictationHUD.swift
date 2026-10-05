@@ -29,6 +29,7 @@ final class DictationHUDModel: ObservableObject {
   @Published var locked = false
   @Published var level: Float = 0
   @Published var startedAt = Date()
+  @Published var hovering = false
   var onStop: () -> Void = {}
   var onStartHandsFree: () -> Void = {}
   var onDrag: (_ ended: Bool) -> Void = { _ in }
@@ -117,14 +118,18 @@ final class DictationHUDController {
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
     // Yours only: kept out of screen sharing, screenshots and recordings.
     panel.sharingType = .none
+    // Matter sizes the panel itself. Letting the hosting view drive the
+    // window size (sizingOptions) resized it mid constraint pass when hover
+    // grew the pill, and AppKit aborted with an update-constraints loop.
     let host = NSHostingView(rootView: DictationHUDView(model: model))
-    host.sizingOptions = [.intrinsicContentSize]
+    host.sizingOptions = []
     panel.contentView = host
     self.panel = panel
 
-    // The pill changes size with its phase; re-anchor whenever it does.
+    // The pill changes size with its phase and on hover; re-anchor then.
     sizeObservation = model.$phase.removeDuplicates().map { _ in () }
       .merge(with: model.$locked.removeDuplicates().map { _ in () })
+      .merge(with: model.$hovering.removeDuplicates().map { _ in () })
       .receive(on: DispatchQueue.main)
       .sink { [weak self] _ in
         guard let self, let panel = self.panel, self.dragOffset == nil else { return }
@@ -160,8 +165,9 @@ final class DictationHUDController {
         if NSScreen.screens.contains(where: { $0.frame.contains(point) }) { return point }
       }
     }
+    // Left edge, halfway up: within reach, out of the way.
     let frame = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
-    return CGPoint(x: frame.minX + Self.margin, y: frame.minY + Self.margin)
+    return CGPoint(x: frame.minX + Self.margin, y: frame.midY)
   }
 
   /// Follows the pointer; on release, snaps to the nearest edge when close.
@@ -200,7 +206,7 @@ private let listeningGreen = Color(red: 0.2, green: 0.84, blue: 0.47)
 
 struct DictationHUDView: View {
   @ObservedObject var model: DictationHUDModel
-  @State private var hovering = false
+  private var hovering: Bool { model.hovering }
 
   var body: some View {
     Group {
@@ -214,30 +220,28 @@ struct DictationHUDView: View {
     .fixedSize()
     .environment(\.colorScheme, .dark)
     .animation(.spring(response: 0.28, dampingFraction: 0.85), value: model.phase)
-    .animation(.easeOut(duration: 0.15), value: hovering)
   }
 
-  // At rest: a quiet capsule. Hover reveals the hint; click starts
-  // hands-free; drag moves it.
+  // At rest: the same height as the listening pill, so it's easy to spot
+  // and to grab. Hover reveals the hint; click starts hands-free; drag moves.
   private var idlePill: some View {
-    HStack(spacing: 7) {
+    HStack(spacing: 8) {
       Image(systemName: "mic.fill")
-        .font(.system(size: hovering ? 10 : 8, weight: .medium))
-        .foregroundStyle(.white.opacity(hovering ? 0.9 : 0.55))
-      if hovering {
-        Text("Hold Ctrl · click for hands-free")
-          .font(.system(size: 11, weight: .medium))
-          .foregroundStyle(.white.opacity(0.8))
-          .fixedSize()
-          .transition(.opacity)
-      }
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(.white.opacity(hovering ? 1 : 0.75))
+      Text(hovering ? "Hold Ctrl · click for hands-free" : "Ctrl")
+        .font(hovering ? .system(size: 12, weight: .medium) : .system(size: 11, design: .monospaced))
+        .foregroundStyle(.white.opacity(hovering ? 0.85 : 0.5))
+        .fixedSize()
     }
-    .padding(.horizontal, hovering ? 12 : 10)
-    .frame(height: hovering ? 28 : 18)
-    .background(Capsule().fill(Color.black.opacity(hovering ? 0.85 : 0.6)))
-    .overlay(Capsule().strokeBorder(Color.white.opacity(hovering ? 0.2 : 0.12), lineWidth: 1))
+    .padding(.horizontal, 14)
+    .frame(height: 40)
+    .background(Capsule().fill(Color.black.opacity(hovering ? 0.88 : 0.72)))
+    .overlay(Capsule().strokeBorder(Color.white.opacity(hovering ? 0.22 : 0.15), lineWidth: 1))
     .contentShape(Capsule())
-    .onHover { hovering = $0 }
+    .onHover { inside in
+      if model.hovering != inside { model.hovering = inside }
+    }
     .gesture(dragGesture.exclusively(before: TapGesture().onEnded { model.onStartHandsFree() }))
     .help("Hold Ctrl to dictate · click for hands-free · drag to move")
   }

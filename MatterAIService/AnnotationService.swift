@@ -10,6 +10,7 @@ import Foundation
 
 final class AnnotationService: NSObject, CreativeAIAnnotationProtocol {
   private let runner = VLMRunner()
+  private let textRunner = TextRunner()
 
   /// Drop the model this long after the last request, so an idle service does
   /// not hold 4B weights resident (§19).
@@ -50,11 +51,10 @@ final class AnnotationService: NSObject, CreativeAIAnnotationProtocol {
     Task {
       defer { scheduleIdleUnload() }
       do {
-        let text = try await runner.generateText(
-          modelDirectory: URL(fileURLWithPath: modelDirectoryPath, isDirectory: true),
-          systemPrompt: systemPrompt,
-          userPrompt: userPrompt
-        )
+        let directory = URL(fileURLWithPath: modelDirectoryPath, isDirectory: true)
+        let text = TextRunner.isTextModel(directory)
+          ? try await textRunner.generate(modelDirectory: directory, systemPrompt: systemPrompt, userPrompt: userPrompt)
+          : try await runner.generateText(modelDirectory: directory, systemPrompt: systemPrompt, userPrompt: userPrompt)
         reply(text, nil)
       } catch {
         reply(nil, error.localizedDescription)
@@ -72,7 +72,12 @@ final class AnnotationService: NSObject, CreativeAIAnnotationProtocol {
     Task {
       defer { scheduleIdleUnload() }
       do {
-        try await runner.warm(modelDirectory: URL(fileURLWithPath: modelDirectoryPath, isDirectory: true))
+        let directory = URL(fileURLWithPath: modelDirectoryPath, isDirectory: true)
+        if TextRunner.isTextModel(directory) {
+          try await textRunner.warm(modelDirectory: directory)
+        } else {
+          try await runner.warm(modelDirectory: directory)
+        }
         reply(nil)
       } catch {
         reply(error.localizedDescription)
@@ -84,6 +89,7 @@ final class AnnotationService: NSObject, CreativeAIAnnotationProtocol {
     cancelIdleUnload()
     Task {
       await runner.unload()
+      await textRunner.unload()
       reply()
     }
   }
@@ -96,10 +102,11 @@ final class AnnotationService: NSObject, CreativeAIAnnotationProtocol {
   private func scheduleIdleUnload() {
     cancelIdleUnload()
     let seconds = idleUnloadInterval
-    idleUnloadTask = Task { [runner] in
+    idleUnloadTask = Task { [runner, textRunner] in
       try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
       guard !Task.isCancelled else { return }
       await runner.unload()
+      await textRunner.unload()
     }
   }
 }

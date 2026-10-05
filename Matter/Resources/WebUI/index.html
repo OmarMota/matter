@@ -91,6 +91,7 @@
         <div class="menu" id="moreMenu" hidden>
           <label class="switch-row"><span>Send new captures to the Base</span><input type="checkbox" class="switch" id="autoImportCheck"></label>
           <label class="switch-row"><span>Name captures with AI</span><input type="checkbox" class="switch" id="autoNameCheck"></label>
+          <button class="switch-row crash-row" id="crashRow" hidden><span></span></button>
         </div>
       </div>
     </header>
@@ -146,6 +147,7 @@
 <div id="selectionBar" class="selection-bar" hidden>
   <span class="selection-count" id="selectionCount"></span>
   <button class="pill" id="selAll">Select all</button>
+  <button class="icon-btn" id="selCopy" title="Copy (⌘C)" data-icon="copy"></button>
   <button class="icon-btn" id="selFavorite" title="Favorite" data-icon="star"></button>
   <button class="icon-btn" id="selCollection" title="Add to collection" data-icon="folder-plus"></button>
   <button class="icon-btn" id="selArchive" title="Archive" data-icon="archive"></button>

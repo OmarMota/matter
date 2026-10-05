@@ -28,6 +28,7 @@ final class AppCoordinator {
       context: ["previousCrash": didCrash ? "true" : "false"]
     )
     LegacyLicenseCleanupService.shared.runIfNeeded()
+    CrashLogCollector.collect()
 
     let defaults = UserDefaults.standard
     if defaults.object(forKey: PreferencesKeys.diagnosticsRetentionDays) == nil {

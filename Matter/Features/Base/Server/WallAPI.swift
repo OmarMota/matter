@@ -129,6 +129,9 @@ final class WallAPI {
       let dictation = DictationController.shared
       dictation.voiceProfile.refresh(history: dictation.history)
       return .json(DictationStatusDTO(dictation))
+    case ("POST", "/api/dictation/text-model/install"):
+      DictationTextModel.shared.install()
+      return .json(OKDTO())
     case ("POST", "/api/dictation/clear"):
       DictationController.shared.history.clear()
       return .json(OKDTO())
@@ -174,6 +177,16 @@ final class WallAPI {
     case ("POST", "/api/import/upload"):
       return await importUpload(name: request.query["name"], body: request.body)
 
+    case ("POST", "/api/copy-many"):
+      guard let ids: [String] = decode(request.body, key: "ids"), !ids.isEmpty else { return .badRequest() }
+      copyToClipboard(ids: ids)
+      return .json(OKDTO())
+    case ("GET", "/api/crashes"):
+      return .json(["count": CrashLogCollector.count])
+    case ("POST", "/api/crashes/reveal"):
+      try? FileManager.default.createDirectory(at: CrashLogCollector.directory, withIntermediateDirectories: true)
+      NSWorkspace.shared.open(CrashLogCollector.directory)
+      return .json(OKDTO())
     case ("POST", "/api/open-external"):
       if let urlString: String = decode(request.body, key: "url"), let url = URL(string: urlString) {
         NSWorkspace.shared.open(url)
@@ -361,6 +374,17 @@ final class WallAPI {
     default: return .notFound()
     }
     return .json(OKDTO())
+  }
+
+  /// One image copies as image data, like the detail view's Copy; several
+  /// items copy as files, which Finder, chat apps and terminals all accept.
+  private func copyToClipboard(ids: [String]) {
+    if ids.count == 1 { copyToClipboard(id: ids[0]); return }
+    let urls = ids.compactMap { fileURL(forAsset: $0) }
+    guard !urls.isEmpty else { return }
+    let pb = NSPasteboard.general
+    pb.clearContents()
+    pb.writeObjects(urls as [NSURL])
   }
 
   private func choosePDF() -> HTTPResponse {
