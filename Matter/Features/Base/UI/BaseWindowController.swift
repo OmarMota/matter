@@ -50,6 +50,24 @@ final class BaseWindowController: NSWindowController, NSWindowDelegate, WKNaviga
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+  private static let capturableKey = "matter.base.capturable"
+
+  /// Matter hides its own windows when it captures; turned on, the Wall
+  /// stays on screen and in the shot, like Browser Studio.
+  var isCapturable: Bool {
+    get { UserDefaults.standard.bool(forKey: Self.capturableKey) }
+    set {
+      UserDefaults.standard.set(newValue, forKey: Self.capturableKey)
+      applyCapturable()
+    }
+  }
+
+  private func applyCapturable() {
+    guard let window, window.windowNumber > 0 else { return }
+    let id = CGWindowID(window.windowNumber)
+    if isCapturable { CapturableAppWindows.register(id) } else { CapturableAppWindows.unregister(id) }
+  }
+
   func toggle() {
     guard let window else { return }
     if window.isVisible, window.isKeyWindow {
@@ -67,6 +85,7 @@ final class BaseWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     loadIfNeeded()
     showWindow(nil)
     window?.makeKeyAndOrderFront(nil)
+    applyCapturable()
   }
 
   private func loadIfNeeded() {

@@ -9,71 +9,88 @@
 <body>
 <div id="app">
   <aside id="sidebar" class="rail">
-    <button class="rail-toggle" id="railToggle" title="Expand sidebar" data-icon="panel-left"></button>
+    <div class="rail-head">
+      <button class="rail-toggle" id="railToggle" title="Expand sidebar"></button>
+    </div>
     <div class="rail-section">
       <button class="rail-item" data-scope="all" title="All"><span class="rail-icon" data-icon="grid-3x3"></span><span class="rail-label">All</span></button>
       <button class="rail-item" data-scope="favorites" title="Favorites"><span class="rail-icon" data-icon="star"></span><span class="rail-label">Favorites</span></button>
       <button class="rail-item" data-scope="unorganized" title="Unorganized"><span class="rail-icon" data-icon="shapes"></span><span class="rail-label">Unorganized</span></button>
       <button class="rail-item" data-scope="collections" title="Collections"><span class="rail-icon" data-icon="folder-open"></span><span class="rail-label">Collections</span></button>
+      <button class="rail-item" data-scope="dictation" title="Voice"><span class="rail-icon" data-icon="mic"></span><span class="rail-label">Voice</span></button>
     </div>
     <div class="rail-section" id="collectionsRail"></div>
-    <button class="rail-item rail-item--muted" id="newCollectionBtn" title="New Collection"><span class="rail-icon" data-icon="folder-plus"></span><span class="rail-label">New Collection</span></button>
+    <div class="rail-section rail-section--tools" id="toolsRail">
+      <div class="rail-heading">Tools</div>
+      <button class="rail-item" data-tool="studio" title="Browser Studio"><span class="rail-icon" data-icon="monitor-play"></span><span class="rail-label">Browser Studio</span></button>
+      <button class="rail-item" data-tool="annotate" title="Annotate"><span class="rail-icon" data-icon="pencil"></span><span class="rail-label">Annotate</span></button>
+      <button class="rail-item" data-tool="combine" title="Combine Images"><span class="rail-icon" data-icon="layout-panel-left"></span><span class="rail-label">Combine Images</span></button>
+      <button class="rail-item" data-tool="video" title="Edit Video"><span class="rail-icon" data-icon="film"></span><span class="rail-label">Edit Video</span></button>
+      <button class="rail-item" data-tool="edit-file" title="Edit a File…"><span class="rail-icon" data-icon="square-pen"></span><span class="rail-label">Edit a File…</span></button>
+      <button class="rail-item" data-tool="compress-pdf" title="Compress PDF"><span class="rail-icon" data-icon="file-archive"></span><span class="rail-label">Compress PDF</span></button>
+      <button class="rail-item" data-tool="history" title="History"><span class="rail-icon" data-icon="history"></span><span class="rail-label">History</span></button>
+    </div>
   </aside>
 
   <main id="main">
     <header id="toolbar">
-      <span class="brand" title="Matter"><span class="brand-dot"></span>Matter</span>
-      <button class="icon-btn" id="importBtn" title="Import files…" data-icon="upload"></button>
-      <button class="icon-btn" id="pasteBtn" title="Paste (⌘V)" data-icon="clipboard-paste"></button>
-      <button class="icon-btn" id="urlBtn" title="Save from a URL…" data-icon="link"></button>
-      <span class="spinner" id="importSpinner" hidden data-icon="loader-circle"></span>
-
-      <input type="search" id="searchInput" class="search-input" placeholder="Search">
       <div class="segmented segmented--labels" id="kindFilter">
         <button data-kind="" class="active">All</button>
         <button data-kind="image">Images</button>
         <button data-kind="video">Videos</button>
-        <button data-kind="document">Documents</button>
+        <button data-kind="document">Doc</button>
       </div>
+      <label class="search-field">
+        <input type="search" id="searchInput" class="search-input" placeholder="Search">
+        <span class="search-icon" data-icon="search"></span>
+      </label>
+
+      <div class="spacer"></div>
+
       <button class="storage-pill" id="storagePill" title="Open the Matter folder in Finder" hidden>
         <span class="storage-label" id="storageLabel">MATTER</span>
         <span class="storage-size" id="storageSize"></span>
       </button>
-
-      <div class="spacer"></div>
-
       <div class="menu-wrap">
         <button class="icon-btn" id="filtersBtn" title="Filters" data-icon="sliders-horizontal"></button>
         <div class="menu menu--filters" id="filtersPopover" hidden>
-          <select id="sourceFilter" class="select" title="Source"><option value="">Any source</option></select>
-          <select id="sortSelect" class="select" title="Sort">
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="largest">Largest file</option>
-            <option value="titleAZ">Title A–Z</option>
-          </select>
-          <select id="dateSelect" class="select" title="Date">
-            <option value="any">Any time</option>
-            <option value="today">Today</option>
-            <option value="thisWeek">This week</option>
-            <option value="thisMonth">This month</option>
-            <option value="thisYear">This year</option>
-          </select>
-          <label class="menu-item"><input type="checkbox" id="archivedToggle"><span class="menu-icon" data-icon="archive"></span> Show archived</label>
-          <div class="menu-item size-row">
-            <span class="size-icon size-icon--small" data-icon="grid-3x3"></span>
-            <input type="range" id="cardSize" min="120" max="340" value="200" class="slider">
-            <span class="size-icon" data-icon="square"></span>
+          <label class="switch-row"><span>Show Matter in screenshots</span><input type="checkbox" class="switch" id="capturableCheck"></label>
+          <label class="switch-row"><span>Show archived</span><input type="checkbox" class="switch" id="archivedToggle"></label>
+          <div class="menu-group">
+            <div class="menu-eyebrow">Sort</div>
+            <div class="segmented segmented--labels segmented--menu" id="sortChips">
+              <button data-value="newest" class="active">Newest</button>
+              <button data-value="oldest">Oldest</button>
+              <button data-value="largest">Largest</button>
+              <button data-value="titleAZ">A–Z</button>
+            </div>
+          </div>
+          <div class="menu-group">
+            <div class="menu-eyebrow">Date</div>
+            <div class="segmented segmented--labels segmented--menu" id="dateChips">
+              <button data-value="any" class="active">Any</button>
+              <button data-value="today">Today</button>
+              <button data-value="thisWeek">Week</button>
+              <button data-value="thisMonth">Month</button>
+              <button data-value="thisYear">Year</button>
+            </div>
+          </div>
+          <div class="menu-group" id="sourceGroup" hidden>
+            <div class="menu-eyebrow">Source</div>
+            <div class="segmented segmented--labels segmented--menu segmented--scroll" id="sourceChips"></div>
           </div>
         </div>
       </div>
       <button class="icon-btn" id="themeToggle" title="Appearance" data-icon="sun-moon"></button>
+      <button class="icon-btn" id="importBtn" title="Import files…" data-icon="download"></button>
+      <button class="icon-btn" id="urlBtn" title="Save from a URL…" data-icon="link"></button>
+      <span class="spinner" id="importSpinner" hidden data-icon="loader-circle"></span>
       <span class="ai-pill" id="aiPill"></span>
       <div class="menu-wrap">
         <button class="icon-btn" id="moreBtn" title="More" data-icon="more-horizontal"></button>
         <div class="menu" id="moreMenu" hidden>
-          <label class="menu-item"><input type="checkbox" id="autoImportCheck"> Send new captures to the Base</label>
-          <label class="menu-item"><input type="checkbox" id="autoNameCheck"> Name captures with AI</label>
+          <label class="switch-row"><span>Send new captures to the Base</span><input type="checkbox" class="switch" id="autoImportCheck"></label>
+          <label class="switch-row"><span>Name captures with AI</span><input type="checkbox" class="switch" id="autoNameCheck"></label>
         </div>
       </div>
     </header>
@@ -81,12 +98,18 @@
     <div id="content">
       <div id="scopeHeader" class="scope-header" hidden></div>
       <div id="collectionsView" class="collections-view" hidden></div>
+      <div id="dictationView" class="dictation-view" hidden></div>
       <div id="grid" class="masonry"></div>
       <div id="emptyState" class="empty-state" hidden>
         <div class="empty-icon" data-icon="grid-3x3"></div>
         <div class="empty-title" id="emptyTitle">Your Base is empty</div>
         <div class="empty-subtitle" id="emptySubtitle">Drag images, videos or documents here, or use Import.</div>
       </div>
+    </div>
+    <div class="zoom-pill" id="zoomPill" title="Card size">
+      <span class="size-icon size-icon--small" data-icon="grid-3x3"></span>
+      <input type="range" id="cardSize" min="120" max="340" value="200" class="slider">
+      <span class="size-icon" data-icon="square"></span>
     </div>
   </main>
 </div>
@@ -119,6 +142,18 @@
     </div>
   </div>
 </div>
+
+<div id="selectionBar" class="selection-bar" hidden>
+  <span class="selection-count" id="selectionCount"></span>
+  <button class="pill" id="selAll">Select all</button>
+  <button class="icon-btn" id="selFavorite" title="Favorite" data-icon="star"></button>
+  <button class="icon-btn" id="selCollection" title="Add to collection" data-icon="folder-plus"></button>
+  <button class="icon-btn" id="selArchive" title="Archive" data-icon="archive"></button>
+  <button class="icon-btn icon-btn--danger" id="selDelete" title="Delete" data-icon="trash-2"></button>
+  <button class="icon-btn" id="selClear" title="Clear selection (Esc)" data-icon="x"></button>
+</div>
+
+<div id="marquee" class="marquee" hidden></div>
 
 <div id="toastHost"></div>
 

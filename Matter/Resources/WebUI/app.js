@@ -18,6 +18,8 @@ const state = {
   detail: null,
   renamingCollectionID: null,
   suggestions: [],
+  selected: new Set(),  // asset IDs picked for a bulk action
+  selectionAnchor: null,
 };
 
 // ---------- API ----------
@@ -51,6 +53,9 @@ async function loadAll() {
   if (state.scope.kind === "collections") {
     state.suggestions = await api.get("/api/collections/suggested").catch(() => []);
   }
+  if (state.scope.kind === "dictation") {
+    state.dictation = await api.get("/api/dictation").catch(() => state.dictation);
+  }
   renderSidebar();
   renderGrid();
   renderSourceOptions();
@@ -75,6 +80,8 @@ async function loadAutoImport() {
     document.getElementById("autoImportCheck").checked = enabled;
     const naming = await api.get("/api/preferences/auto-name");
     document.getElementById("autoNameCheck").checked = naming.enabled;
+    const capturable = await api.get("/api/preferences/capturable");
+    document.getElementById("capturableCheck").checked = capturable.enabled;
   } catch {}
 }
 
@@ -188,12 +195,13 @@ document.querySelectorAll('#sidebar .rail-item[data-scope]').forEach(row => {
   row.addEventListener("click", () => {
     state.scope = { kind: row.dataset.scope };
     renderSidebar();
-    if (state.scope.kind === "collections") loadAll(); else renderGrid();
+    if (state.scope.kind === "collections" || state.scope.kind === "dictation") loadAll(); else renderGrid();
   });
 });
 
 // "#collections" opens straight onto the folders (deep links, screenshots).
 if (location.hash === "#collections") state.scope = { kind: "collections" };
+if (location.hash.startsWith("#dictation")) state.scope = { kind: "dictation" };
 
 // ---------- Collections (folders, Shelf-style) ----------
 
@@ -219,6 +227,11 @@ function renderScopeHeader() {
     header.querySelector("#backToCollections").addEventListener("click", () => {
       state.scope = { kind: "collections" }; renderSidebar(); loadAll();
     });
+  } else if (state.scope.kind === "dictation") {
+    const n = state.dictation?.entries?.length || 0;
+    header.innerHTML = `<div><div class="eyebrow">ON DEVICE</div><div class="scope-title">Voice</div></div>
+      <span class="scope-meta">${n} ${n === 1 ? "dictation" : "dictations"}</span>`;
+    header.hidden = false;
   } else {
     header.hidden = true;
   }
@@ -274,7 +287,7 @@ function renderCollections() {
       <div class="folder-grid">${suggestions}</div></section>` : ""}`;
 
   host.querySelectorAll("[data-open]").forEach(el => el.addEventListener("click", () => openCollection(el.dataset.open)));
-  host.querySelector("#newFolderCard").addEventListener("click", () => document.getElementById("newCollectionBtn").click());
+  host.querySelector("#newFolderCard").addEventListener("click", createCollection);
   host.querySelectorAll("[data-accept]").forEach(el => el.addEventListener("click", async (e) => {
     e.stopPropagation();
     const s = state.suggestions.find(x => x.key === el.dataset.accept);
@@ -292,20 +305,374 @@ function renderCollections() {
 }
 
 const railEl = document.getElementById("sidebar");
+const railToggle = document.getElementById("railToggle");
+function renderRailToggle() {
+  const expanded = railEl.classList.contains("expanded");
+  railToggle.innerHTML = icon(expanded ? "panel-left-close" : "panel-left-open");
+  railToggle.title = expanded ? "Collapse sidebar" : "Expand sidebar";
+}
 if (localStorage.getItem("matter.railExpanded") === "1") railEl.classList.add("expanded");
-document.getElementById("railToggle").addEventListener("click", () => {
+renderRailToggle();
+railToggle.addEventListener("click", () => {
   railEl.classList.toggle("expanded");
   localStorage.setItem("matter.railExpanded", railEl.classList.contains("expanded") ? "1" : "0");
+  renderRailToggle();
 });
 
-document.getElementById("newCollectionBtn").addEventListener("click", async () => {
+document.querySelectorAll("#toolsRail [data-tool]").forEach(btn => {
+  btn.addEventListener("click", () => api.post(`/api/tools/${btn.dataset.tool}`));
+});
+
+async function createCollection() {
   const name = await showPrompt("New Collection", "Name this collection", "New Collection");
-  if (name === null) return;
+  if (name === null) return null;
   const coll = await api.post("/api/collections", { name: name.trim() || "New Collection" });
   await loadAll();
-  state.renamingCollectionID = coll.id;
-  renderSidebar();
-});
+  return coll;
+}
+
+// ---------- Voice (dictation) ----------
+
+state.voiceTab = (() => { try { return localStorage.getItem("matter.voiceTab") || "history"; } catch { return "history"; } })();
+state.voiceRawOpen = new Set();
+let voiceSignature = "";
+// "#dictation/insights" deep-links straight to a tab.
+if (location.hash.startsWith("#dictation/")) state.voiceTab = location.hash.split("/")[1];
+const voiceAudio = new Audio();
+let voicePlayingID = null;
+voiceAudio.addEventListener("ended", () => { voicePlayingID = null; voiceSignature = ""; renderDictation(); });
+
+const STOPWORDS = new Set(("il lo la i gli le un uno una di a da in con su per tra fra e o ma se che chi non più come anche poi quindi però perché quando dove questo questa questi quello quella sono sei è siamo siete ho hai ha abbiamo avete hanno era essere fare fatto molto tutto tutti tutte cosa cose sia già solo mio mia miei tuo tua suo sua nostro loro me te lui lei noi voi ci vi si ne del della dello dei degli delle al alla allo ai agli alle dal dalla dai nel nella nei nelle sul sulla sui sulle col coi mi ti cioè tipo comunque effettivamente magari ok allora " +
+  "the a an and or but if of to in on for with at by from as is are was were be been it this that these those i you he she we they my your our their me not no so do does did have has had will would can could just very really also then than there here what which who how").split(" "));
+
+function voiceWords(text) {
+  return (text.toLowerCase().match(/[\p{L}\p{N}']+/gu) || []);
+}
+
+// Words the polish removed or replaced: the raw tokens left out of the
+// longest common subsequence with the final text.
+function correctedWords(raw, text) {
+  const a = voiceWords(raw), b = voiceWords(text);
+  if (!a.length) return [];
+  const dp = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const removed = [];
+  let i = 0, j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; } else if (dp[i + 1][j] >= dp[i][j + 1]) removed.push(a[i++]); else j++;
+  }
+  while (i < a.length) removed.push(a[i++]);
+  return removed;
+}
+
+function dayKey(date) { return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`; }
+
+function voiceStats(d) {
+  const entries = d.entries;
+  let words = 0, seconds = 0, corrected = 0, edited = 0;
+  const used = new Map(), fixed = new Map(), apps = new Map(), days = new Map();
+  for (const e of entries) {
+    const w = voiceWords(e.text);
+    words += w.length;
+    seconds += e.duration || 0;
+    if (e.edited) edited++;
+    if (e.refined) {
+      const removed = correctedWords(e.raw, e.text);
+      corrected += removed.length;
+      for (const r of removed) if (r.length > 2 && !STOPWORDS.has(r)) fixed.set(r, (fixed.get(r) || 0) + 1);
+    }
+    for (const t of w) if (t.length > 3 && !STOPWORDS.has(t)) used.set(t, (used.get(t) || 0) + 1);
+    const app = e.appName || "Other";
+    apps.set(app, (apps.get(app) || 0) + w.length);
+    const k = dayKey(new Date(e.date));
+    days.set(k, (days.get(k) || 0) + w.length);
+  }
+  const top = (m) => [...m.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] || null;
+
+  // Streaks: consecutive days with at least one dictation.
+  const day = 86400000;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  let current = 0;
+  for (let t = days.has(dayKey(today)) ? today.getTime() : today.getTime() - day; days.has(dayKey(new Date(t))); t -= day) current++;
+  let longest = 0, run = 0;
+  const sorted = [...new Set(entries.map(e => { const x = new Date(e.date); x.setHours(0, 0, 0, 0); return x.getTime(); }))].sort((a, b) => a - b);
+  sorted.forEach((t, idx) => { run = idx && t - sorted[idx - 1] <= day * 1.5 ? run + 1 : 1; longest = Math.max(longest, run); });
+
+  return {
+    words, corrected, edited, current, longest, days, apps,
+    wpm: seconds > 5 ? Math.round(words / (seconds / 60)) : 0,
+    minutesSaved: Math.max(0, Math.round(words / 40 - seconds / 60)), // vs. typing at 40 wpm
+    mostUsed: top(used), mostFixed: top(fixed),
+  };
+}
+
+function compact(n) { return n >= 10000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}K` : n.toLocaleString(); }
+
+function renderDictation() {
+  const host = document.getElementById("dictationView");
+  const d = state.dictation;
+  if (!d) { host.innerHTML = ""; return; }
+  // Polling must not wipe a text being edited or a button being pressed.
+  if (host.contains(document.activeElement) && document.activeElement !== document.body) return;
+  const signature = JSON.stringify([d, state.voiceTab, state.query, [...state.voiceRawOpen], voicePlayingID]);
+  if (signature === voiceSignature && host.childElementCount) return;
+  voiceSignature = signature;
+
+  const stats = voiceStats(d);
+  const tabs = [["history", "History"], ["insights", "Insights"], ["voice", "Your voice"], ["settings", "Settings"]];
+  const tabBar = `<div class="voice-tabs"><div class="segmented segmented--labels" id="voiceTabs">${tabs.map(([k, l]) =>
+    `<button data-tab="${k}" class="${state.voiceTab === k ? "active" : ""}">${l}</button>`).join("")}</div></div>`;
+
+  const body = { history: voiceHistoryHTML, insights: voiceInsightsHTML, voice: voiceProfileHTML, settings: voiceSettingsHTML }[state.voiceTab] || voiceHistoryHTML;
+  host.innerHTML = voiceSetupHTML(d) + tabBar + body(d, stats);
+  wireVoice(host, d);
+}
+
+function voiceSetupHTML(d) {
+  const warn = !d.accessibility ? `<div class="dict-card dict-setup"><div class="dict-setup-text"><div class="dict-setup-title">Allow Accessibility</div>
+      <div class="dict-setup-note">Matter needs it to hear Ctrl and paste into other apps.</div></div>
+      <button class="pill" data-dict="accessibility">Open Settings</button></div>` : "";
+  switch (d.modelState) {
+    case "ready": return warn;
+    case "downloading": {
+      const pct = Math.round((d.modelProgress || 0) * 100);
+      return `<div class="dict-card dict-setup"><div class="dict-setup-text">
+        <div class="dict-setup-title">Downloading the speech model… ${pct}%</div>
+        <div class="dict-setup-note">Whisper large-v3 turbo, about 630 MB. One time only; after this, dictation never goes online.</div>
+        <div class="dict-progress"><div style="width:${pct}%"></div></div></div></div>` + warn;
+    }
+    case "loading": return `<div class="dict-card dict-setup"><span class="spinner">${icon("loader-circle")}</span><div class="dict-setup-text">
+        <div class="dict-setup-title">Preparing the model for this Mac…</div>
+        <div class="dict-setup-note">The first time, macOS compiles it for the Neural Engine. It can take a minute or two.</div></div></div>` + warn;
+    case "failed": return `<div class="dict-card dict-setup"><div class="dict-setup-text">
+        <div class="dict-setup-title">Setup didn't finish</div><div class="dict-setup-note">${escapeHTML(d.modelError || "")}</div></div>
+        <button class="pill pill--invert" data-dict="prepare">Try again</button></div>` + warn;
+    default: return `<div class="dict-card dict-setup"><div class="dict-setup-text">
+        <div class="dict-setup-title">Set up dictation</div>
+        <div class="dict-setup-note">Downloads Whisper (about 630 MB) once. Speech is transcribed on this Mac and polished by the same local model that describes your images — nothing is sent anywhere.</div></div>
+        <button class="pill pill--invert" data-dict="prepare">${icon("download")} Set up</button></div>` + warn;
+  }
+}
+
+function voiceHistoryHTML(d, stats) {
+  const q = state.query.trim().toLowerCase();
+  const entries = q ? d.entries.filter(e => e.text.toLowerCase().includes(q) || (e.appName || "").toLowerCase().includes(q)) : d.entries;
+  const dayLabel = (date) => {
+    const today = new Date(), y = new Date(Date.now() - 86400000);
+    if (date.toDateString() === today.toDateString()) return "Today";
+    if (date.toDateString() === y.toDateString()) return "Yesterday";
+    return date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: date.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+  };
+  const groups = [];
+  for (const e of entries) {
+    const label = dayLabel(new Date(e.date));
+    if (!groups.length || groups[groups.length - 1].label !== label) groups.push({ label, items: [] });
+    groups[groups.length - 1].items.push(e);
+  }
+  const rows = groups.map(g => `<div class="eyebrow dict-day">${escapeHTML(g.label)}</div><div class="voice-group">${g.items.map(e => {
+    const time = new Date(e.date).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    const timing = e.transcribeSeconds != null
+      ? `${e.transcribeSeconds.toFixed(1)}s${e.polishSeconds != null ? ` + ${e.polishSeconds.toFixed(1)}s` : ""}` : null;
+    const tags = [e.appName, e.refined ? "polished" : null, e.edited ? "edited" : null, e.inserted ? null : "clipboard", timing].filter(Boolean);
+    const playing = voicePlayingID === e.id;
+    return `<div class="voice-row" data-id="${e.id}">
+      <div class="voice-time">${escapeHTML(time)}<div class="voice-tags">${tags.map(escapeHTML).join("<br>")}</div></div>
+      <div class="voice-body">
+        <div class="dict-text" contenteditable="plaintext-only" spellcheck="false" data-edit="${e.id}">${escapeHTML(e.text)}</div>
+        ${state.voiceRawOpen.has(e.id) ? `<div class="dict-raw"><span class="eyebrow">As spoken</span><div>${escapeHTML(e.raw)}</div></div>` : ""}
+      </div>
+      <div class="voice-actions">
+        ${e.hasAudio ? `<button class="icon-btn" data-play="${e.id}" title="${playing ? "Stop" : "Play"}">${icon(playing ? "square" : "play")}</button>` : ""}
+        <button class="icon-btn" data-copy="${e.id}" title="Copy">${icon("copy")}</button>
+        <button class="icon-btn" data-more="${e.id}" title="More">${icon("more-horizontal")}</button>
+      </div></div>`;
+  }).join("")}</div>`).join("");
+
+  const empty = q ? `<div class="dict-empty">Nothing matches “${escapeHTML(state.query)}”.</div>`
+    : `<div class="dict-empty">Nothing dictated yet. Hold <span class="kbd">Ctrl</span> anywhere and start talking.</div>`;
+  const summary = `<aside class="voice-summary">
+      <div class="voice-summary-stats">
+        <div><span class="voice-num">${compact(stats.words)}</span> words</div>
+        <div><span class="voice-num">${stats.wpm || "—"}</span> wpm</div>
+        <div><span class="voice-num">${stats.current}</span> day streak</div>
+      </div>
+      <button class="voice-summary-profile" data-tab-jump="voice">
+        <span class="eyebrow">Voice profile</span>
+        <span class="voice-summary-name">${escapeHTML(d.profile?.name || "Not written yet")}</span>
+      </button>
+    </aside>`;
+  return `<div class="voice-history"><div class="voice-list">${rows || empty}</div>${summary}</div>`;
+}
+
+function voiceInsightsHTML(d, stats) {
+  // WPM gauge: a half circle filled up to 200 wpm.
+  const frac = Math.min(1, stats.wpm / 200);
+  const arc = (f) => { const a = Math.PI * (1 - f); return `${70 + 56 * Math.cos(a)} ${70 - 56 * Math.sin(a)}`; };
+  const gauge = `<svg viewBox="0 0 140 80" class="voice-gauge"><path d="M14 70 A56 56 0 0 1 126 70" class="gauge-track"/>
+      ${frac > 0 ? `<path d="M14 70 A56 56 0 0 1 ${arc(frac)}" class="gauge-fill"/>` : ""}</svg>`;
+
+  const appRows = [...stats.apps.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const appTotal = appRows.reduce((s, [, n]) => s + n, 0) || 1;
+  const bars = appRows.map(([app, n]) => {
+    const pct = Math.round(n / appTotal * 100);
+    return `<div class="voice-bar-row"><div class="voice-bar" style="width:${Math.max(pct * 0.6, 7)}%"><div><span>${pct}%</span></div></div>
+      <span class="voice-bar-label">${escapeHTML(app)} · ${compact(n)} words</span></div>`;
+  }).join("") || `<div class="dict-setup-note">Apps show up here once you dictate into them.</div>`;
+
+  // Heatmap: the last 22 weeks, Sunday-first columns, white at five opacities.
+  const weeks = 22, day = 86400000;
+  const end = new Date(); end.setHours(0, 0, 0, 0);
+  const start = new Date(end.getTime() - ((weeks - 1) * 7 + end.getDay()) * day);
+  const max = Math.max(1, ...stats.days.values());
+  let cells = "", months = "";
+  let lastMonth = -1;
+  for (let w = 0; w < weeks; w++) {
+    const colStart = new Date(start.getTime() + w * 7 * day);
+    if (colStart.getMonth() !== lastMonth) {
+      lastMonth = colStart.getMonth();
+      months += `<span style="grid-column:${w + 1}">${colStart.toLocaleDateString(undefined, { month: "short" })}</span>`;
+    }
+    for (let r = 0; r < 7; r++) {
+      const date = new Date(colStart.getTime() + r * day);
+      const n = date > end ? -1 : stats.days.get(dayKey(date)) || 0;
+      const level = n < 0 ? "future" : n === 0 ? 0 : Math.min(4, Math.ceil(n / max * 4));
+      cells += `<span class="heat heat--${level}" style="grid-column:${w + 1};grid-row:${r + 1}" title="${date.toLocaleDateString()} · ${Math.max(n, 0)} words"></span>`;
+    }
+  }
+  const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(x => `<span>${x}</span>`).join("");
+
+  return `<div class="voice-grid voice-grid--3">
+      <div class="dict-card voice-stat"><div class="voice-big">${stats.wpm || "—"}</div><div class="eyebrow">Words per minute</div>${gauge}
+        <div class="voice-note">${stats.wpm ? `About ${Math.max(1, Math.round(stats.wpm / 40 * 10) / 10)}× typing speed` : "Measured while you speak"}</div></div>
+      <div class="dict-card voice-stat"><div class="voice-big">${compact(stats.corrected + stats.edited)}</div><div class="eyebrow">Fixes made</div>
+        <hr class="voice-rule"><div class="voice-line"><b>${compact(stats.corrected)}</b> words polished by local AI</div>
+        <div class="voice-line"><b>${stats.edited}</b> ${stats.edited === 1 ? "dictation" : "dictations"} edited by you</div></div>
+      <div class="dict-card voice-stat"><div class="voice-big">${compact(stats.words)}</div><div class="eyebrow">Total words dictated</div>
+        <hr class="voice-rule"><div class="voice-line"><b>${d.entries.length}</b> dictations</div>
+        <div class="voice-line"><b>${stats.minutesSaved}</b> minutes saved vs. typing</div></div>
+    </div>
+    <div class="voice-grid voice-grid--2">
+      <div class="dict-card"><div class="voice-card-head"><div class="voice-title">Where you dictate</div><span class="eyebrow">${stats.apps.size} apps</span></div>${bars}</div>
+      <div class="dict-card"><div class="voice-card-head"><div class="voice-title">${stats.current} day streak</div><span class="eyebrow">Longest ${stats.longest} ${stats.longest === 1 ? "day" : "days"}</span></div>
+        <div class="heatmap"><div class="heat-days">${weekdays}</div><div><div class="heat-months" style="grid-template-columns:repeat(${weeks},1fr)">${months}</div>
+        <div class="heat-grid" style="grid-template-columns:repeat(${weeks},1fr)">${cells}</div></div></div>
+        <div class="heat-legend">Less <span class="heat heat--0"></span><span class="heat heat--1"></span><span class="heat heat--2"></span><span class="heat heat--3"></span><span class="heat heat--4"></span> More</div></div>
+    </div>`;
+}
+
+function voiceProfileHTML(d, stats) {
+  const p = d.profile;
+  const total = d.totalWords || 0;
+  const remaining = d.wordsUntilProfileUpdate;
+  const span = p ? 2000 : 150;
+  const progress = Math.max(0, Math.min(100, 100 - remaining / span * 100));
+  const status = d.profileGenerating ? "Writing your profile with the local model…"
+    : remaining === 0 ? "Ready for a new portrait" : `Next update in ${remaining.toLocaleString()} more words`;
+  const head = `<div class="dict-progress voice-progress"><div style="width:${progress}%"></div></div>
+    <div class="voice-progress-meta"><span>${p ? `Created ${new Date(p.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}` : `${total.toLocaleString()} words so far`}</span>
+    <span>${escapeHTML(status)} <button class="pill" data-dict="profile" ${d.profileGenerating || total < 150 ? "disabled" : ""}>${icon("sparkles")} ${p ? "Rewrite" : "Write it now"}</button></span></div>
+    ${d.profileError ? `<div class="voice-note">${escapeHTML(d.profileError)}</div>` : ""}`;
+
+  if (!p) {
+    return head + `<div class="dict-card voice-hero"><div class="eyebrow">Voice profile</div><div class="voice-hero-name">Not written yet</div>
+      <div class="voice-hero-text">After about 150 dictated words, the local model reads your dictations and describes how you talk: what you use your voice for, the phrase you repeat, when you're at your best. It refreshes every 2,000 words.</div></div>`;
+  }
+  return head + `<div class="dict-card voice-hero"><div class="voice-hero-name">${escapeHTML(p.name)}</div><div class="eyebrow">Voice profile</div>
+      <div class="voice-hero-text">${escapeHTML(p.summary)}</div></div>
+    <div class="voice-grid voice-grid--2">
+      <div class="voice-stack">
+        <div class="dict-card voice-fact"><div class="voice-fact-value">${p.catchphrase ? `“${escapeHTML(p.catchphrase.replace(/^["“]|["”]$/g, ""))}”` : "—"}</div><div class="eyebrow">Catchphrase</div></div>
+        <div class="dict-card voice-fact"><div class="voice-fact-value">${stats.mostUsed ? `“${escapeHTML(stats.mostUsed)}”` : "—"}</div><div class="eyebrow">Most used word</div></div>
+        <div class="dict-card voice-fact"><div class="voice-fact-value">${stats.mostFixed ? `“${escapeHTML(stats.mostFixed)}”` : "—"}</div><div class="eyebrow">Most corrected word</div></div>
+      </div>
+      <div class="dict-card voice-peak"><span class="voice-peak-icon">${icon("history")}</span>
+        <div class="voice-hero-name">${escapeHTML(p.peak || "—")}</div><div class="eyebrow">Your peak time</div>
+        <div class="voice-hero-text">${escapeHTML(p.peakNote)}</div></div>
+    </div>`;
+}
+
+function voiceSettingsHTML(d) {
+  const lang = (v, label) => `<button data-lang="${v}" class="${d.language === v ? "active" : ""}">${label}</button>`;
+  return `<div class="dict-card dict-settings">
+      <label class="switch-row"><span>Dictate with Ctrl</span><input type="checkbox" class="switch" data-setting="enabled" ${d.enabled ? "checked" : ""}></label>
+      <label class="switch-row"><span>Keep the widget on screen — drag it to any edge</span><input type="checkbox" class="switch" data-setting="widget" ${d.widget ? "checked" : ""}></label>
+      <label class="switch-row"><span>Polish in my style with local AI${d.refinerAvailable ? "" : " — model not installed"}</span><input type="checkbox" class="switch" data-setting="refine" ${d.refine ? "checked" : ""} ${d.refinerAvailable ? "" : "disabled"}></label>
+      <div class="dict-row"><span>Language</span><div class="segmented segmented--labels" id="dictLang">${lang("auto", "Auto IT/EN")}${lang("it", "Italiano")}${lang("en", "English")}</div></div>
+      ${d.microphone === "denied" ? `<div class="dict-warn">The microphone is blocked for Matter in System Settings → Privacy &amp; Security.</div>` : ""}
+    </div>
+    <div class="dict-hint"><span><span class="kbd">Ctrl</span> hold to dictate</span><span><span class="kbd">Ctrl</span><span class="kbd">Ctrl</span> hands-free</span><span><span class="kbd">Ctrl</span> again to stop · <span class="kbd">Esc</span> cancels</span></div>
+    <div class="dict-card dict-settings">
+      <div class="dict-row"><span>History, recordings and voice profile stay on this Mac.</span><button class="pill" data-dict="clear">${icon("trash-2")} Clear history</button></div>
+    </div>`;
+}
+
+function wireVoice(host, d) {
+  const refresh = () => { voiceSignature = ""; renderDictation(); };
+  host.querySelectorAll("#voiceTabs button, [data-tab-jump]").forEach(b => b.addEventListener("click", () => {
+    state.voiceTab = b.dataset.tab || b.dataset.tabJump;
+    try { localStorage.setItem("matter.voiceTab", state.voiceTab); } catch {}
+    b.blur(); refresh();
+  }));
+  host.querySelectorAll('[data-dict="prepare"]').forEach(b => b.addEventListener("click", async () => { b.blur(); await api.post("/api/dictation/prepare"); loadAll(); }));
+  host.querySelectorAll('[data-dict="accessibility"]').forEach(b => b.addEventListener("click", () => { b.blur(); api.post("/api/dictation/accessibility"); }));
+  host.querySelectorAll('[data-dict="profile"]').forEach(b => b.addEventListener("click", async () => {
+    b.blur(); state.dictation = await api.post("/api/dictation/profile/refresh"); refresh();
+  }));
+  host.querySelectorAll('[data-dict="clear"]').forEach(b => b.addEventListener("click", async () => {
+    b.blur();
+    if (!await showConfirm("Clear dictation history?", "Removes every dictation and its recording from this Mac.")) return;
+    await api.post("/api/dictation/clear"); loadAll();
+  }));
+  host.querySelectorAll("[data-setting]").forEach(input => input.addEventListener("change", async () => {
+    state.dictation = await api.post("/api/dictation/settings", { [input.dataset.setting]: input.checked });
+    input.blur(); refresh();
+  }));
+  host.querySelectorAll("#dictLang button").forEach(b => b.addEventListener("click", async () => {
+    state.dictation = await api.post("/api/dictation/settings", { language: b.dataset.lang });
+    b.blur(); refresh();
+  }));
+  host.querySelectorAll("[data-play]").forEach(b => b.addEventListener("click", () => {
+    b.blur();
+    if (voicePlayingID === b.dataset.play) { voiceAudio.pause(); voicePlayingID = null; }
+    else { voiceAudio.src = `/api/dictation/audio/${b.dataset.play}`; voiceAudio.play(); voicePlayingID = b.dataset.play; }
+    refresh();
+  }));
+  host.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", () => {
+    b.blur(); api.post(`/api/dictation/copy/${b.dataset.copy}`); showToast("Copied");
+  }));
+  host.querySelectorAll("[data-more]").forEach(b => b.addEventListener("click", (e) => {
+    b.blur();
+    const id = b.dataset.more, entry = d.entries.find(x => x.id === id);
+    const r = b.getBoundingClientRect();
+    const items = [];
+    if (entry && entry.raw !== entry.text) items.push({ label: state.voiceRawOpen.has(id) ? "Hide original" : "Show as spoken", action: () => {
+      state.voiceRawOpen.has(id) ? state.voiceRawOpen.delete(id) : state.voiceRawOpen.add(id); refresh();
+    } });
+    items.push({ label: "Copy as spoken", action: () => { navigator.clipboard.writeText(entry.raw); showToast("Copied"); } });
+    items.push({ label: "Delete", danger: true, action: async () => { await api.del(`/api/dictation/entries/${id}`); loadAll(); } });
+    showContextMenu(Math.min(r.left, window.innerWidth - 180), r.bottom + 4, items);
+    e.stopPropagation();
+  }));
+  host.querySelectorAll("[data-edit]").forEach(el => {
+    const original = el.textContent;
+    el.addEventListener("keydown", (e) => { if (e.key === "Escape") { el.textContent = original; el.blur(); } });
+    el.addEventListener("blur", async () => {
+      const text = el.textContent.trim();
+      if (!text || text === original) return;
+      await api.post(`/api/dictation/entries/${el.dataset.edit}`, { text });
+      showToast("Saved — Matter will learn from it");
+      loadAll();
+    });
+  });
+}
+
+// Download/setup and profile writing move faster than the library's 4s poll.
+setInterval(() => {
+  const s = state.dictation;
+  if (state.scope.kind === "dictation" && s && (s.modelState === "downloading" || s.modelState === "loading" || s.profileGenerating)) loadAll();
+}, 1000);
 
 // ---------- Context menu ----------
 
@@ -329,12 +696,17 @@ function showContextMenu(x, y, items) {
 
 // ---------- Grid ----------
 
+let sourceSignature = "";
 function renderSourceOptions() {
   const domains = [...new Set(state.items.map(i => i.sourceDomain).filter(Boolean))].sort();
-  const select = document.getElementById("sourceFilter");
-  const current = select.value;
-  select.innerHTML = '<option value="">Any source</option>' + domains.map(d => `<option value="${escapeAttr(d)}">${escapeHTML(d)}</option>`).join("");
-  select.value = domains.includes(current) ? current : "";
+  if (!domains.includes(state.sourceFilter)) state.sourceFilter = "";
+  const signature = JSON.stringify([domains, state.sourceFilter]);
+  if (signature === sourceSignature) return;
+  sourceSignature = signature;
+  document.getElementById("sourceGroup").hidden = domains.length === 0;
+  const host = document.getElementById("sourceChips");
+  host.innerHTML = ["", ...domains].map(d =>
+    `<button data-value="${escapeAttr(d)}" class="${d === state.sourceFilter ? "active" : ""}" title="${escapeAttr(d || "Any source")}">${escapeHTML(d || "Any")}</button>`).join("");
 }
 
 function linkProvider(domain) {
@@ -350,13 +722,28 @@ function renderGrid() {
   const empty = document.getElementById("emptyState");
   const collectionsView = document.getElementById("collectionsView");
   renderScopeHeader();
+  const dictationView = document.getElementById("dictationView");
+  dictationView.hidden = state.scope.kind !== "dictation";
+  // Image/video/doc tabs mean nothing for dictations.
+  document.getElementById("kindFilter").hidden = state.scope.kind === "dictation";
+  if (state.scope.kind === "dictation") {
+    grid.hidden = true; empty.hidden = true; collectionsView.hidden = true;
+    document.getElementById("zoomPill").hidden = true;
+    pruneSelection([]);
+    renderDictation();
+    return;
+  }
   if (state.scope.kind === "collections") {
     grid.hidden = true; empty.hidden = true; collectionsView.hidden = false;
+    document.getElementById("zoomPill").hidden = true;
+    pruneSelection([]);
     renderCollections();
     return;
   }
   collectionsView.hidden = true;
   const visible = visibleItems();
+  document.getElementById("zoomPill").hidden = visible.length === 0;
+  if (!visible.length) pruneSelection(visible);
 
   if (state.items.length === 0) {
     grid.hidden = true; empty.hidden = false;
@@ -371,6 +758,7 @@ function renderGrid() {
     return;
   }
   grid.hidden = false; empty.hidden = true;
+  pruneSelection(visible);
   grid.innerHTML = "";
   const gap = 2;
   const count = Math.max(1, Math.floor((grid.clientWidth + gap) / (state.cardWidth + gap)));
@@ -385,7 +773,8 @@ new ResizeObserver(() => renderGrid()).observe(document.getElementById("content"
 
 function buildCard(item) {
   const card = document.createElement("div");
-  card.className = "card" + (item.isArchived ? " archived" : "");
+  card.className = "card" + (item.isArchived ? " archived" : "") + (state.selected.has(item.id) ? " selected" : "");
+  card.dataset.id = item.id;
 
   const media = document.createElement("div");
   media.className = "card-media";
@@ -448,9 +837,17 @@ function buildCard(item) {
     `<div class="card-meta">${escapeHTML(item.format || "FILE")} · ${formatBytes(item.byteSize)}</div>`;
   media.appendChild(caption);
 
+  const check = document.createElement("span");
+  check.className = "badge-check"; check.innerHTML = icon("check");
+  media.appendChild(check);
+
   card.appendChild(media);
 
-  card.addEventListener("click", () => {
+  card.addEventListener("click", (e) => {
+    // ⌘-click toggles, ⇧-click extends; once something is selected, a
+    // plain click keeps selecting instead of opening.
+    if (e.shiftKey && state.selectionAnchor) { selectRange(state.selectionAnchor, item.id); return; }
+    if (e.metaKey || e.ctrlKey || e.shiftKey || state.selected.size) { toggleSelected(item.id); return; }
     if (isLinkPreview && item.sourceURL) {
       api.post("/api/open-external", { url: item.sourceURL });
     } else {
@@ -466,7 +863,9 @@ function buildCard(item) {
 }
 
 function showCardContextMenu(x, y, item) {
+  if (state.selected.size > 1 && state.selected.has(item.id)) { showBulkMenu(x, y); return; }
   const items = [
+    { label: state.selected.has(item.id) ? "Deselect" : "Select", action: () => toggleSelected(item.id) },
     { label: item.isFavorite ? "Remove Favorite" : "Favorite", action: () => api.post(`/api/favorite/${item.id}`, { value: !item.isFavorite }).then(loadAll) },
   ];
   if (state.collections.length) {
@@ -485,7 +884,6 @@ function showCardContextMenu(x, y, item) {
 // ---------- Toolbar wiring ----------
 
 document.getElementById("importBtn").addEventListener("click", () => runImport(() => api.post("/api/import/files")));
-document.getElementById("pasteBtn").addEventListener("click", () => runImport(() => api.post("/api/import/paste")));
 document.getElementById("urlBtn").addEventListener("click", async () => {
   const url = await showPrompt("Save from a URL", "Paste a link to an image, a video, or a page — Matter downloads it into the Base.", "https://");
   if (!url) return;
@@ -506,7 +904,7 @@ document.addEventListener("keydown", (e) => {
     runImport(() => api.post("/api/import/paste"));
   }
 });
-function isTypingTarget(el) { return el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA"); }
+function isTypingTarget(el) { return el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable); }
 
 document.querySelectorAll("#kindFilter button").forEach(btn => {
   btn.addEventListener("click", () => {
@@ -516,9 +914,21 @@ document.querySelectorAll("#kindFilter button").forEach(btn => {
     renderGrid();
   });
 });
-document.getElementById("sourceFilter").addEventListener("change", (e) => { state.sourceFilter = e.target.value; renderGrid(); });
-document.getElementById("sortSelect").addEventListener("change", (e) => { state.sort = e.target.value; renderGrid(); });
-document.getElementById("dateSelect").addEventListener("change", (e) => { state.dateFilter = e.target.value; renderGrid(); });
+// Chip groups behave like a segmented control: one active value each.
+function wireChips(hostID, key) {
+  const host = document.getElementById(hostID);
+  host.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-value]");
+    if (!btn) return;
+    host.querySelectorAll("button").forEach(b => b.classList.toggle("active", b === btn));
+    state[key] = btn.dataset.value;
+    if (key === "sourceFilter") sourceSignature = "";
+    renderGrid();
+  });
+}
+wireChips("sortChips", "sort");
+wireChips("dateChips", "dateFilter");
+wireChips("sourceChips", "sourceFilter");
 document.getElementById("archivedToggle").addEventListener("change", (e) => {
   state.showArchived = e.target.checked;
   renderGrid();
@@ -527,7 +937,11 @@ document.getElementById("cardSize").addEventListener("input", (e) => {
   state.cardWidth = Number(e.target.value);
   renderGrid();
 });
-document.getElementById("searchInput").addEventListener("input", (e) => { state.query = e.target.value; renderGrid(); });
+document.getElementById("searchInput").addEventListener("input", (e) => {
+  state.query = e.target.value;
+  if (state.scope.kind === "dictation") { state.voiceTab = "history"; voiceSignature = ""; }
+  renderGrid();
+});
 
 document.getElementById("themeToggle").addEventListener("click", () => {
   state.theme = state.theme === "dark" ? "light" : state.theme === "light" ? "system" : "dark";
@@ -566,6 +980,229 @@ document.getElementById("autoImportCheck").addEventListener("change", (e) => {
 document.getElementById("autoNameCheck").addEventListener("change", (e) => {
   api.post("/api/preferences/auto-name", { enabled: e.target.checked });
 });
+document.getElementById("capturableCheck").addEventListener("change", (e) => {
+  api.post("/api/preferences/capturable", { enabled: e.target.checked });
+});
+
+// ---------- Selection & bulk actions ----------
+
+// Actions only ever touch what's on screen: a filter or search change drops
+// whatever it hides from the selection.
+function pruneSelection(visible) {
+  const ids = new Set(visible.map(i => i.id));
+  for (const id of state.selected) if (!ids.has(id)) state.selected.delete(id);
+  renderSelectionBar();
+}
+
+function setSelection(ids) {
+  state.selected = new Set(ids);
+  syncSelectionClasses();
+}
+
+function toggleSelected(id) {
+  if (state.selected.has(id)) state.selected.delete(id); else state.selected.add(id);
+  state.selectionAnchor = id;
+  syncSelectionClasses();
+}
+
+function selectRange(fromID, toID) {
+  const ids = visibleItems().map(i => i.id);
+  const a = ids.indexOf(fromID), b = ids.indexOf(toID);
+  if (a < 0 || b < 0) { toggleSelected(toID); return; }
+  for (const id of ids.slice(Math.min(a, b), Math.max(a, b) + 1)) state.selected.add(id);
+  syncSelectionClasses();
+}
+
+function clearSelection() { setSelection([]); state.selectionAnchor = null; }
+
+function syncSelectionClasses() {
+  document.querySelectorAll("#grid .card").forEach(card => card.classList.toggle("selected", state.selected.has(card.dataset.id)));
+  renderSelectionBar();
+}
+
+function renderSelectionBar() {
+  const bar = document.getElementById("selectionBar");
+  const n = state.selected.size;
+  bar.hidden = n === 0;
+  document.getElementById("content").classList.toggle("selecting", n > 0);
+  if (!n) return;
+  document.getElementById("selectionCount").textContent = `${n} selected`;
+  const items = selectedItems();
+  const allFav = items.length && items.every(i => i.isFavorite);
+  const allArchived = items.length && items.every(i => i.isArchived);
+  document.getElementById("selFavorite").title = allFav ? "Remove from favorites" : "Favorite";
+  document.getElementById("selArchive").title = allArchived ? "Unarchive" : "Archive";
+}
+
+function selectedItems() { return state.items.filter(i => state.selected.has(i.id)); }
+
+async function bulk(work) {
+  await Promise.all(selectedItems().map(work));
+  await loadAll();
+}
+
+async function bulkFavorite() {
+  const items = selectedItems();
+  const value = !items.every(i => i.isFavorite);
+  await bulk(i => api.post(`/api/favorite/${i.id}`, { value }));
+  showToast(value ? `Favorited ${items.length}` : `Unfavorited ${items.length}`);
+}
+
+async function bulkArchive() {
+  const items = selectedItems();
+  const value = !items.every(i => i.isArchived);
+  await bulk(i => api.post(`/api/archive/${i.id}`, { value }));
+  showToast(`${value ? "Archived" : "Unarchived"} ${items.length}`);
+  if (value && !state.showArchived) clearSelection();
+}
+
+async function bulkDelete() {
+  const n = state.selected.size;
+  if (!n) return;
+  const ok = await showConfirm(`Delete ${n} ${n === 1 ? "item" : "items"}?`, "This removes them from the Base permanently.");
+  if (!ok) return;
+  const ids = [...state.selected];
+  clearSelection();
+  await Promise.all(ids.map(id => api.del(`/api/assets/${id}`)));
+  await loadAll();
+  showToast(`Deleted ${n}`);
+}
+
+async function bulkAddToCollection(collID) {
+  const n = state.selected.size;
+  await bulk(i => api.post(`/api/collections/${collID}/members/${i.id}`, { value: true }));
+  const coll = state.collections.find(c => c.id === collID);
+  showToast(`Added ${n} to “${coll?.name || "collection"}”`);
+}
+
+function showCollectionPicker(x, y) {
+  showContextMenu(x, y, [
+    ...state.collections.map(coll => ({ label: coll.name, action: () => bulkAddToCollection(coll.id) })),
+    { label: "New Collection…", action: async () => { const coll = await createCollection(); if (coll?.id) bulkAddToCollection(coll.id); } },
+  ]);
+}
+
+function showBulkMenu(x, y) {
+  const items = selectedItems();
+  showContextMenu(x, y, [
+    { label: items.every(i => i.isFavorite) ? "Remove Favorite" : "Favorite", action: bulkFavorite },
+    { label: "Add to Collection…", action: () => showCollectionPicker(x, y) },
+    { label: items.every(i => i.isArchived) ? "Unarchive" : "Archive", action: bulkArchive },
+    { label: "Deselect All", action: clearSelection },
+    { label: `Delete ${items.length} from Base`, danger: true, action: bulkDelete },
+  ]);
+}
+
+document.getElementById("selAll").addEventListener("click", () => setSelection(visibleItems().map(i => i.id)));
+document.getElementById("selFavorite").addEventListener("click", bulkFavorite);
+document.getElementById("selArchive").addEventListener("click", bulkArchive);
+document.getElementById("selDelete").addEventListener("click", bulkDelete);
+document.getElementById("selClear").addEventListener("click", clearSelection);
+document.getElementById("selCollection").addEventListener("click", (e) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  showCollectionPicker(r.left, r.top - 8 - 32 * (state.collections.length + 1));
+});
+
+document.addEventListener("keydown", (e) => {
+  if (!overlay.hidden || !modalOverlay.hidden || isTypingTarget(e.target) || state.scope.kind === "collections" || state.scope.kind === "dictation") return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
+    e.preventDefault();
+    setSelection(visibleItems().map(i => i.id));
+  } else if (e.key === "Escape" && state.selected.size) {
+    clearSelection();
+  } else if ((e.key === "Backspace" || e.key === "Delete") && state.selected.size) {
+    e.preventDefault();
+    bulkDelete();
+  }
+});
+
+// Rubber-band selection: drag anywhere on the grid (on a card too — cards
+// don't drag) to select every card the rectangle touches. Coordinates are
+// kept in the scroll container's content space so the band survives
+// auto-scrolling past the visible edge.
+(() => {
+  const content = document.getElementById("content");
+  const band = document.getElementById("marquee");
+  let drag = null;
+
+  const toContent = (clientX, clientY) => {
+    const r = content.getBoundingClientRect();
+    return { x: clientX - r.left + content.scrollLeft, y: clientY - r.top + content.scrollTop };
+  };
+
+  function update() {
+    const r = content.getBoundingClientRect();
+    const p = toContent(drag.clientX, drag.clientY);
+    const left = Math.min(drag.start.x, p.x), right = Math.max(drag.start.x, p.x);
+    const top = Math.min(drag.start.y, p.y), bottom = Math.max(drag.start.y, p.y);
+    if (!drag.active) {
+      if (right - left < 5 && bottom - top < 5) return;
+      drag.active = true;
+      band.hidden = false;
+    }
+    band.style.left = (left - content.scrollLeft + r.left) + "px";
+    band.style.top = (Math.max(top - content.scrollTop, 0) + r.top) + "px";
+    band.style.width = (right - left) + "px";
+    band.style.height = (Math.min(bottom - content.scrollTop, r.height) - Math.max(top - content.scrollTop, 0)) + "px";
+
+    const next = new Set(drag.base);
+    for (const card of content.querySelectorAll("#grid .card")) {
+      const c = card.getBoundingClientRect();
+      const cl = c.left - r.left + content.scrollLeft, ct = c.top - r.top + content.scrollTop;
+      if (cl < right && cl + c.width > left && ct < bottom && ct + c.height > top) next.add(card.dataset.id);
+    }
+    state.selected = next;
+    syncSelectionClasses();
+  }
+
+  content.addEventListener("mousedown", (e) => {
+    if (e.button !== 0 || state.scope.kind === "collections" || state.scope.kind === "dictation" || e.target.closest("button, input, a, video[controls]")) return;
+    // Without this WebKit starts its own selection (or an image drag) under
+    // the band, tinting every card it crosses grey.
+    e.preventDefault();
+    window.getSelection()?.removeAllRanges();
+    drag = {
+      start: toContent(e.clientX, e.clientY), clientX: e.clientX, clientY: e.clientY, active: false,
+      base: e.metaKey || e.ctrlKey || e.shiftKey ? new Set(state.selected) : new Set(),
+    };
+    drag.timer = setInterval(() => {
+      if (!drag?.active) return;
+      const r = content.getBoundingClientRect();
+      const edge = 40;
+      const dy = drag.clientY < r.top + edge ? -(r.top + edge - drag.clientY) : drag.clientY > r.bottom - edge ? drag.clientY - (r.bottom - edge) : 0;
+      if (dy) { content.scrollTop += Math.max(-30, Math.min(30, dy / 2)); update(); }
+    }, 16);
+  });
+
+  window.addEventListener("mousemove", (e) => {
+    if (!drag) return;
+    drag.clientX = e.clientX; drag.clientY = e.clientY;
+    update();
+    if (drag.active) e.preventDefault();
+  });
+
+  window.addEventListener("mouseup", () => {
+    if (!drag) return;
+    clearInterval(drag.timer);
+    if (drag.active) {
+      band.hidden = true;
+      suppressClickUntil = Date.now() + 100;
+    }
+    drag = null;
+  });
+
+  // The mouseup that ends a drag still fires a click on whatever card it
+  // landed on; that click isn't a request to open or toggle the card.
+  let suppressClickUntil = 0;
+  window.addEventListener("click", (e) => {
+    if (Date.now() < suppressClickUntil) { e.stopPropagation(); e.preventDefault(); }
+  }, { capture: true });
+
+  // A plain click on empty grid space clears the selection, as in Finder.
+  content.addEventListener("click", (e) => {
+    if (!e.target.closest(".card") && !e.metaKey && !e.shiftKey && state.selected.size) clearSelection();
+  });
+})();
 
 // ---------- Drag & drop upload ----------
 

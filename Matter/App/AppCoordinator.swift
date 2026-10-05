@@ -71,6 +71,7 @@ final class AppCoordinator {
     CaptureHistoryRetentionService.shared.start()
     CaptureToBaseBridge.shared.start()
     CaptureFileNamer.shared.start()
+    DictationController.shared.start()
     DiagnosticLogger.shared.log(.debug, .lifecycle, "Background schedulers started")
 
     AppStatusBarController.shared.setup(

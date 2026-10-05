@@ -13,7 +13,7 @@ final class AnnotationService: NSObject, CreativeAIAnnotationProtocol {
 
   /// Drop the model this long after the last request, so an idle service does
   /// not hold 4B weights resident (§19).
-  private let idleUnloadInterval: TimeInterval = 120
+  private var idleUnloadInterval: TimeInterval = 120
   private var idleUnloadTask: Task<Void, Never>?
 
   func annotateImage(
@@ -36,6 +36,46 @@ final class AnnotationService: NSObject, CreativeAIAnnotationProtocol {
         reply(text, nil)
       } catch {
         reply(nil, error.localizedDescription)
+      }
+    }
+  }
+
+  func generateText(
+    modelDirectoryPath: String,
+    systemPrompt: String,
+    userPrompt: String,
+    withReply reply: @escaping (String?, String?) -> Void
+  ) {
+    cancelIdleUnload()
+    Task {
+      defer { scheduleIdleUnload() }
+      do {
+        let text = try await runner.generateText(
+          modelDirectory: URL(fileURLWithPath: modelDirectoryPath, isDirectory: true),
+          systemPrompt: systemPrompt,
+          userPrompt: userPrompt
+        )
+        reply(text, nil)
+      } catch {
+        reply(nil, error.localizedDescription)
+      }
+    }
+  }
+
+  func prewarm(
+    modelDirectoryPath: String,
+    keepAliveSeconds: Double,
+    withReply reply: @escaping (String?) -> Void
+  ) {
+    cancelIdleUnload()
+    idleUnloadInterval = max(120, min(keepAliveSeconds, 1800))
+    Task {
+      defer { scheduleIdleUnload() }
+      do {
+        try await runner.warm(modelDirectory: URL(fileURLWithPath: modelDirectoryPath, isDirectory: true))
+        reply(nil)
+      } catch {
+        reply(error.localizedDescription)
       }
     }
   }

@@ -7,6 +7,8 @@
 //  can evolve without touching storage, and vice versa.
 //
 
+import AVFoundation
+import ApplicationServices
 import Foundation
 
 struct ItemDTO: Encodable {
@@ -184,5 +186,89 @@ struct StorageDTO: Encodable {
       files += 1
     }
     return (bytes, files)
+  }
+}
+
+// MARK: - Dictation
+
+struct DictationStatusDTO: Encodable {
+  struct Entry: Encodable {
+    var id: String
+    var date: String
+    var text: String
+    var raw: String
+    var refined: Bool
+    var edited: Bool
+    var inserted: Bool
+    var appName: String?
+    var duration: Double
+    var hasAudio: Bool
+    var transcribeSeconds: Double?
+    var polishSeconds: Double?
+  }
+
+  struct Profile: Encodable {
+    var name: String
+    var summary: String
+    var catchphrase: String
+    var peak: String
+    var peakNote: String
+    var createdAt: String
+  }
+
+  var enabled: Bool
+  var widget: Bool
+  var refine: Bool
+  var language: String
+  var modelState: String
+  var modelProgress: Double?
+  var modelError: String?
+  var refinerAvailable: Bool
+  var accessibility: Bool
+  var microphone: String
+  var entries: [Entry]
+  var totalWords: Int
+  var profile: Profile?
+  var profileGenerating: Bool
+  var profileError: String?
+  var wordsUntilProfileUpdate: Int
+
+  @MainActor
+  init(_ controller: DictationController) {
+    enabled = controller.isEnabled
+    widget = controller.showsWidget
+    refine = controller.refineEnabled
+    language = controller.language
+    switch controller.modelState {
+    case .notInstalled: modelState = "notInstalled"
+    case .downloading(let p): modelState = "downloading"; modelProgress = p
+    case .loading: modelState = "loading"
+    case .ready: modelState = "ready"
+    case .failed(let message): modelState = "failed"; modelError = message
+    }
+    refinerAvailable = DictationRefiner.isAvailable
+    accessibility = AXIsProcessTrusted()
+    switch AVCaptureDevice.authorizationStatus(for: .audio) {
+    case .authorized: microphone = "granted"
+    case .notDetermined: microphone = "notDetermined"
+    default: microphone = "denied"
+    }
+    let iso = ISO8601DateFormatter()
+    let fm = FileManager.default
+    entries = controller.history.entries.map {
+      Entry(id: $0.id, date: iso.string(from: $0.date), text: $0.text, raw: $0.raw, refined: $0.refined,
+            edited: $0.edited, inserted: $0.inserted, appName: $0.appName, duration: $0.duration,
+            hasAudio: fm.fileExists(atPath: DictationHistoryStore.audioURL(for: $0.id).path),
+            transcribeSeconds: $0.transcribeSeconds, polishSeconds: $0.polishSeconds)
+    }
+    totalWords = controller.history.totalWords
+    let voice = controller.voiceProfile
+    profile = voice.profile.map {
+      Profile(name: $0.name, summary: $0.summary, catchphrase: $0.catchphrase, peak: $0.peak,
+              peakNote: $0.peakNote, createdAt: iso.string(from: $0.createdAt))
+    }
+    profileGenerating = voice.isGenerating
+    profileError = voice.lastError
+    wordsUntilProfileUpdate = voice.wordsUntilNextUpdate(totalWords: totalWords)
   }
 }

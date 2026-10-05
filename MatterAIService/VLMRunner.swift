@@ -71,6 +71,33 @@ actor VLMRunner {
     }
   }
 
+  func generateText(
+    modelDirectory: URL,
+    systemPrompt: String,
+    userPrompt: String
+  ) async throws -> String {
+    let container = try await loadedContainer(modelDirectory: modelDirectory)
+    return try await container.perform { (context: ModelContext) -> String in
+      let input = UserInput(chat: [.system(systemPrompt), .user(userPrompt)])
+      let lmInput = try await context.processor.prepare(input: input)
+      let stream = try MLXLMCommon.generate(
+        input: lmInput, parameters: GenerateParameters(temperature: 0.1, topP: 0.9), context: context
+      )
+      var text = ""
+      for await item in stream {
+        if let chunk = item.chunk {
+          text += chunk
+          if text.count > self.maxReplyCharacters { break }
+        }
+      }
+      return text
+    }
+  }
+
+  func warm(modelDirectory: URL) async throws {
+    _ = try await loadedContainer(modelDirectory: modelDirectory)
+  }
+
   func unload() {
     container = nil
     loadedFrom = nil

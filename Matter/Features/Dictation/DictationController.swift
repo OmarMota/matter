@@ -1,0 +1,260 @@
+//
+//  DictationController.swift
+//  Matter
+//
+//  Push-to-talk dictation, end to end and on device:
+//  Ctrl (hold or double-tap) → microphone → Whisper → local clean-up in the
+//  speaker's style → pasted into the focused text field and left on the
+//  clipboard → kept in the history shown in the Wall.
+//
+
+import AppKit
+import AVFoundation
+
+@MainActor
+final class DictationController {
+  static let shared = DictationController()
+
+  enum ModelState: Equatable {
+    case notInstalled
+    case downloading(Double)
+    case loading
+    case ready
+    case failed(String)
+  }
+
+  private enum Keys {
+    static let enabled = "dictation.enabled"
+    static let refine = "dictation.refine"
+    static let language = "dictation.language"
+    static let widget = "dictation.widget"
+  }
+
+  private(set) var modelState: ModelState = .notInstalled
+  let history = DictationHistoryStore()
+  let voiceProfile = DictationVoiceProfileStore()
+
+  private let recorder = DictationAudioRecorder()
+  private let transcriber = DictationTranscriber()
+  private let hotkeys = DictationHotkeyMonitor()
+  private let hud = DictationHUDController()
+  private var isRecording = false
+  private var isProcessing = false
+  private var startedAt = Date()
+
+  var isEnabled: Bool {
+    get { UserDefaults.standard.object(forKey: Keys.enabled) as? Bool ?? true }
+    set {
+      UserDefaults.standard.set(newValue, forKey: Keys.enabled)
+      syncHotkeys()
+    }
+  }
+
+  var refineEnabled: Bool {
+    get { UserDefaults.standard.object(forKey: Keys.refine) as? Bool ?? true }
+    set { UserDefaults.standard.set(newValue, forKey: Keys.refine) }
+  }
+
+  /// Keep the small pill on screen between dictations.
+  var showsWidget: Bool {
+    get { UserDefaults.standard.object(forKey: Keys.widget) as? Bool ?? true }
+    set {
+      UserDefaults.standard.set(newValue, forKey: Keys.widget)
+      syncWidget()
+    }
+  }
+
+  /// "auto", or an ISO code such as "it" / "en".
+  var language: String {
+    get { UserDefaults.standard.string(forKey: Keys.language) ?? "auto" }
+    set { UserDefaults.standard.set(newValue, forKey: Keys.language) }
+  }
+
+  private init() {
+    hotkeys.onStart = { [weak self] in self?.begin() }
+    hotkeys.onLock = { [weak self] in self?.hud.model.locked = true }
+    hotkeys.onFinish = { [weak self] in self?.finish() }
+    hotkeys.onCancel = { [weak self] in self?.cancel() }
+    hud.model.onStartHandsFree = { [weak self] in self?.beginHandsFree() }
+    hud.model.onStop = { [weak self] in
+      self?.hotkeys.endLockedSession()
+      self?.finish()
+    }
+    recorder.onLevel = { [weak self] level in self?.hud.setLevel(level) }
+  }
+
+  /// Called at launch: listens for Ctrl and warms the model if it's there.
+  func start() {
+    syncHotkeys()
+    syncWidget()
+    if DictationTranscriber.isModelDownloaded {
+      Task { await loadModel() }
+    }
+  }
+
+  /// Downloads (once) and loads the speech model.
+  func prepare() {
+    switch modelState {
+    case .downloading, .loading, .ready: return
+    default: break
+    }
+    Task {
+      if !DictationTranscriber.isModelDownloaded {
+        modelState = .downloading(0)
+        do {
+          try await transcriber.download { fraction in
+            Task { @MainActor in
+              if case .downloading = DictationController.shared.modelState {
+                DictationController.shared.modelState = .downloading(fraction)
+              }
+            }
+          }
+        } catch {
+          modelState = .failed(error.localizedDescription)
+          return
+        }
+      }
+      await loadModel()
+    }
+    if !AXIsProcessTrusted() { requestAccessibility() }
+  }
+
+  func requestAccessibility() {
+    let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+    _ = AXIsProcessTrustedWithOptions(options)
+  }
+
+  private func loadModel() async {
+    modelState = .loading
+    do {
+      try await transcriber.load()
+      modelState = .ready
+      syncWidget()
+    } catch {
+      modelState = .failed(error.localizedDescription)
+    }
+  }
+
+  private func syncHotkeys() {
+    if isEnabled { hotkeys.start() } else { hotkeys.stop() }
+    syncWidget()
+  }
+
+  private func syncWidget() {
+    hud.showsWhenIdle = isEnabled && showsWidget && modelState == .ready
+  }
+
+  /// Clicking the resting pill: dictate until Ctrl is tapped or Stop clicked.
+  private func beginHandsFree() {
+    begin()
+    guard isRecording else { return }
+    hotkeys.enterLockedSession()
+    hud.model.locked = true
+  }
+
+  // MARK: - Session
+
+  private func begin() {
+    guard !isRecording, !isProcessing else { return }
+    guard modelState == .ready else {
+      let note: String
+      switch modelState {
+      case .loading: note = "Dictation is warming up…"
+      case .downloading: note = "Speech model still downloading…"
+      default: note = DictationError.modelNotReady.localizedDescription
+      }
+      hud.show(.message(note), autoHideAfter: 2)
+      if modelState == .notInstalled { BaseWindowController.shared.show() }
+      return
+    }
+    switch AVCaptureDevice.authorizationStatus(for: .audio) {
+    case .authorized:
+      break
+    case .notDetermined:
+      AVCaptureDevice.requestAccess(for: .audio) { _ in }
+      hud.show(.message("Allow the microphone, then try again"), autoHideAfter: 2.5)
+      return
+    default:
+      hud.show(.message(DictationError.microphoneDenied.localizedDescription), autoHideAfter: 2.5)
+      return
+    }
+    do {
+      try recorder.start()
+    } catch {
+      hud.show(.message(error.localizedDescription), autoHideAfter: 2.5)
+      return
+    }
+    isRecording = true
+    startedAt = Date()
+    if refineEnabled { DictationRefiner.prewarm() }
+    hud.model.locked = false
+    hud.show(.listening)
+  }
+
+  private func cancel() {
+    guard isRecording else { return }
+    _ = recorder.stop()
+    isRecording = false
+    hud.hide()
+  }
+
+  private func finish() {
+    guard isRecording else { return }
+    let (samples, peak) = recorder.stop()
+    isRecording = false
+    hud.model.locked = false
+    let duration = Date().timeIntervalSince(startedAt)
+
+    // Under half a second, or never above a whisper: nothing was said.
+    guard Double(samples.count) / DictationAudioRecorder.sampleRate > 0.5, peak > 0.01 else {
+      hud.show(.message(DictationError.noSpeech.localizedDescription), autoHideAfter: 1.4)
+      return
+    }
+
+    let id = UUID().uuidString
+    DispatchQueue.global(qos: .utility).async { DictationHistoryStore.writeAudio(samples, id: id) }
+
+    isProcessing = true
+    hud.show(.transcribing)
+    let language = self.language == "auto" ? nil : self.language
+    Task {
+      defer { isProcessing = false }
+      let raw: String
+      let transcribeStart = Date()
+      do {
+        raw = try await transcriber.transcribe(samples, language: language)
+      } catch {
+        hud.show(.message("Couldn't transcribe"), autoHideAfter: 2.5)
+        return
+      }
+      guard !raw.isEmpty else {
+        hud.show(.message(DictationError.noSpeech.localizedDescription), autoHideAfter: 1.4)
+        return
+      }
+
+      let transcribeSeconds = Date().timeIntervalSince(transcribeStart)
+      var text = raw
+      var refined = false
+      var polishSeconds: Double?
+      if refineEnabled, DictationRefiner.isAvailable {
+        let polishStart = Date()
+        defer { polishSeconds = Date().timeIntervalSince(polishStart) }
+        hud.show(.refining)
+        if let polished = await DictationRefiner.refine(raw, styleSamples: history.styleSamples()) {
+          text = polished
+          refined = polished != raw
+        }
+      }
+
+      let result = DictationInserter.deliver(text)
+      history.add(DictationEntry(
+        id: id, date: Date(), raw: raw, text: text,
+        refined: refined, edited: false, inserted: result.inserted,
+        appName: result.appName, duration: duration,
+        transcribeSeconds: transcribeSeconds, polishSeconds: polishSeconds
+      ))
+      hud.show(.done(inserted: result.inserted), autoHideAfter: result.inserted ? 1.2 : 2.4)
+      voiceProfile.refreshIfDue(history: history)
+    }
+  }
+}

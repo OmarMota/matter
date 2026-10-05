@@ -83,3 +83,34 @@ private final class ContinuationBox: @unchecked Sendable {
     if shouldResume { cont?.resume(with: result) }
   }
 }
+
+extension XPCVLMEngine {
+  /// Text-only generation on the same local model (dictation clean-up).
+  func generateText(system: String, user: String) async throws -> String {
+    let connection = NSXPCConnection(serviceName: creativeAIAnnotationServiceName)
+    connection.remoteObjectInterface = NSXPCInterface(with: CreativeAIAnnotationProtocol.self)
+    connection.resume()
+    defer { connection.invalidate() }
+
+    let box = ContinuationBox()
+    return try await withCheckedThrowingContinuation { continuation in
+      box.continuation = continuation
+      let proxy = connection.remoteObjectProxyWithErrorHandler { error in
+        box.finish(.failure(VLMEngineError.inferenceFailed(error.localizedDescription)))
+      } as? CreativeAIAnnotationProtocol
+      guard let proxy else {
+        box.finish(.failure(VLMEngineError.inferenceFailed("could not obtain the AI service proxy")))
+        return
+      }
+      proxy.generateText(modelDirectoryPath: modelDirectory.path, systemPrompt: system, userPrompt: user) { output, errorMessage in
+        if let errorMessage {
+          box.finish(.failure(VLMEngineError.inferenceFailed(errorMessage)))
+        } else if let output, !output.isEmpty {
+          box.finish(.success(output))
+        } else {
+          box.finish(.failure(VLMEngineError.inferenceFailed("the AI service returned no text")))
+        }
+      }
+    }
+  }
+}

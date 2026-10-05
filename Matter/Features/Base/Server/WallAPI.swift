@@ -100,6 +100,38 @@ final class WallAPI {
         CaptureFileNamer.shared.isEnabled = enabled
       }
       return .json(OKDTO())
+    case ("GET", "/api/preferences/capturable"):
+      return .json(["enabled": BaseWindowController.shared.isCapturable])
+    case ("POST", "/api/preferences/capturable"):
+      if let enabled: Bool = decode(request.body, key: "enabled") {
+        BaseWindowController.shared.isCapturable = enabled
+      }
+      return .json(OKDTO())
+    case ("GET", "/api/dictation"):
+      return .json(DictationStatusDTO(DictationController.shared))
+    case ("POST", "/api/dictation/settings"):
+      let dictation = DictationController.shared
+      if let v: Bool = decode(request.body, key: "enabled") { dictation.isEnabled = v }
+      if let v: Bool = decode(request.body, key: "refine") { dictation.refineEnabled = v }
+      if let v: String = decode(request.body, key: "language") { dictation.language = v }
+      if let v: Bool = decode(request.body, key: "widget") { dictation.showsWidget = v }
+      return .json(DictationStatusDTO(dictation))
+    case ("POST", "/api/dictation/prepare"):
+      DictationController.shared.prepare()
+      return .json(OKDTO())
+    case ("POST", "/api/dictation/accessibility"):
+      DictationController.shared.requestAccessibility()
+      if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+        NSWorkspace.shared.open(url)
+      }
+      return .json(OKDTO())
+    case ("POST", "/api/dictation/profile/refresh"):
+      let dictation = DictationController.shared
+      dictation.voiceProfile.refresh(history: dictation.history)
+      return .json(DictationStatusDTO(dictation))
+    case ("POST", "/api/dictation/clear"):
+      DictationController.shared.history.clear()
+      return .json(OKDTO())
     case ("POST", "/api/preferences/auto-import"):
       if let enabled: Bool = decode(request.body, key: "enabled") {
         CaptureToBaseBridge.shared.isEnabled = enabled
@@ -193,6 +225,27 @@ final class WallAPI {
     if let id = request.pathComponent(after: "/api/copy/"), request.method == "POST" {
       copyToClipboard(id: id)
       return .json(OKDTO())
+    }
+    if let id = request.pathComponent(after: "/api/dictation/entries/") {
+      let history = DictationController.shared.history
+      if request.method == "DELETE" { history.delete(id: id); return .json(OKDTO()) }
+      if request.method == "POST", let text: String = decode(request.body, key: "text") {
+        history.update(id: id, text: text)
+        return .json(OKDTO())
+      }
+    }
+    if let id = request.pathComponent(after: "/api/dictation/audio/"), request.method == "GET" {
+      return Self.serveFile(at: DictationHistoryStore.audioURL(for: id), rangeHeader: request.headers["range"])
+    }
+    if let id = request.pathComponent(after: "/api/dictation/copy/"), request.method == "POST" {
+      if let entry = DictationController.shared.history.entries.first(where: { $0.id == id }) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(entry.text, forType: .string)
+      }
+      return .json(OKDTO())
+    }
+    if let tool = request.pathComponent(after: "/api/tools/"), request.method == "POST" {
+      return openTool(tool)
     }
     if let rest = request.pathComponent(after: "/api/collections/") {
       return collectionSubroute(rest, method: request.method, body: request.body)
@@ -293,6 +346,21 @@ final class WallAPI {
     } else {
       pb.writeObjects([url as NSURL])
     }
+  }
+
+  /// The Wall's Tools rail — the same entry points as the status bar menu.
+  private func openTool(_ tool: String) -> HTTPResponse {
+    switch tool {
+    case "annotate": AnnotateManager.shared.openEmptyAnnotation()
+    case "combine": CombineImagesCoordinator.shared.presentPicker()
+    case "video": VideoEditorManager.shared.openEmptyEditor()
+    case "edit-file": MediaOpenRouter.presentOpenPanel()
+    case "studio": StudioWindowController.shared.show()
+    case "compress-pdf": PDFCompressorWindowController.shared.show()
+    case "history": HistoryFloatingManager.shared.toggle()
+    default: return .notFound()
+    }
+    return .json(OKDTO())
   }
 
   private func choosePDF() -> HTTPResponse {
