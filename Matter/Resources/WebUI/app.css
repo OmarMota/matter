@@ -852,3 +852,5 @@ input::selection, textarea::selection { background: var(--accent-bg); }
 
 .dict-sub { display: block; font: 400 10.5px var(--mono); letter-spacing: 0.04em; color: var(--text-tertiary); margin-top: 2px; }
 .crash-row { width: 100%; border: none; background: transparent; text-align: left; color: var(--text-caption); font: 400 11px var(--mono); border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; margin-top: 4px; }
+.menu-action { width: 100%; border: none; background: transparent; text-align: left; }
+.menu-action:first-of-type { border-top: 1px solid var(--border); border-radius: 0; margin-top: 4px; padding-top: 10px; }

@@ -71,6 +71,28 @@ final class AIModelManager: ObservableObject {
     """
   }
 
+  /// 0…1 while the model downloads from the Wall or the onboarding.
+  @Published private(set) var downloadProgress: Double?
+  @Published private(set) var downloadError: String?
+
+  /// Downloads the vision model into `modelDirectory` (one time, ~3 GB).
+  func install() {
+    guard downloadProgress == nil, !isModelPresent else { return }
+    downloadProgress = 0
+    downloadError = nil
+    Task {
+      do {
+        try await HuggingFaceModelDownloader.download(repo: Self.modelRepoID, to: modelDirectory) { [weak self] fraction in
+          self?.downloadProgress = fraction
+        }
+      } catch {
+        downloadError = error.localizedDescription
+      }
+      downloadProgress = nil
+      refresh()
+    }
+  }
+
   func refresh() {
     if !isEnabled {
       state = .disabled

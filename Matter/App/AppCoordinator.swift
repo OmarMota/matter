@@ -83,6 +83,7 @@ final class AppCoordinator {
     // Matter now keeps a permanent Dock icon and opens to the Wall — its
     // "home" — rather than launching invisibly into just a menu-bar item.
     BaseWindowController.shared.show()
+    MatterSetupWindowController.shared.showIfNeeded()
     DiagnosticLogger.shared.log(
       .debug,
       .ui,

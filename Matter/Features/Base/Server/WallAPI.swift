@@ -181,6 +181,16 @@ final class WallAPI {
       guard let ids: [String] = decode(request.body, key: "ids"), !ids.isEmpty else { return .badRequest() }
       copyToClipboard(ids: ids)
       return .json(OKDTO())
+    case ("POST", "/api/setup/show"):
+      MatterSetupWindowController.shared.show()
+      return .json(OKDTO())
+    case ("POST", "/api/report/export"):
+      let url = DiagnosticReportExporter.export()
+      return .json(["path": url?.path ?? ""])
+    case ("POST", "/api/ai/install-vision"):
+      AIModelManager.shared.isEnabled = true
+      AIModelManager.shared.install()
+      return .json(OKDTO())
     case ("GET", "/api/crashes"):
       return .json(["count": CrashLogCollector.count])
     case ("POST", "/api/crashes/reveal"):

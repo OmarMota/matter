@@ -56,36 +56,9 @@ final class DictationTextModel {
     }
   }
 
-  private struct RepoInfo: Decodable {
-    struct Sibling: Decodable { let rfilename: String }
-    let siblings: [Sibling]
-  }
-
   private func download() async throws {
-    let api = URL(string: "https://huggingface.co/api/models/\(Self.repo)")!
-    let (data, _) = try await URLSession.shared.data(from: api)
-    let files = try JSONDecoder().decode(RepoInfo.self, from: data).siblings.map(\.rfilename)
-      .filter { !$0.contains("/") && $0 != "README.md" && !$0.hasPrefix(".") }
-
-    // Download into a staging folder so a half-finished model is never used.
-    let staging = Self.directory.deletingLastPathComponent()
-      .appendingPathComponent(".staging-\(Self.directory.lastPathComponent)", isDirectory: true)
-    try? FileManager.default.removeItem(at: staging)
-    try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
-
-    // Weights dominate the size; count progress by file, weights weighted.
-    let weights = files.map { $0.hasSuffix(".safetensors") ? 50.0 : 1.0 }
-    let total = weights.reduce(0, +)
-    var done = 0.0
-    for (file, weight) in zip(files, weights) {
-      let url = URL(string: "https://huggingface.co/\(Self.repo)/resolve/main/\(file)")!
-      let (temp, response) = try await URLSession.shared.download(from: url)
-      guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-      try FileManager.default.moveItem(at: temp, to: staging.appendingPathComponent(file))
-      done += weight
-      state = .downloading(done / total)
+    try await HuggingFaceModelDownloader.download(repo: Self.repo, to: Self.directory) { [weak self] fraction in
+      if case .downloading = self?.state { self?.state = .downloading(fraction) }
     }
-    try? FileManager.default.removeItem(at: Self.directory)
-    try FileManager.default.moveItem(at: staging, to: Self.directory)
   }
 }

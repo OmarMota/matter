@@ -1,0 +1,40 @@
+MATTER — build di prova
+
+Grazie per provarlo! Matter è un'app per Mac: screenshot e registrazioni,
+una libreria visiva (la Base) e la dettatura con Ctrl. Funziona tutto sul
+tuo Mac: niente account, niente cloud.
+
+REQUISITI
+- Mac con chip Apple (M1 o successivi). I Mac Intel non sono supportati.
+- macOS 14 Sonoma o più recente.
+- 16 GB di memoria consigliati per la correzione AI della dettatura.
+
+INSTALLAZIONE
+1. Trascina Matter.app nella cartella Applicazioni.
+2. Aprila con doppio clic. macOS dirà che non può verificare lo
+   sviluppatore: è normale, questa build non è ancora firmata da Apple.
+   Premi "Fine" (non spostarla nel Cestino).
+3. Apri Impostazioni di Sistema → Privacy e sicurezza, scorri in basso e
+   premi "Apri comunque" accanto a Matter. Conferma con la password.
+4. Riapri Matter: parte la configurazione guidata (permessi e modelli AI).
+
+In alternativa, da Terminale (una riga):
+  xattr -dr com.apple.quarantine /Applications/Matter.app
+
+PERMESSI
+La configurazione guidata ti chiede Registrazione schermo, Accessibilità,
+Microfono e (facoltativa) Fotocamera. Dopo aver attivato Registrazione
+schermo, Matter va riavviata: c'è un pulsante apposta.
+
+MODELLI AI
+Si scaricano una volta sola dalla configurazione guidata (circa 630 MB per
+la dettatura, 2,1 GB per la correzione, 3 GB per le immagini). Sono tutti
+facoltativi; dopo il download Matter funziona offline.
+
+SE QUALCOSA NON VA
+Nella Base, menu ··· in alto a destra → "Export report…": crea uno zip sul
+Desktop con i crash e i log (niente dei tuoi file o delle tue dettature).
+Mandamelo insieme a due righe su cosa stavi facendo.
+
+AGGIORNAMENTI
+Ti mando un nuovo zip: sostituisci Matter.app in Applicazioni.

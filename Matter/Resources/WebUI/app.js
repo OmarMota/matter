@@ -83,6 +83,12 @@ async function loadCrashes() {
   } catch {}
 }
 document.getElementById("crashRow").addEventListener("click", () => api.post("/api/crashes/reveal"));
+document.getElementById("setupBtn").addEventListener("click", () => { document.getElementById("moreMenu").hidden = true; api.post("/api/setup/show"); });
+document.getElementById("reportBtn").addEventListener("click", async () => {
+  document.getElementById("moreMenu").hidden = true;
+  const { path } = await api.post("/api/report/export");
+  showToast(path ? "Report saved to the Desktop" : "Couldn't create the report");
+});
 loadCrashes();
 
 async function loadAutoImport() {
@@ -95,6 +101,11 @@ async function loadAutoImport() {
     document.getElementById("capturableCheck").checked = capturable.enabled;
   } catch {}
 }
+
+// A missing model is one click from the download, in the setup window.
+document.getElementById("aiPill").addEventListener("click", () => {
+  if (document.getElementById("aiPill").dataset.state === "notInstalled") api.post("/api/setup/show");
+});
 
 loadAll();
 loadAIStatus();

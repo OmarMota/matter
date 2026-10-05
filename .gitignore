@@ -19,3 +19,6 @@ Matter/Config/Secrets.xcconfig
 .codex
 
 .dd
+
+# Tester zips (scripts/package-friends.sh)
+/dist
