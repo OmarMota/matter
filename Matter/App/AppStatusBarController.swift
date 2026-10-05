@@ -713,6 +713,17 @@ final class AppStatusBarController: ObservableObject {
       item.isEnabled = true
       return item
 
+    case .cameraStudio:
+      let item = NSMenuItem(
+        title: "Camera Studio…",
+        action: #selector(cameraStudioAction),
+        keyEquivalent: ""
+      )
+      item.target = self
+      item.image = NSImage(systemSymbolName: "video", accessibilityDescription: nil)
+      item.isEnabled = true
+      return item
+
     case .compressPDF:
       let item = NSMenuItem(
         title: "Compress PDF…",
@@ -857,6 +868,11 @@ final class AppStatusBarController: ObservableObject {
   @objc private func browserStudioAction() {
     logMenuAction("browserStudio")
     StudioWindowController.shared.show()
+  }
+
+  @objc private func cameraStudioAction() {
+    logMenuAction("cameraStudio")
+    CameraStudioWindowController.shared.show()
   }
 
   @objc private func compressPDFAction() {

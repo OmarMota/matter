@@ -435,6 +435,7 @@ final class WallAPI {
     case "video": VideoEditorManager.shared.openEmptyEditor()
     case "edit-file": MediaOpenRouter.presentOpenPanel()
     case "studio": StudioWindowController.shared.show()
+    case "camera-studio": CameraStudioWindowController.shared.show()
     case "compress-pdf": PDFCompressorWindowController.shared.show()
     case "history": HistoryFloatingManager.shared.toggle()
     default: return .notFound()
