@@ -23,8 +23,8 @@
   --display: "Archivo", "Arial Narrow", sans-serif;
   --sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  --radius-card: 16px;
-  --radius-stage: 12px;
+  --radius-card: 0;
+  --radius-stage: 0;
   --gutter: 24px;
   --max: 1320px;
 }
@@ -39,7 +39,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 a { color: inherit; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 0; }
 img, svg { display: block; }
 
 .mono { font-family: var(--mono); font-size: 12px; letter-spacing: 0; }
@@ -68,7 +68,7 @@ m-slab[variant="outline"] > svg path:first-child { fill: rgba(0,0,0,.4); stroke:
 /* Glass pill (controls) */
 .pill {
   display: inline-flex; align-items: center; gap: 8px;
-  height: 36px; padding: 0 16px; border-radius: 999px;
+  height: 36px; padding: 0 16px; border-radius: 0;
   border: 1px solid var(--control); background: rgba(0, 0, 0, 0.4);
   color: var(--ink-100); font: 500 13.5px/1 var(--sans); text-decoration: none;
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
@@ -78,8 +78,8 @@ m-slab[variant="outline"] > svg path:first-child { fill: rgba(0,0,0,.4); stroke:
 .pill--solid { background: var(--chalk); color: var(--black); border-color: transparent; }
 .pill--solid:hover { background: rgba(244, 248, 233, 0.88); }
 
-.card { background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-card); }
-.stage { background: var(--black); border-radius: var(--radius-stage); }
+.card { background: var(--card); border: 1px solid var(--hairline); border-radius: 0; }
+.stage { background: var(--black); border-radius: 0; }
 
 .wrap { max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
 

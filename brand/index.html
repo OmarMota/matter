@@ -15,7 +15,7 @@
   header.top .mark { width: 30px; color: var(--chalk); }
   header.top b { font-weight: 500; font-size: 14px; }
   header.top nav { margin-left: auto; display: flex; gap: 2px; flex-wrap: wrap; }
-  header.top nav a { font-size: 13px; color: var(--ink-50); text-decoration: none; padding: 6px 10px; border-radius: 999px; }
+  header.top nav a { font-size: 13px; color: var(--ink-50); text-decoration: none; padding: 6px 10px; border-radius: 0; }
   header.top nav a:hover { color: var(--ink-100); background: rgba(244,248,233,.06); }
 
   section { padding: 120px 0 0; }
@@ -41,14 +41,14 @@
   /* Positioning */
   .bench { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: var(--gutter); }
   .bench > div { border-top: 1px solid var(--hairline); padding-top: 18px; }
-  .bench .vis { height: 180px; border-radius: 14px; margin-bottom: 18px; display: grid; place-items: center; overflow: hidden; position: relative; }
+  .bench .vis { height: 180px; border-radius: 0; margin-bottom: 18px; display: grid; place-items: center; overflow: hidden; position: relative; }
   .bench h3 { font-size: 20px; letter-spacing: -0.01em; }
   .bench .who { font-size: 13px; color: var(--ink-40); margin-top: 2px; }
   .bench p { color: var(--ink-60); font-size: 14px; margin: 10px 0 0; }
   .vis-soft { background: #efe9e1; }
-  .vis-soft i { position: absolute; border-radius: 50%; filter: blur(18px); }
+  .vis-soft i { position: absolute; border-radius: 0; filter: blur(18px); }
   .bench .vis-grid { background: #141414; padding: 14px; grid-template-columns: repeat(5, 1fr); gap: 8px; place-items: stretch; }
-  .vis-grid i { border-radius: 8px; background: #2a2a2a; }
+  .vis-grid i { border-radius: 0; background: #2a2a2a; }
   .vis-sharp { background: #000; border: 1px solid var(--hairline); }
   .vis-sharp svg { width: 64%; fill: var(--chalk); }
   @media (max-width: 860px) { .bench { grid-template-columns: 1fr; } }
@@ -59,7 +59,7 @@
   .traits b { display: block; font-size: clamp(34px, 3.6vw, 52px); }
   .traits p { color: var(--ink-60); font-size: 14px; margin: 10px 0 0; }
   @media (max-width: 860px) { .traits { grid-template-columns: repeat(2, minmax(0,1fr)); } }
-  .voice { margin-top: 40px; border-radius: 16px; border: 1px solid var(--hairline); overflow: hidden; }
+  .voice { margin-top: 40px; border-radius: 0; border: 1px solid var(--hairline); overflow: hidden; }
   .voice .r { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--hairline); }
   .voice .r:first-child { border-top: 0; }
   .voice .r > div { padding: 14px 18px; font-size: 14.5px; }
@@ -80,7 +80,7 @@
 
   /* System */
   .resizer { position: relative; resize: both; overflow: hidden; width: 560px; height: 260px; min-width: 40px; min-height: 10px; max-width: 100%;
-             border: 1px dashed rgba(244,248,233,.25); border-radius: 4px; display: grid; place-items: stretch; }
+             border: 1px dashed rgba(244,248,233,.25); border-radius: 0; display: grid; place-items: stretch; }
   .resizer svg { width: 100%; height: 100%; fill: var(--chalk); display: block; }
   .resizer .grip { position: absolute; right: 2px; bottom: 2px; width: 14px; height: 14px; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); pointer-events: none; }
   .rs-readout { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 14px; font-family: var(--mono); font-size: 11.5px; color: var(--ink-50); }
@@ -115,17 +115,17 @@
   .spec .cap p { margin: 4px 0 0; font-size: 13.5px; color: var(--ink-50); }
 
   /* In-app */
-  .menubar { height: 32px; display: flex; align-items: center; justify-content: flex-end; gap: 18px; padding: 0 14px; background: rgba(30,30,32,.92); font-size: 12.5px; color: var(--ink-80); border-radius: 12px 12px 0 0; }
-  .menubar .sel { background: rgba(244,248,233,.16); border-radius: 5px; padding: 4px 6px; display: flex; }
+  .menubar { height: 32px; display: flex; align-items: center; justify-content: flex-end; gap: 18px; padding: 0 14px; background: rgba(30,30,32,.92); font-size: 12.5px; color: var(--ink-80); border-radius: 0; }
+  .menubar .sel { background: rgba(244,248,233,.16); border-radius: 0; padding: 4px 6px; display: flex; }
   .menubar .sel svg { width: 26px; fill: var(--chalk); }
-  .winmock { width: 100%; border: 1px solid var(--hairline); border-radius: 12px; overflow: hidden; background: #0a0a0b; }
+  .winmock { width: 100%; border: 1px solid var(--hairline); border-radius: 0; overflow: hidden; background: #0a0a0b; }
   .winmock .tb { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--hairline); }
-  .winmock .tb i { width: 9px; height: 9px; border-radius: 50%; background: rgba(244,248,233,.16); }
-  .winmock .seg { display: flex; gap: 2px; padding: 2px; border-radius: 999px; border: 1px solid var(--control); margin-left: 10px; }
-  .winmock .seg b { font: 500 11px var(--sans); padding: 4px 9px; border-radius: 999px; color: var(--ink-60); }
+  .winmock .tb i { width: 9px; height: 9px; border-radius: 0; background: rgba(244,248,233,.16); }
+  .winmock .seg { display: flex; gap: 2px; padding: 2px; border-radius: 0; border: 1px solid var(--control); margin-left: 10px; }
+  .winmock .seg b { font: 500 11px var(--sans); padding: 4px 9px; border-radius: 0; color: var(--ink-60); }
   .winmock .seg b.on { background: var(--chalk); color: #000; }
   .winmock .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 10px; }
-  .winmock .tiles i { aspect-ratio: 4/3; border-radius: 6px; background: var(--raised); border: 1px solid var(--hairline); }
+  .winmock .tiles i { aspect-ratio: 4/3; border-radius: 0; background: var(--raised); border: 1px solid var(--hairline); }
 
   /* Icons */
   .icon { width: 70%; aspect-ratio: 1; border-radius: 22.5%; overflow: hidden; }
@@ -327,7 +327,7 @@
 
   <section id="icon">
     <h2>App icon</h2>
-    <p class="note">The Dock icon is part of the system too: it can show state, like the menu bar.</p>
+    <p class="note">The Dock icon is part of the system too: it can show state, like the menu bar. It is the one rounded shape here: macOS cuts every app icon to its own rounded square, so the tiles are shown as they will appear.</p>
     <div class="grid g4">
       <div class="card spec"><div class="stage" style="aspect-ratio:1"><div class="icon" id="iconA"></div></div>
         <div class="cap"><h3>Black tile</h3><p>The slab in chalk across a black room.</p></div></div>
