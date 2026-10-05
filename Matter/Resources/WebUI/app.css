@@ -60,6 +60,8 @@
 
 @font-face { font-family: "Instrument Sans"; src: url(/fonts/InstrumentSans.woff2) format("woff2"); font-weight: 400 500; font-display: swap; }
 @font-face { font-family: "Geist Mono"; src: url(/fonts/GeistMono.woff) format("woff"); font-weight: 400; font-display: swap; }
+/* Archivo, variable (wdth 62–125, wght 100–900), subset to the wordmark. */
+@font-face { font-family: "Archivo Mark"; src: url(/fonts/ArchivoMark.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: block; }
 
 * { box-sizing: border-box; }
 
@@ -108,7 +110,25 @@ input, select { cursor: text; }
 /* Collapsed, the toggle heads the icon column; expanded, it moves to the
    right edge, where the panel's edge is. */
 .rail-head { display: flex; justify-content: center; margin-bottom: 8px; flex-shrink: 0; }
-#sidebar.rail.expanded .rail-head { justify-content: flex-end; }
+#sidebar.rail.expanded .rail-head { justify-content: space-between; align-items: center; padding-left: 10px; }
+
+/* The brand at the top of the open rail: the mark, then MATTER widening
+   along Archivo's width axis as the rail opens. Closed, both are gone. */
+.rail-brand { display: none; align-items: center; gap: 8px; color: var(--text-strong); }
+.rail-brand .matter-mark { width: 26px; height: 13px; }
+.rail-wordmark {
+  font-family: "Archivo Mark", var(--font); font-size: 17px; line-height: 1; letter-spacing: 0.02em;
+  font-variation-settings: "wdth" 62, "wght" 800; opacity: 0;
+}
+#sidebar.rail.expanded .rail-brand { display: inline-flex; }
+#sidebar.rail.expanded .rail-wordmark { animation: wordmark-open 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 60ms forwards; }
+@keyframes wordmark-open {
+  from { opacity: 0; font-variation-settings: "wdth" 62, "wght" 800; }
+  to { opacity: 1; font-variation-settings: "wdth" 112, "wght" 800; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #sidebar.rail.expanded .rail-wordmark { animation: none; opacity: 1; font-variation-settings: "wdth" 112, "wght" 800; }
+}
 .rail-toggle {
   width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
   border: none; background: transparent; color: var(--text-tertiary);

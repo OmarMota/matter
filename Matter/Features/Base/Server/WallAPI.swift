@@ -56,6 +56,8 @@ final class WallAPI {
       return serveAsset(named: "InstrumentSans", ext: "woff2", contentType: "font/woff2")
     case ("GET", "/fonts/GeistMono.woff"):
       return serveAsset(named: "GeistMono", ext: "woff", contentType: "font/woff")
+    case ("GET", "/fonts/ArchivoMark.woff2"):
+      return serveAsset(named: "ArchivoMark", ext: "woff2", contentType: "font/woff2")
 
     case ("GET", "/api/storage"):
       return .json(await StorageDTO.measure(SandboxFileAccessManager.shared.resolvedExportDirectoryURL()))
