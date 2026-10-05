@@ -136,6 +136,9 @@ final class ImageCompressionJob {
         case .success(let urls): self.results[key] = .done(urls)
         case .failure(let error): self.results[key] = .failed(error.localizedDescription)
         }
+        if !self.results.values.contains(where: { if case .running = $0 { true } else { false } }) {
+          MatterSound.compressDone.play()
+        }
       })
     }
   }

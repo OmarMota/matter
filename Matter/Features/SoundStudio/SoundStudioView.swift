@@ -39,37 +39,61 @@ struct SoundStudioView: View {
   private var sounds: some View {
     VStack(alignment: .leading, spacing: 0) {
       Text("MATTER SOUNDS").font(Ink.mono).tracking(1).foregroundStyle(Ink.ink(0.4))
-        .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 10)
-      ForEach(MatterSound.allCases) { sound in
-        let selected = state.target == sound
-        HStack(spacing: 8) {
-          Button { sound.preview() } label: {
-            Image(systemName: "play.fill").font(.system(size: 9)).frame(width: 22, height: 22)
-              .overlay(Rectangle().strokeBorder(Ink.ink(0.2)))
-          }
-          .buttonStyle(.plain)
-          .help("Play")
-          VStack(alignment: .leading, spacing: 2) {
-            Text(sound.title).font(.system(size: 13, weight: selected ? .medium : .regular))
-            Text(state.customized.contains(sound) ? "YOURS" : "BUILT-IN")
-              .font(.system(size: 9.5, design: .monospaced)).foregroundStyle(Ink.ink(state.customized.contains(sound) ? 0.8 : 0.35))
-          }
-          Spacer()
-          if state.customized.contains(sound) {
-            Button("Reset") { state.reset(sound) }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(Ink.ink(0.5))
-              .help("Back to the built-in sound")
+        .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 6)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+          ForEach(["Captures", "Recording", "Voice", "Other"], id: \.self) { group in
+            Text(group.uppercased()).font(.system(size: 9.5, design: .monospaced)).tracking(1).foregroundStyle(Ink.ink(0.3))
+              .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 4)
+            ForEach(MatterSound.allCases.filter { $0.group == group }) { sound in soundRow(sound) }
           }
         }
-        .padding(.horizontal, 16).padding(.vertical, 9)
-        .background(selected ? Ink.ink(0.08) : .clear)
-        .overlay(alignment: .leading) { if selected { Rectangle().fill(Ink.chalk).frame(width: 2) } }
-        .contentShape(Rectangle())
-        .onTapGesture { state.target = sound }
+        .padding(.bottom, 12)
       }
-      Spacer()
-      Text("Pick a sound, then make it with your mouth. The middle shows what Matter hears in it.")
+      Rectangle().fill(Ink.ink(0.1)).frame(height: 1)
+      Text("Pick a sound, then make it with your mouth. The square switches it on or off.")
         .font(.system(size: 11.5)).foregroundStyle(Ink.ink(0.4)).padding(16)
     }
+  }
+
+  private func soundRow(_ sound: MatterSound) -> some View {
+    let selected = state.target == sound
+    let on = !state.disabled.contains(sound)
+    let mine = state.customized.contains(sound)
+    return HStack(spacing: 8) {
+      Button { state.setEnabled(sound, !on) } label: {
+        ZStack {
+          Rectangle().strokeBorder(Ink.ink(on ? 0.7 : 0.25))
+          if on { Rectangle().fill(Ink.chalk).padding(3) }
+        }
+        .frame(width: 14, height: 14)
+      }
+      .buttonStyle(.plain)
+      .help(on ? "On: click to mute this sound" : "Off: click to turn it on")
+      .accessibilityLabel(on ? "\(sound.title) on" : "\(sound.title) off")
+      VStack(alignment: .leading, spacing: 1) {
+        Text(sound.title).font(.system(size: 12.5, weight: selected ? .medium : .regular)).lineLimit(1)
+        Text(mine ? "YOURS" : "BUILT-IN").font(.system(size: 9, design: .monospaced))
+          .foregroundStyle(Ink.ink(mine ? 0.8 : 0.35))
+      }
+      .opacity(on ? 1 : 0.45)
+      Spacer(minLength: 4)
+      if mine {
+        Button("Reset") { state.reset(sound) }.buttonStyle(.plain).font(.system(size: 10.5)).foregroundStyle(Ink.ink(0.5))
+          .help("Back to the built-in sound")
+      }
+      Button { sound.preview() } label: {
+        Image(systemName: "play.fill").font(.system(size: 8)).frame(width: 20, height: 20)
+          .overlay(Rectangle().strokeBorder(Ink.ink(0.2)))
+      }
+      .buttonStyle(.plain)
+      .help("Play")
+    }
+    .padding(.horizontal, 16).padding(.vertical, 6)
+    .background(selected ? Ink.ink(0.08) : .clear)
+    .overlay(alignment: .leading) { if selected { Rectangle().fill(Ink.chalk).frame(width: 2) } }
+    .contentShape(Rectangle())
+    .onTapGesture { state.target = sound }
   }
 
   // MARK: - Take and variants

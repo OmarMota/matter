@@ -2,7 +2,7 @@
 //  QuickAccessSound.swift
 //  Matter
 //
-//  Sound feedback for QuickAccess actions - CleanShot X inspired
+//  Sound feedback for QuickAccess actions, played with Matter's own sounds
 //
 
 import AppKit
@@ -17,35 +17,22 @@ enum QuickAccessSound {
   case complete
   case failed
 
-  // MARK: - Pre-cached sounds for instant playback (avoid disk loading on each play)
-  private static let cachedSounds: [String: NSSound] = {
-    var sounds: [String: NSSound] = [:]
-    let soundNames = ["Pop", "Blow", "Funk", "Glass", "Basso"]
-    for name in soundNames {
-      if let sound = NSSound(named: name) {
-        sounds[name] = sound
-      }
-    }
-    return sounds
-  }()
-
-  /// Play the sound effect asynchronously (non-blocking)
+  /// Plays this event's Matter sound (replaceable and switchable in Sound Studio).
   /// - Parameter reduceMotion: When true, sounds are disabled for accessibility
   func play(reduceMotion: Bool = false) {
     guard shouldPlay(reduceMotion: reduceMotion) else { return }
-    // Copy and failure use Matter's own sounds (replaceable in Sound Studio).
+    matterSound.play(volume: volume)
+  }
+
+  var matterSound: MatterSound {
     switch self {
-    case .copy: MatterSound.copy.preview(volume: volume); return
-    case .failed: MatterSound.error.preview(volume: volume); return
-    default: break
-    }
-    let soundName = self.soundName
-    let vol = self.volume
-    // Fire-and-forget async playback - never blocks UI
-    DispatchQueue.global(qos: .userInteractive).async {
-      guard let sound = Self.cachedSounds[soundName]?.copy() as? NSSound else { return }
-      sound.volume = vol
-      sound.play()
+    case .appear: .cardAppear
+    case .dismiss: .cardDismiss
+    case .copy: .copy
+    case .save: .save
+    case .delete: .delete
+    case .complete: .done
+    case .failed: .error
     }
   }
 
@@ -62,22 +49,6 @@ enum QuickAccessSound {
       return true
     case .appear, .dismiss, .copy, .save, .delete:
       return defaults.object(forKey: PreferencesKeys.quickAccessPlaySounds) as? Bool ?? true
-    }
-  }
-
-  /// Sound name for cache lookup
-  private var soundName: String {
-    switch self {
-    case .appear, .copy, .save:
-      return "Pop"
-    case .dismiss:
-      return "Blow"
-    case .delete:
-      return "Funk"
-    case .complete:
-      return "Glass"
-    case .failed:
-      return "Basso"
     }
   }
 

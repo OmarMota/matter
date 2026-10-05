@@ -12,11 +12,23 @@ import AppKit
 
 nonisolated enum MatterSound: String, CaseIterable, Identifiable, Sendable {
   case capture
-  case recordStart = "record-start"
-  case recordStop = "record-stop"
+  case cardAppear = "card-appear"
+  case cardDismiss = "card-dismiss"
   case copy
+  case paste
+  case save
+  case delete
+  case done
+  case recordStart = "record-start"
+  case recordPause = "record-pause"
+  case recordResume = "record-resume"
+  case recordStop = "record-stop"
   case dictationStart = "dictation-start"
   case dictationDone = "dictation-done"
+  case dictationCancel = "dictation-cancel"
+  case notesStart = "notes-start"
+  case notesReady = "notes-ready"
+  case compressDone = "compress-done"
   case error
 
   var id: String { rawValue }
@@ -24,13 +36,41 @@ nonisolated enum MatterSound: String, CaseIterable, Identifiable, Sendable {
   var title: String {
     switch self {
     case .capture: "Capture"
-    case .recordStart: "Recording starts"
-    case .recordStop: "Recording saved"
+    case .cardAppear: "Capture card appears"
+    case .cardDismiss: "Capture card closes"
     case .copy: "Copied"
+    case .paste: "Pasted from history"
+    case .save: "Saved"
+    case .delete: "Deleted"
+    case .done: "Done"
+    case .recordStart: "Recording starts"
+    case .recordPause: "Recording paused"
+    case .recordResume: "Recording resumed"
+    case .recordStop: "Recording saved"
     case .dictationStart: "Dictation starts"
     case .dictationDone: "Dictation done"
+    case .dictationCancel: "Dictation cancelled"
+    case .notesStart: "Meeting notes start"
+    case .notesReady: "Meeting notes ready"
+    case .compressDone: "Compression done"
     case .error: "Something failed"
     }
+  }
+
+  /// Groups for the list in Sound Studio.
+  var group: String {
+    switch self {
+    case .capture, .cardAppear, .cardDismiss, .copy, .paste, .save, .delete, .done: "Captures"
+    case .recordStart, .recordPause, .recordResume, .recordStop: "Recording"
+    case .dictationStart, .dictationDone, .dictationCancel, .notesStart, .notesReady: "Voice"
+    case .compressDone, .error: "Other"
+    }
+  }
+
+  /// Each sound can be switched off on its own (on by default).
+  var isEnabled: Bool {
+    get { UserDefaults.standard.object(forKey: "matterSound.\(rawValue).enabled") as? Bool ?? true }
+    nonmutating set { UserDefaults.standard.set(newValue, forKey: "matterSound.\(rawValue).enabled") }
   }
 
   /// The built-in sound shipped with the app.
@@ -57,9 +97,10 @@ nonisolated enum MatterSound: String, CaseIterable, Identifiable, Sendable {
 
   private static let cache = NSCache<NSString, NSSound>()
 
-  /// Plays the event's sound (custom first), unless sounds are off.
+  /// Plays the event's sound (custom first), unless sounds are off, or
+  /// this one is.
   func play(volume: Float = 1) {
-    guard Self.soundsEnabled else { return }
+    guard Self.soundsEnabled, isEnabled else { return }
     preview(volume: volume)
   }
 

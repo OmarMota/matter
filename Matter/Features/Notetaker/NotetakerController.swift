@@ -127,6 +127,7 @@ final class NotetakerController {
     ))
     hud.model.meetingStartedAt = startedAt
     hud.restingPhase = .meeting
+    MatterSound.notesStart.play()
     if DictationRefiner.isAvailable { DictationRefiner.prewarm() }
   }
 
@@ -221,6 +222,7 @@ final class NotetakerController {
         $0.status = .ready
       }
       hud.show(.message("Meeting notes ready"), autoHideAfter: 3)
+      MatterSound.notesReady.play()
     } else {
       store.update(id) { $0.status = .ready; $0.error = "The notes couldn't be written — try again from the meeting." }
     }

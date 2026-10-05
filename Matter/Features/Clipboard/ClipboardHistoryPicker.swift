@@ -112,6 +112,7 @@ final class ClipboardHistoryPicker {
     let entry = entries[index]
     close()
     entry.write()
+    MatterSound.paste.play()
     previousApp?.activate()
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
       let source = CGEventSource(stateID: .combinedSessionState)

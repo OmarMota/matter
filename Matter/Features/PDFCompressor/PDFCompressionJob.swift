@@ -71,6 +71,9 @@ final class PDFCompressionJob {
           case .success(let output): self.results[id] = .done(size: Self.fileSize(output), url: output)
           case .failure(let error): self.results[id] = .failed(error.localizedDescription)
           }
+          if !self.results.values.contains(where: { if case .running = $0 { true } else { false } }) {
+            MatterSound.compressDone.play()
+          }
         }
       }
     }

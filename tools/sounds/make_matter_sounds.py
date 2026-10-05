@@ -9,6 +9,8 @@ pair, and none uses a bell or a reverb tail.
     copy             a 2.4 kHz tick
     dictation-start  a short blip up
     dictation-done   a short blip down, slightly softer
+    record-pause / record-resume, card-appear / card-dismiss, save, delete,
+    done, dictation-cancel, notes-start, notes-ready, compress-done, paste
     error            two low buzzes
 
 Output: Matter/Resources/Sounds/Matter-<name>.wav (44.1 kHz, 16-bit mono).
@@ -67,6 +69,44 @@ SOUNDS = {
         0.40 * math.sin(2 * math.pi * glide(t, 620, 930, 0.05)) * env(t, 0.003, 0.03)),
     "dictation-done": (0.10, lambda t:
         0.32 * math.sin(2 * math.pi * glide(t, 930, 620, 0.05)) * env(t, 0.003, 0.03)),
+    "record-pause": (0.16, lambda t:
+        0.35 * noise() * env(t, 0.0004, 0.004)
+        + 0.35 * tone(t, 262) * env(t, 0.003, 0.03)
+        + 0.30 * tone(t - 0.07, 262) * env(t - 0.07, 0.003, 0.03)),
+    "record-resume": (0.16, lambda t:
+        0.35 * noise() * env(t, 0.0004, 0.004)
+        + 0.35 * math.sin(2 * math.pi * glide(t, 262, 392, 0.06)) * env(t, 0.003, 0.05)),
+    "card-appear": (0.09, lambda t:
+        0.45 * tone(t, 150) * env(t, 0.002, 0.025)
+        + 0.12 * tone(t, 1800) * env(t, 0.0005, 0.006)),
+    "card-dismiss": (0.09, lambda t:
+        0.22 * noise() * env(t, 0.01, 0.025) * (1 - min(1, t / 0.09))
+        + 0.15 * math.sin(2 * math.pi * glide(t, 900, 500, 0.06)) * env(t, 0.003, 0.02)),
+    "save": (0.12, lambda t:
+        0.35 * noise() * env(t, 0.0004, 0.004)
+        + 0.40 * tone(t, 880) * env(t, 0.002, 0.03)
+        + 0.25 * tone(t, 220) * env(t, 0.002, 0.03)),
+    "delete": (0.16, lambda t:
+        0.40 * noise() * env(t, 0.001, 0.03) * abs(math.sin(2 * math.pi * 60 * t))
+        + 0.30 * math.sin(2 * math.pi * glide(t, 400, 160, 0.1)) * env(t, 0.003, 0.05)),
+    "done": (0.14, lambda t:
+        0.35 * tone(t, 1320) * env(t, 0.0008, 0.015)
+        + 0.35 * tone(t - 0.05, 1760) * env(t - 0.05, 0.0008, 0.02)),
+    "dictation-cancel": (0.10, lambda t:
+        0.30 * math.sin(2 * math.pi * glide(t, 620, 380, 0.05)) * env(t, 0.003, 0.025)),
+    "notes-start": (0.18, lambda t:
+        0.32 * tone(t, 523) * env(t, 0.003, 0.04)
+        + 0.32 * tone(t - 0.07, 784) * env(t - 0.07, 0.003, 0.05)),
+    "notes-ready": (0.26, lambda t:
+        0.30 * tone(t, 784) * env(t, 0.002, 0.03)
+        + 0.30 * tone(t - 0.06, 988) * env(t - 0.06, 0.002, 0.03)
+        + 0.30 * tone(t - 0.12, 1319) * env(t - 0.12, 0.002, 0.05)),
+    "compress-done": (0.18, lambda t:
+        0.35 * math.sin(2 * math.pi * glide(t, 1100, 440, 0.09)) * env(t, 0.002, 0.06)
+        + 0.25 * noise() * env(t - 0.1, 0.0004, 0.004)),
+    "paste": (0.06, lambda t:
+        0.45 * tone(t, 1800) * env(t, 0.0005, 0.008)
+        + 0.15 * noise() * env(t, 0.0003, 0.002)),
     "error": (0.26, lambda t:
         0.55 * tone(t, 140, "square") * env(t, 0.002, 0.04)
         + 0.55 * tone(t - 0.11, 120, "square") * env(t - 0.11, 0.002, 0.05)),

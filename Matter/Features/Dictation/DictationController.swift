@@ -213,6 +213,7 @@ final class DictationController {
     isRecording = false
     guard byUser else { hud.hide(); return }
     hud.model.locked = false
+    MatterSound.dictationCancel.play()
     cancelled = (samples, peak, Date().timeIntervalSince(startedAt))
     cancelledExpiry?.cancel()
     let expiry = DispatchWorkItem { [weak self] in self?.cancelled = nil }

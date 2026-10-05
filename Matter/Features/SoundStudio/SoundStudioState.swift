@@ -27,6 +27,7 @@ final class SoundStudioState: ObservableObject {
   @Published var target: MatterSound = .capture
   @Published private(set) var message: String?
   @Published private(set) var customized: Set<MatterSound> = []
+  @Published private(set) var disabled: Set<MatterSound> = []
 
   private let engine = AVAudioEngine()
   private var recorded: [Float] = []
@@ -40,6 +41,12 @@ final class SoundStudioState: ObservableObject {
 
   func refreshCustomized() {
     customized = Set(MatterSound.allCases.filter(\.hasCustom))
+    disabled = Set(MatterSound.allCases.filter { !$0.isEnabled })
+  }
+
+  func setEnabled(_ sound: MatterSound, _ on: Bool) {
+    sound.isEnabled = on
+    refreshCustomized()
   }
 
   // MARK: - Recording

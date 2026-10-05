@@ -1160,6 +1160,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     }
     session.isCapturing = false
     mouseTracker?.pause()
+    MatterSound.recordPause.play()
     audioLevelMeter.freeze()
     pauseStartTime = Date()
     state = .paused
@@ -1174,6 +1175,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     }
     pausedDuration += Date().timeIntervalSince(pauseStart)
     pauseStartTime = nil
+    MatterSound.recordResume.play()
 
     // Set accumulated pause offset in CoreMedia time before resuming capture
     let offset = CMTime(seconds: pausedDuration, preferredTimescale: 1_000_000)
