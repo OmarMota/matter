@@ -1785,7 +1785,8 @@ function formatBytes(bytes) {
 async function loadStorage() {
   try {
     const s = await api.get("/api/storage");
-    document.getElementById("storageLabel").textContent = s.folderName.toUpperCase();
+    // The mark stands in for the name; the folder is named on hover.
+    document.getElementById("storagePill").title = `Open the ${s.folderName} folder in Finder`;
     document.getElementById("storageSize").textContent = `${formatBytes(s.bytes)} · ${s.files} ${s.files === 1 ? "file" : "files"}`;
     const pill = document.getElementById("storagePill");
     pill.title = `${s.path} — open in Finder`;
