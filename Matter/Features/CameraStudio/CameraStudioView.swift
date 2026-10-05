@@ -449,11 +449,7 @@ struct CameraStudioView: View {
   }
 
   private func sliderRow(_ label: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
-    HStack(spacing: 10) {
-      Text(label.uppercased()).font(Umbra.mono).foregroundStyle(Umbra.ink40).frame(width: 46, alignment: .leading)
-      Slider(value: value, in: range).controlSize(.small).tint(Umbra.accent)
-      Text("\(Int(value.wrappedValue))").font(Umbra.mono).foregroundStyle(Umbra.ink60).frame(width: 28, alignment: .trailing)
-    }
+    MatterSlider(label: label, value: value, range: range)
   }
 
   // MARK: - Footer and shortcuts
