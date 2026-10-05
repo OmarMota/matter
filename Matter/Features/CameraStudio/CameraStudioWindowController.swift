@@ -160,6 +160,7 @@ private struct TeleprompterView: View {
       Text(state.currentSection.map { "\($0.id.uppercased()) · \($0.title.uppercased())" } ?? "TELEPROMPTER")
       Spacer()
       if state.prompterPaused { Text("PAUSED") }
+      MicWaveform(levels: state.levelHistory, color: state.micStatus == .clipping ? .red : Color.white.opacity(0.6))
     }
     .font(.system(size: 10, design: .monospaced))
     .tracking(0.8)

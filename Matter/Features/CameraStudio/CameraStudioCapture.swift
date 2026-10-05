@@ -25,8 +25,12 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
 {
   let previewLayer = AVSampleBufferDisplayLayer()
 
-  /// Mic peak level 0…1, sampled about 20 times a second.
-  var onLevel: (@Sendable (Float) -> Void)?
+  /// Mic loudness about 20 times a second: `level` 0…1 on a −55…−5 dBFS
+  /// scale (speech sits around the middle), `clipping` when the peak hits
+  /// full scale.
+  var onLevel: (@Sendable (_ level: Float, _ clipping: Bool) -> Void)?
+  /// Frames per second actually arriving from the camera, once a second.
+  var onFrameRate: (@Sendable (Int) -> Void)?
   /// The camera disappeared or failed; the message is shown in the window.
   var onError: (@Sendable (String) -> Void)?
 
@@ -55,6 +59,13 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
   private var pool: CVPixelBufferPool?
   private var poolSize: CGSize = .zero
   private var lastLevelTime = CFAbsoluteTimeGetCurrent()
+  private var frameCount = 0
+  private var frameCountStart = CFAbsoluteTimeGetCurrent()
+  /// The previous frame's low-res mask, blended with the new one so the
+  /// edge doesn't shimmer from frame to frame.
+  private var smoothedMask: CVPixelBuffer?
+  private var maskPool: CVPixelBufferPool?
+  private var maskPoolSize: CGSize = .zero
 
   // Writer state (video queue for video, audio queue for audio, lock between).
   private var writer: AVAssetWriter?
@@ -122,6 +133,7 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
       self.background = resolved
       self.backgroundImage = image
     }
+    videoQueue.async { [self] in smoothedMask = nil }
   }
 
   private func replaceInput(_ current: inout AVCaptureDeviceInput?, with device: AVCaptureDevice?) {
@@ -245,6 +257,7 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
   private func handleVideo(_ sampleBuffer: CMSampleBuffer) {
     guard let source = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
     let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+    countFrame()
     let (format, background, backgroundImage) = lock.withLock { (self.format, self.background, self.backgroundImage) }
 
     let image = compose(CIImage(cvPixelBuffer: source), format: format, background: background, backgroundImage: backgroundImage)
@@ -312,23 +325,95 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
       )).cropped(to: framed.extent)
     }
 
-    let handler = VNImageRequestHandler(ciImage: framed, options: [:])
-    guard (try? handler.perform([segmentation])) != nil, let mask = segmentation.results?.first?.pixelBuffer else {
-      return framed
-    }
-    var maskImage = CIImage(cvPixelBuffer: mask)
-    maskImage = maskImage.transformed(by: CGAffineTransform(
-      scaleX: framed.extent.width / maskImage.extent.width,
-      y: framed.extent.height / maskImage.extent.height
-    ))
-    // Soften the cut so hair and shoulders don't look clipped.
-    maskImage = maskImage.clampedToExtent().applyingGaussianBlur(sigma: 2).cropped(to: framed.extent)
-
+    guard let maskImage = personMask(for: framed) else { return framed }
     let blend = CIFilter.blendWithMask()
     blend.inputImage = framed
     blend.backgroundImage = fill
     blend.maskImage = maskImage
     return blend.outputImage ?? framed
+  }
+
+  /// The person matte at full frame size.
+  ///
+  /// Vision's fast model gives a 384×512 matte that is soft and a little too
+  /// big, so the old background shows as a halo. Three steps fix that:
+  /// blend with the previous frame's matte (no shimmer), upsample it guided
+  /// by the full-resolution frame so the edge snaps to the real contour of
+  /// hair and shoulders, then tighten the soft band so what's left of the
+  /// room around you drops out while the edge stays feathered.
+  private func personMask(for framed: CIImage) -> CIImage? {
+    let handler = VNImageRequestHandler(ciImage: framed, options: [:])
+    guard (try? handler.perform([segmentation])) != nil, let raw = segmentation.results?.first?.pixelBuffer else {
+      return nil
+    }
+    var small = CIImage(cvPixelBuffer: raw)
+    if let previous = smoothedMask,
+       CVPixelBufferGetWidth(previous) == CVPixelBufferGetWidth(raw),
+       CVPixelBufferGetHeight(previous) == CVPixelBufferGetHeight(raw) {
+      let mix = CIFilter.dissolveTransition()
+      mix.inputImage = CIImage(cvPixelBuffer: previous)
+      mix.targetImage = small
+      mix.time = 0.65
+      if let blended = mix.outputImage { small = blended.cropped(to: small.extent) }
+    }
+    if let stored = makeMaskBuffer(width: CVPixelBufferGetWidth(raw), height: CVPixelBufferGetHeight(raw)) {
+      context.render(small, to: stored, bounds: small.extent, colorSpace: nil)
+      smoothedMask = stored
+      small = CIImage(cvPixelBuffer: stored)
+    }
+
+    let upsample = CIFilter.edgePreserveUpsample()
+    upsample.inputImage = framed
+    upsample.smallImage = small
+    upsample.spatialSigma = 3
+    upsample.lumaSigma = 0.15
+    guard let full = upsample.outputImage?.cropped(to: framed.extent) else { return nil }
+
+    // Map 0.3…0.75 to 0…1: the faint band outside the body goes, the edge
+    // keeps a short soft ramp.
+    let low: CGFloat = 0.3, high: CGFloat = 0.75, k = 1 / (high - low)
+    let tighten = CIFilter.colorMatrix()
+    tighten.inputImage = full
+    tighten.rVector = CIVector(x: k, y: 0, z: 0, w: 0)
+    tighten.gVector = CIVector(x: k, y: 0, z: 0, w: 0)
+    tighten.bVector = CIVector(x: k, y: 0, z: 0, w: 0)
+    tighten.biasVector = CIVector(x: -low * k, y: -low * k, z: -low * k, w: 0)
+    return tighten.outputImage?
+      .applyingFilter("CIColorClamp")
+      .clampedToExtent()
+      .applyingGaussianBlur(sigma: 0.8)
+      .cropped(to: framed.extent)
+  }
+
+  private func makeMaskBuffer(width: Int, height: Int) -> CVPixelBuffer? {
+    let size = CGSize(width: width, height: height)
+    if maskPool == nil || maskPoolSize != size {
+      let attributes: [String: Any] = [
+        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_OneComponent8,
+        kCVPixelBufferWidthKey as String: width,
+        kCVPixelBufferHeightKey as String: height,
+        kCVPixelBufferIOSurfacePropertiesKey as String: [:] as [String: Any],
+      ]
+      var newPool: CVPixelBufferPool?
+      CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &newPool)
+      maskPool = newPool
+      maskPoolSize = size
+      smoothedMask = nil
+    }
+    guard let maskPool else { return nil }
+    var buffer: CVPixelBuffer?
+    CVPixelBufferPoolCreatePixelBuffer(nil, maskPool, &buffer)
+    return buffer
+  }
+
+  private func countFrame() {
+    frameCount += 1
+    let now = CFAbsoluteTimeGetCurrent()
+    if now - frameCountStart >= 1 {
+      onFrameRate?(Int((Double(frameCount) / (now - frameCountStart)).rounded()))
+      frameCount = 0
+      frameCountStart = now
+    }
   }
 
   private func makeBuffer(size: CGSize) -> CVPixelBuffer? {
@@ -379,9 +464,18 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
     guard CMBlockBufferGetDataPointer(block, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: &length, dataPointerOut: &pointer) == noErr,
           let pointer else { return }
     let count = length / MemoryLayout<Float>.size
-    let peak = pointer.withMemoryRebound(to: Float.self, capacity: count) { samples in
-      (0..<count).reduce(Float(0)) { max($0, abs(samples[$1])) }
+    guard count > 0 else { return }
+    var peak: Float = 0
+    var sum: Float = 0
+    pointer.withMemoryRebound(to: Float.self, capacity: count) { samples in
+      for i in 0..<count {
+        let v = abs(samples[i])
+        peak = max(peak, v)
+        sum += v * v
+      }
     }
-    onLevel(min(1, peak))
+    let rms = (sum / Float(count)).squareRoot()
+    let db = 20 * log10(max(rms, 1e-6))
+    onLevel(min(1, max(0, (db + 55) / 50)), peak >= 0.98)
   }
 }

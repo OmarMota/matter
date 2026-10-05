@@ -53,23 +53,23 @@ struct CameraStudioView: View {
       formatPicker
       Spacer(minLength: 8)
       deviceMenu(
-        symbol: "video",
         title: state.cameras.first { $0.id == state.cameraID }?.displayName ?? "Camera",
         items: state.cameras.map { ($0.id, $0.displayName) },
         selection: $state.cameraID
-      )
+      ) {
+        StatusDot(color: state.cameraFPS > 0 ? .green : .red, pulsing: state.cameraFPS > 0)
+        Image(systemName: "video").font(.system(size: 11)).foregroundStyle(Umbra.ink40)
+      }
+      .help(state.cameraFPS > 0 ? "Camera live · \(state.cameraFPS) fps" : "No picture from this camera")
       deviceMenu(
-        symbol: "mic",
         title: state.microphones.first { $0.id == state.microphoneID }?.displayName ?? "Microphone",
         items: state.microphones.map { ($0.id, $0.displayName) },
         selection: $state.microphoneID
-      )
-      .overlay(alignment: .bottom) {
-        Capsule().fill(Umbra.accent)
-          .frame(width: max(2, CGFloat(state.level) * 80), height: 2)
-          .padding(.bottom, 3)
-          .animation(.linear(duration: 0.05), value: state.level)
+      ) {
+        StatusDot(color: micColor, pulsing: state.micStatus == .voice)
+        MicWaveform(levels: state.levelHistory, color: state.micStatus == .clipping ? .red : Umbra.accent)
       }
+      .help(micHelp)
       backgroundPicker
       recordButton
     }
@@ -128,22 +128,53 @@ struct CameraStudioView: View {
     .help(state.canChangeFormat ? "Video format" : "The format is fixed once a section has takes")
   }
 
-  private func deviceMenu(symbol: String, title: String, items: [(String, String)], selection: Binding<String>) -> some View {
-    Menu {
-      ForEach(items, id: \.0) { id, name in
-        Button {
-          selection.wrappedValue = id
-        } label: {
-          if id == selection.wrappedValue { Label(name, systemImage: "checkmark") } else { Text(name) }
-        }
-      }
-    } label: {
-      pillLabel(symbol: symbol, text: title)
+  private var micColor: Color {
+    switch state.micStatus {
+    case .silent: Umbra.ink40
+    case .voice: .green
+    case .clipping: .red
     }
-    .menuStyle(.borderlessButton)
-    .menuIndicator(.hidden)
-    .frame(maxWidth: 190)
-    .fixedSize(horizontal: false, vertical: true)
+  }
+
+  private var micHelp: String {
+    switch state.micStatus {
+    case .silent: "Listening — speak and the wave should move"
+    case .voice: "Hearing you"
+    case .clipping: "Too loud: the mic is clipping. Move back or lower the input level."
+    }
+  }
+
+  private func deviceMenu<Accessory: View>(
+    title: String,
+    items: [(String, String)],
+    selection: Binding<String>,
+    @ViewBuilder accessory: () -> Accessory
+  ) -> some View {
+    // A Menu label on macOS keeps only text and an icon, so the live
+    // indicators sit beside the menu inside the same pill.
+    HStack(spacing: 6) {
+      accessory()
+      Menu {
+        ForEach(items, id: \.0) { id, name in
+          Button {
+            selection.wrappedValue = id
+          } label: {
+            if id == selection.wrappedValue { Label(name, systemImage: "checkmark") } else { Text(name) }
+          }
+        }
+      } label: {
+        Text(title).font(.system(size: 12.5)).foregroundStyle(Umbra.ink).lineLimit(1)
+      }
+      .menuStyle(.borderlessButton)
+      .menuIndicator(.hidden)
+      .fixedSize()
+      .frame(maxWidth: 170, alignment: .leading)
+      .clipped()
+    }
+    .padding(.horizontal, 12)
+    .frame(height: 30)
+    .background(Capsule().fill(Umbra.glass))
+    .overlay(Capsule().strokeBorder(Umbra.control))
     .disabled(state.isBusy)
   }
 
@@ -504,6 +535,43 @@ private struct SectionCard: View {
       Divider()
       Button("Move to Trash", role: .destructive) { state.deleteTake(take, in: section.id) }
     }
+  }
+}
+
+// MARK: - Device feedback
+
+/// A small status dot; it breathes while the device is live.
+struct StatusDot: View {
+  let color: Color
+  var pulsing = false
+  @State private var on = false
+
+  var body: some View {
+    Circle()
+      .fill(color)
+      .frame(width: 7, height: 7)
+      .shadow(color: color.opacity(pulsing ? 0.8 : 0), radius: on ? 4 : 1)
+      .opacity(pulsing && !on ? 0.65 : 1)
+      .animation(pulsing ? .easeInOut(duration: 0.8).repeatForever(autoreverses: true) : .default, value: on)
+      .onAppear { on = true }
+  }
+}
+
+/// The mic's last levels as bars, newest on the right.
+struct MicWaveform: View {
+  let levels: [Float]
+  var color: Color = Color(red: 0.176, green: 0.545, blue: 1.0)
+
+  var body: some View {
+    HStack(alignment: .center, spacing: 1.5) {
+      ForEach(Array(levels.enumerated()), id: \.offset) { _, level in
+        Capsule()
+          .fill(color.opacity(level > 0.05 ? 1 : 0.35))
+          .frame(width: 2, height: 2 + CGFloat(level) * 14)
+      }
+    }
+    .frame(height: 16)
+    .animation(.linear(duration: 0.05), value: levels)
   }
 }
 

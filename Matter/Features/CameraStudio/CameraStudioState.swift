@@ -52,6 +52,11 @@ final class CameraStudioState: ObservableObject {
 
   @Published private(set) var phase: Phase = .idle
   @Published private(set) var level: Float = 0
+  /// The last levels, oldest first, for the mic waveform.
+  @Published private(set) var levelHistory: [Float] = Array(repeating: 0, count: 12)
+  @Published private(set) var isClipping = false
+  /// Frames per second arriving from the camera; 0 means no picture.
+  @Published private(set) var cameraFPS = 0
   @Published private(set) var errorMessage: String?
   @Published private(set) var hasVideoProducer = VideoProducerLocation.url != nil
   @Published private(set) var projects: [URL] = []
@@ -84,7 +89,10 @@ final class CameraStudioState: ObservableObject {
     prompterFontSize = defaults.object(forKey: Keys.fontSize) as? Double ?? 30
     if FileManager.default.fileExists(atPath: Self.backgroundImageFile.path) { backgroundImageURL = Self.backgroundImageFile }
 
-    capture.onLevel = { [weak self] value in Task { @MainActor in self?.level = value } }
+    capture.onLevel = { [weak self] value, clipping in
+      Task { @MainActor in self?.receiveLevel(value, clipping: clipping) }
+    }
+    capture.onFrameRate = { [weak self] fps in Task { @MainActor in self?.cameraFPS = fps } }
     capture.onError = { [weak self] message in Task { @MainActor in self?.errorMessage = message } }
 
     for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
@@ -121,6 +129,24 @@ final class CameraStudioState: ObservableObject {
 
   var isBusy: Bool { phase != .idle }
 
+  private var clipUntil = Date.distantPast
+
+  private func receiveLevel(_ value: Float, clipping: Bool) {
+    level = value
+    levelHistory.removeFirst()
+    levelHistory.append(value)
+    if clipping { clipUntil = Date().addingTimeInterval(1.5) }
+    isClipping = Date() < clipUntil
+  }
+
+  /// What the mic is hearing, for the dot next to it.
+  enum MicStatus { case silent, voice, clipping }
+
+  var micStatus: MicStatus {
+    if isClipping { return .clipping }
+    return (levelHistory.suffix(6).max() ?? 0) > 0.35 ? .voice : .silent
+  }
+
   func refreshDevices() {
     cameras = RecordingCameraDeviceProvider.availableDevices(selectedDeviceID: cameraID)
     microphones = RecordingMicrophoneDeviceProvider.availableDevices(selectedDeviceID: microphoneID)
@@ -128,6 +154,7 @@ final class CameraStudioState: ObservableObject {
 
   private func restartCapture() {
     errorMessage = nil
+    cameraFPS = 0
     capture.setFormat(document?.format ?? .portrait)
     capture.start(
       camera: RecordingCameraDeviceProvider.captureDevice(matching: cameraID),
