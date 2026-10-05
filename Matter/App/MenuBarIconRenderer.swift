@@ -45,7 +45,8 @@ final class MenuBarIconRenderer {
     let image = NSImage(size: canvas, flipped: false) { _ in
       guard let context = NSGraphicsContext.current?.cgContext else { return false }
       let mark = CGRect(x: 2, y: 3.5, width: 22, height: 11)
-      context.addPath(MatterMark.path(in: mark, pixelHeight: mark.height * 2))
+      // The identity mark, tooth included (not the small cut).
+      context.addPath(MatterMark.path(in: mark, pixelHeight: MatterMark.smallCutPixels))
       context.setFillColor(NSColor.black.cgColor)
       context.fillPath()
       return true
@@ -70,7 +71,7 @@ final class MenuBarIconRenderer {
       let grow = ramp(0.2, 0.7)
       let width = 22 + 4 * grow
       let rect = CGRect(x: (canvas.width - width) / 2, y: 3.5, width: width, height: 11)
-      context.addPath(MatterMark.path(in: rect, pixelHeight: rect.height * 2, cuts: 1 - ramp(0.1, 0.65)))
+      context.addPath(MatterMark.path(in: rect, pixelHeight: MatterMark.smallCutPixels, cuts: 1 - ramp(0.1, 0.65)))
       context.setFillColor(NSColor(red: 1, green: 0.271, blue: 0.227, alpha: 1).cgColor)
       context.fillPath()
 

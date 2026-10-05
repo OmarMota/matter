@@ -108,6 +108,23 @@
   .states svg { width: 66%; fill: var(--chalk); overflow: visible; }
   .states .readout { font-family: var(--mono); font-size: 11px; color: var(--ink-40); margin-top: 6px; display: block; }
 
+  /* States: a zoom button on each card, and the zoomed view */
+  .states .spec { position: relative; }
+  .zoom-btn { position: absolute; top: 20px; right: 20px; z-index: 2; width: 34px; height: 34px; display: grid; place-items: center;
+    background: rgba(0,0,0,.6); border: 1px solid var(--control); color: var(--ink-80); cursor: pointer; font-size: 15px; }
+  .zoom-btn:hover { background: var(--chalk); color: #000; }
+  .zoom { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.985); display: grid; grid-template-rows: 1fr auto; padding: 40px; }
+  .zoom[hidden] { display: none; }
+  .zoom-stage { display: grid; place-items: center; cursor: pointer; }
+  .zoom-stage svg { width: min(1000px, 86vw); fill: var(--chalk); overflow: visible; }
+  .zoom-cap { text-align: center; padding-bottom: 12px; }
+  .zoom-cap h3 { font-size: 22px; }
+  .zoom-cap p { color: var(--ink-60); margin: 6px auto 8px; max-width: 34rem; }
+  .zoom-cap .mono { color: var(--ink-40); }
+  .zoom-close { position: absolute; top: 24px; right: 24px; width: 40px; height: 40px; background: transparent; border: 1px solid var(--control); color: var(--ink-80); cursor: pointer; font-size: 16px; }
+  .zoom-close:hover { background: var(--chalk); color: #000; }
+  @media (prefers-reduced-motion: reduce) { .zoom { transition: none; } }
+
   /* Specimen */
   .spec { padding: 12px; display: flex; flex-direction: column; }
   .spec .stage { aspect-ratio: 4 / 3; display: grid; place-items: center; overflow: hidden; position: relative; }
@@ -280,21 +297,8 @@
 
   <section id="states">
     <h2>The edge tells you what Matter is doing</h2>
-    <p class="note">Each state changes one thing: the gap between the points. Nothing else moves.</p>
-    <div class="grid g3 states">
-      <div class="card spec"><div class="stage"><svg viewBox="0 -20 540 310"><path id="sIdle"/></svg></div>
-        <div class="cap"><h3>Idle</h3><p>The edge at rest, 0.50 h. Waiting for you.</p></div></div>
-      <div class="card spec"><div class="stage"><svg viewBox="0 -20 540 310"><path id="sListen"/></svg></div>
-        <div class="cap"><h3>Listening</h3><p>The V and the slot lean in and back with your voice.</p></div></div>
-      <div class="card spec"><div class="stage"><svg viewBox="0 -20 540 310"><path id="sLoad"/></svg></div>
-        <div class="cap"><h3>Working</h3><p>The edge closes as the task advances.</p><span class="readout" id="sLoadR">0%</span></div></div>
-      <div class="card spec"><div class="stage"><svg viewBox="0 -20 540 310"><path id="sDone"/></svg></div>
-        <div class="cap"><h3>Captured</h3><p>The V drops onto the slot for an instant, then lets go.</p></div></div>
-      <div class="card spec"><div class="stage"><svg viewBox="0 -20 540 310"><path id="sRec"/><text id="sRecText" x="270" y="160" text-anchor="middle" font-family="Archivo" font-stretch="62%" font-weight="800" font-size="120" fill="#fff" letter-spacing="6">REC</text></svg></div>
-        <div class="cap"><h3>Recording</h3><p>The mark turns red, the cuts close into a full block and REC slides in. The only colour the mark takes.</p></div></div>
-      <div class="card spec"><div class="stage"><svg viewBox="0 -20 540 310"><path id="sErr"/></svg></div>
-        <div class="cap"><h3>Refused</h3><p>The edge flinches open, twice. Something needs you.</p></div></div>
-    </div>
+    <p class="note">Each state changes one thing: the gap between the points. Nothing else moves. Open a card (top right) to see it large, from the start, with its Matter sound; click the mark to play it again.</p>
+    <div class="grid g3 states" id="states-grid"></div>
   </section>
 
   <section id="app">
@@ -359,6 +363,14 @@
   </section>
 </main>
 
+<div class="zoom" id="zoom" hidden role="dialog" aria-modal="true" aria-labelledby="zoomTitle">
+  <button class="zoom-close" id="zoomClose" aria-label="Close">✕</button>
+  <div class="zoom-stage" id="zoomStage" title="Click to play it again, with its sound">
+    <svg viewBox="0 -20 540 310"><path id="zoomPath"/><text id="zoomText" x="270" y="160" text-anchor="middle" font-family="Archivo" font-stretch="62%" font-weight="800" font-size="120" fill="#fff" letter-spacing="6" opacity="0">REC</text></svg>
+  </div>
+  <div class="zoom-cap"><h3 id="zoomTitle"></h3><p id="zoomText2"></p><span class="mono" id="zoomSound"></span></div>
+</div>
+
 <script src="mark.js"></script>
 <script>
 
@@ -406,28 +418,97 @@
   const h = 270, rest = h * 0.50;
   const set = (id, edge) => document.getElementById(id).setAttribute("d", slabPath(depthsForEdge(h, edge)));
   const progBar = document.getElementById("progBar"), setupBar = document.getElementById("setupBar");
-  const recPath = document.getElementById("sRec"), recText = document.getElementById("sRecText");
   const ramp = (p, a, b) => { const t = Math.max(0, Math.min(1, (p - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+  // Each state is a function of its own time t (seconds), so one can start
+  // over without touching the others. `sound` plays at `cue` seconds when a
+  // state is replayed in the zoom; loops are silent.
+  const mark = (edge) => slabPath(depthsForEdge(h, Math.max(0, edge)));
+  const STATES = [
+    { id: "idle", title: "Idle", text: "The edge at rest, 0.50 h. Waiting for you.", period: 4,
+      draw: () => ({ d: mark(rest) }) },
+    { id: "listen", title: "Listening", text: "The V and the slot lean in and back with your voice.", period: 6,
+      sound: "dictation-start", cue: 0, draw: (t) => ({ d: mark(rest - voice(t + 1) * 70) }) },
+    { id: "work", title: "Working", text: "The edge closes as the task advances.", period: 5.6,
+      sound: "dictation-done", cue: 5, draw: (t) => { const q = Math.min(1, t / 5); return { d: mark(rest * (1 - q)), readout: `${Math.round(q * 100)}%` }; } },
+    { id: "captured", title: "Captured", text: "The V drops onto the slot for an instant, then lets go.", period: 2.2,
+      sound: "capture", cue: 0.26, draw: (t) => { const c = t / 2.2; return { d: mark(c < 0.12 ? rest * (1 - c / 0.12) : c < 0.3 ? 0 : rest * Math.min(1, (c - 0.3) / 0.18)) }; } },
+    { id: "rec", title: "Recording", text: "The mark turns red, the cuts close into a full block and REC slides in. The only colour the mark takes.", period: 4,
+      sound: "record-start", cue: 0.05, draw: (t) => {
+        const rc = t / 4, rp = rc < 0.6 ? rc / 0.6 : rc < 0.85 ? 1 : 1 - (rc - 0.85) / 0.15;
+        const d0 = depthsForEdge(h, rest), closed = 1 - ramp(rp, 0.1, 0.65);
+        return { d: slabPath({ ...d0, top: d0.top * closed, bottom: d0.bottom * closed }), fill: rp > 0.02 ? "#ff453a" : null,
+                 rec: ramp(rp, 0.55, 1), recX: 270 + (1 - ramp(rp, 0.55, 1)) * 30 };
+      } },
+    { id: "refused", title: "Refused", text: "The edge flinches open, twice. Something needs you.", period: 3,
+      sound: "error", cue: 0, draw: (t) => { const e = t / 3; return { d: mark(rest + (e < 0.3 ? Math.abs(Math.sin((e / 0.3) * Math.PI * 2)) : 0) * 60) }; } },
+  ];
+
+  const grid = document.getElementById("states-grid");
+  grid.innerHTML = STATES.map(st => `
+    <div class="card spec" data-state="${st.id}">
+      <button class="zoom-btn" data-zoom="${st.id}" aria-label="Open ${st.title} large">↗</button>
+      <div class="stage"><svg viewBox="0 -20 540 310"><path class="sp"/><text class="st" x="270" y="160" text-anchor="middle" font-family="Archivo" font-stretch="62%" font-weight="800" font-size="120" fill="#fff" letter-spacing="6" opacity="0">REC</text></svg></div>
+      <div class="cap"><h3>${st.title}</h3><p>${st.text}</p>${st.id === "work" ? '<span class="readout">0%</span>' : ""}</div>
+    </div>`).join("");
+  const born = performance.now() / 1000;
+  const cards = STATES.map(st => ({ st, el: grid.querySelector(`[data-state="${st.id}"]`), t0: born }));
+
+  function paint(svg, frame) {
+    const path = svg.querySelector("path"), text = svg.querySelector("text");
+    path.setAttribute("d", frame.d);
+    path.setAttribute("fill", frame.fill || "#f4f8e9");
+    text.setAttribute("opacity", (frame.rec || 0).toFixed(2));
+    text.setAttribute("x", (frame.recX || 270).toFixed(1));
+  }
+
+  // Zoom: the card large, restarted, with its sound.
+  const zoom = document.getElementById("zoom");
+  let zoomed = null, zoomT0 = 0, soundTimer = null;
+  const sounds = {};
+  function playSound(name) {
+    if (!name) return;
+    const a = sounds[name] || (sounds[name] = new Audio(`sounds/Matter-${name}.wav`));
+    a.currentTime = 0;
+    a.play().catch(() => {});
+  }
+  function restartZoom() {
+    zoomT0 = performance.now() / 1000;
+    clearTimeout(soundTimer);
+    if (zoomed.sound) soundTimer = setTimeout(() => playSound(zoomed.sound), zoomed.cue * 1000);
+  }
+  function openZoom(id) {
+    zoomed = STATES.find(st => st.id === id);
+    document.getElementById("zoomTitle").textContent = zoomed.title;
+    document.getElementById("zoomText2").textContent = zoomed.text;
+    document.getElementById("zoomSound").textContent = zoomed.sound ? `sound: Matter-${zoomed.sound}` : "silent: nothing is happening";
+    zoom.hidden = false;
+    restartZoom();
+    document.getElementById("zoomClose").focus();
+  }
+  function closeZoom() { zoom.hidden = true; zoomed = null; clearTimeout(soundTimer); }
+  grid.addEventListener("click", (e) => { const b = e.target.closest("[data-zoom]"); if (b) openZoom(b.dataset.zoom); });
+  document.getElementById("zoomStage").addEventListener("click", restartZoom);
+  document.getElementById("zoomClose").addEventListener("click", closeZoom);
+  addEventListener("keydown", (e) => { if (!zoom.hidden && e.key === "Escape") closeZoom(); });
+
+  function drawStates(isStill) {
+    const now = performance.now() / 1000;
+    for (const c of cards) {
+      const t = isStill ? c.st.period * 0.6 : (now - c.t0) % c.st.period;
+      const frame = c.st.draw(t);
+      paint(c.el.querySelector("svg"), frame);
+      if (frame.readout) c.el.querySelector(".readout").textContent = frame.readout;
+    }
+    if (zoomed) {
+      const t = isStill ? zoomed.period * 0.6 : (now - zoomT0) % zoomed.period;
+      paint(document.querySelector("#zoomStage svg"), zoomed.draw(t));
+    }
+  }
   loop((s, isStill) => {
     set("openPath", rest);
-    set("sIdle", rest);
-    set("sListen", rest - voice(s) * 70);
     const p = isStill ? 0.62 : (s % 5) / 5;
-    set("sLoad", rest * (1 - p));
-    document.getElementById("sLoadR").textContent = `${Math.round(p * 100)}%`;
-    const c = isStill ? 1 : (s % 2.2) / 2.2;
-    set("sDone", c < 0.12 ? rest * (1 - c / 0.12) : c < 0.3 ? 0 : rest * Math.min(1, (c - 0.3) / 0.18));
-    // Recording: red, cuts closing, REC in; hold, then back to the mark.
-    const rc = isStill ? 0.75 : (s % 4) / 4;
-    const rp = rc < 0.6 ? rc / 0.6 : rc < 0.85 ? 1 : 1 - (rc - 0.85) / 0.15;
-    const closed = 1 - ramp(rp, 0.1, 0.65);
-    recPath.setAttribute("d", slabPath({ ...depthsForEdge(h, rest), top: depthsForEdge(h, rest).top * closed, bottom: depthsForEdge(h, rest).bottom * closed }));
-    recPath.setAttribute("fill", rp > 0.02 ? "#ff453a" : "#f4f8e9");
-    recText.setAttribute("opacity", ramp(rp, 0.55, 1).toFixed(2));
-    recText.setAttribute("x", (270 + (1 - ramp(rp, 0.55, 1)) * 30).toFixed(1));
-    const e = isStill ? 1 : (s % 3) / 3;
-    const flinch = e < 0.3 ? Math.abs(Math.sin((e / 0.3) * Math.PI * 2)) : 0;
-    set("sErr", rest + flinch * 60);
+    drawStates(isStill);
     set("mbPath", rest - voice(s) * 70);
     const sp = isStill ? 0.38 : 0.2 + ((s * 0.06) % 0.8);
     set("setupPath", rest * (1 - sp));
