@@ -2,13 +2,14 @@
 //  DictationInserter.swift
 //  Matter
 //
-//  Delivers a finished dictation. When the focused element is a text field
-//  the text is pasted into it with a synthesized ⌘V, then Matter checks the
-//  field really changed:
-//  - it did: whatever you had copied before (a link, an image) is put back
-//    on the clipboard, so dictating never costs you your copy;
-//  - it didn't, or there is no field: the text stays on the clipboard for a
-//    manual ⌘V.
+//  Delivers a finished dictation. It is pasted with a synthesized ⌘V when a
+//  text field has focus in the app you started dictating in. Then whatever
+//  you had copied before (a link, an image) goes back on the clipboard, so
+//  dictating never costs you your copy (the dictation stays in ⌥⌘V history).
+//  Only when there is no field, or you moved to another app meanwhile, is
+//  nothing pasted: the text stays on the clipboard and the widget shows it.
+//  Many web and Electron fields don't report their contents promptly, so an
+//  unconfirmed paste counts as done; it never brings up the "no field" card.
 //  Needs Accessibility (already used for capture shortcuts).
 //
 
@@ -22,29 +23,33 @@ enum DictationInserter {
     var appName: String?
   }
 
-  static func deliver(_ text: String) async -> Result {
+  /// `startedIn`: the app that was in front when dictation began; if
+  /// another one is in front now, nothing is pasted.
+  static func deliver(_ text: String, startedIn: pid_t? = nil) async -> Result {
     let pasteboard = NSPasteboard.general
     let previous = PasteboardSnapshot(pasteboard)
     pasteboard.clearContents()
     pasteboard.setString(text, forType: .string)
     let ours = pasteboard.changeCount
 
-    let appName = NSWorkspace.shared.frontmostApplication?.localizedName
+    let front = NSWorkspace.shared.frontmostApplication
+    let appName = front?.localizedName
+    if let startedIn, front?.processIdentifier != startedIn { return Result(inserted: false, appName: appName) }
     guard let element = focusedTextElement() else { return Result(inserted: false, appName: appName) }
     let before = fingerprint(of: element)
     postPaste()
 
-    // The app reads the clipboard when it handles ⌘V; give it time, then
-    // see whether the field changed.
-    var landed = before == nil // can't read the field: trust the paste
-    for _ in 0..<6 where !landed {
-      try? await Task.sleep(for: .milliseconds(80))
-      if let after = fingerprint(of: element), after != before { landed = true }
+    // The app reads the clipboard when it handles ⌘V. If the field visibly
+    // changes, it has; otherwise wait long enough that it surely has.
+    var confirmed = false
+    if before != nil {
+      for _ in 0..<6 where !confirmed {
+        try? await Task.sleep(for: .milliseconds(80))
+        if let after = fingerprint(of: element), after != before { confirmed = true }
+      }
     }
-    guard landed else { return Result(inserted: false, appName: appName) }
-
+    try? await Task.sleep(for: .milliseconds(confirmed ? 250 : 900))
     // Put back what was there, unless you copied something new meanwhile.
-    try? await Task.sleep(for: .milliseconds(250))
     if pasteboard.changeCount == ours { previous.restore(to: pasteboard) }
     return Result(inserted: true, appName: appName)
   }

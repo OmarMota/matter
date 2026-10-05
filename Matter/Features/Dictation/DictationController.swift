@@ -45,6 +45,8 @@ final class DictationController {
   private(set) var isRecording = false
   private var isProcessing = false
   private var startedAt = Date()
+  /// The app in front when dictation began: the paste goes there or nowhere.
+  private var startedIn: pid_t?
 
   var isEnabled: Bool {
     get { UserDefaults.standard.object(forKey: Keys.enabled) as? Bool ?? true }
@@ -191,6 +193,7 @@ final class DictationController {
     }
     isRecording = true
     startedAt = Date()
+    startedIn = NSWorkspace.shared.frontmostApplication?.processIdentifier
     if refineEnabled { DictationRefiner.prewarm() }
     hud.model.locked = false
     hud.show(.listening)
@@ -231,10 +234,11 @@ final class DictationController {
     let (samples, peak) = recorder.stop()
     isRecording = false
     hud.model.locked = false
-    process(samples: samples, peak: peak, duration: Date().timeIntervalSince(startedAt))
+    process(samples: samples, peak: peak, duration: Date().timeIntervalSince(startedAt), target: startedIn)
   }
 
-  private func process(samples: [Float], peak: Float, duration: TimeInterval) {
+  /// `target` nil (Undo after Esc): paste wherever you are now.
+  private func process(samples: [Float], peak: Float, duration: TimeInterval, target: pid_t? = nil) {
 
     // Under half a second, or never above a whisper: nothing was said.
     guard Double(samples.count) / DictationAudioRecorder.sampleRate > 0.5, peak > 0.01 else {
@@ -278,7 +282,7 @@ final class DictationController {
         }
       }
 
-      let result = await DictationInserter.deliver(text)
+      let result = await DictationInserter.deliver(text, startedIn: target)
       history.add(DictationEntry(
         id: id, date: Date(), raw: raw, text: text,
         refined: refined, edited: false, inserted: result.inserted,
