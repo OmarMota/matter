@@ -38,6 +38,10 @@
   .opening .sub { display: flex; justify-content: space-between; gap: 32px; flex-wrap: wrap; align-items: end; margin-top: 22px; color: var(--ink-60); font-size: 17px; }
   .opening .sub p { margin: 0; max-width: 32rem; }
 
+  .vf-title { outline: none; caret-color: var(--accent); }
+  .vf-title:focus-visible { box-shadow: inset 0 -2px 0 var(--accent); }
+  .vf-readout { margin-top: 10px; color: var(--ink-40); }
+
   /* Positioning */
   .bench { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: var(--gutter); }
   .bench > div { border-top: 1px solid var(--hairline); padding-top: 18px; }
@@ -163,6 +167,7 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <clipPath id="recClip" clipPathUnits="userSpaceOnUse"><rect x="0" y="0" width="540" height="270"/></clipPath>
   <symbol id="m" viewBox="0 0 540 270"><path d="M0 0H241L270 95L299 0H540V270H299V231L270 270L241 231V270H0Z"/></symbol>
 </svg>
 
@@ -180,7 +185,8 @@
   <section class="opening" style="padding-top:48px">
     <div class="big"><svg viewBox="0 0 540 270" role="img" aria-label="The Matter mark"><path id="openPath" d="M0 0H241L270 95L299 0H540V270H299V231L270 270L241 231V270H0Z"/></svg></div>
     <div>
-      <h1 class="display">Everything that matters.</h1>
+      <h1 class="display vf-title" id="vfTitle" contenteditable="true" spellcheck="false" title="Type your own line; move the pointer to play with width and weight">Everything that matters.</h1>
+      <div class="vf-readout mono" id="vfReadout">wdth 62 · wght 800</div>
       <div class="sub">
         <p>Matter is the control room for everything you capture on a Mac. Not a calm place to drift through your thoughts: a sharp tool for people who want every screenshot, recording, word and meeting under control.</p>
         <span class="mono" style="color:var(--ink-40)">Brand study, second pass, 5 Oct 2026</span>
@@ -366,7 +372,7 @@
 <div class="zoom" id="zoom" hidden role="dialog" aria-modal="true" aria-labelledby="zoomTitle">
   <button class="zoom-close" id="zoomClose" aria-label="Close">✕</button>
   <div class="zoom-stage" id="zoomStage" title="Click to play it again, with its sound">
-    <svg viewBox="0 -20 540 310"><path id="zoomPath"/><text id="zoomText" x="270" y="160" text-anchor="middle" font-family="Archivo" font-stretch="62%" font-weight="800" font-size="120" fill="#fff" letter-spacing="6" opacity="0">REC</text></svg>
+    <svg viewBox="0 -20 540 310"><path id="zoomPath"/><text id="zoomText" x="270" y="178" clip-path="url(#recClip)" text-anchor="middle" font-family="Archivo" font-size="120" fill="#fff" letter-spacing="6" opacity="0">REC</text></svg>
   </div>
   <div class="zoom-cap"><h3 id="zoomTitle"></h3><p id="zoomText2"></p><span class="mono" id="zoomSound"></span></div>
 </div>
@@ -418,6 +424,23 @@
   const h = 270, rest = h * 0.50;
   const set = (id, edge) => document.getElementById(id).setAttribute("d", slabPath(depthsForEdge(h, edge)));
   const progBar = document.getElementById("progBar"), setupBar = document.getElementById("setupBar");
+  // Variable title: x drives width (62–125), y drives weight (300–900).
+  const vf = document.getElementById("vfTitle"), vfRead = document.getElementById("vfReadout");
+  const opening = vf.closest(".opening");
+  let vfW = 62, vfG = 800, vfTW = 62, vfTG = 800;
+  opening.addEventListener("pointermove", (e) => {
+    const r = opening.getBoundingClientRect();
+    vfTW = 62 + 63 * Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    vfTG = 900 - 600 * Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+  });
+  opening.addEventListener("pointerleave", () => { vfTW = 62; vfTG = 800; });
+  function drawTitle() {
+    vfW += (vfTW - vfW) * 0.2; vfG += (vfTG - vfG) * 0.2;
+    vf.style.fontVariationSettings = `'wdth' ${vfW.toFixed(1)}, 'wght' ${vfG.toFixed(0)}`;
+    // Wider letters, smaller size: the line keeps its length on screen.
+    vf.style.fontSize = `calc(clamp(64px, 13vw, 210px) * ${(62 / vfW).toFixed(3)})`;
+    vfRead.textContent = `wdth ${vfW.toFixed(0)} · wght ${vfG.toFixed(0)} · Archivo is a variable font: move across the line, or type over it`;
+  }
   const ramp = (p, a, b) => { const t = Math.max(0, Math.min(1, (p - a) / (b - a))); return t * t * (3 - 2 * t); };
 
   // Each state is a function of its own time t (seconds), so one can start
@@ -433,12 +456,13 @@
       sound: "dictation-done", cue: 5, draw: (t) => { const q = Math.min(1, t / 5); return { d: mark(rest * (1 - q)), readout: `${Math.round(q * 100)}%` }; } },
     { id: "captured", title: "Captured", text: "The V drops onto the slot for an instant, then lets go.", period: 2.2,
       sound: "capture", cue: 0.26, draw: (t) => { const c = t / 2.2; return { d: mark(c < 0.12 ? rest * (1 - c / 0.12) : c < 0.3 ? 0 : rest * Math.min(1, (c - 0.3) / 0.18)) }; } },
-    { id: "rec", title: "Recording", text: "The mark turns red, the cuts close into a full block and REC slides in. The only colour the mark takes.", period: 4,
+    { id: "rec", title: "Recording", text: "The mark turns red, the cuts close into a full block and REC rises in. The only colour the mark takes.", period: 4,
       sound: "record-start", cue: 0.05, draw: (t) => {
         const rc = t / 4, rp = rc < 0.6 ? rc / 0.6 : rc < 0.85 ? 1 : 1 - (rc - 0.85) / 0.15;
         const d0 = depthsForEdge(h, rest), closed = 1 - ramp(rp, 0.1, 0.65);
+        const rise = ramp(rp, 0.6, 0.85);
         return { d: slabPath({ ...d0, top: d0.top * closed, bottom: d0.bottom * closed }), fill: rp > 0.02 ? "#ff453a" : null,
-                 rec: ramp(rp, 0.55, 1), recX: 270 + (1 - ramp(rp, 0.55, 1)) * 30 };
+                 rec: rise > 0 ? 1 : 0, recY: 178 + (1 - rise) * 200, recW: 125 - 63 * rise };
       } },
     { id: "refused", title: "Refused", text: "The edge flinches open, twice. Something needs you.", period: 3,
       sound: "error", cue: 0, draw: (t) => { const e = t / 3; return { d: mark(rest + (e < 0.3 ? Math.abs(Math.sin((e / 0.3) * Math.PI * 2)) : 0) * 60) }; } },
@@ -448,7 +472,7 @@
   grid.innerHTML = STATES.map(st => `
     <div class="card spec" data-state="${st.id}">
       <button class="zoom-btn" data-zoom="${st.id}" aria-label="Open ${st.title} large">↗</button>
-      <div class="stage"><svg viewBox="0 -20 540 310"><path class="sp"/><text class="st" x="270" y="160" text-anchor="middle" font-family="Archivo" font-stretch="62%" font-weight="800" font-size="120" fill="#fff" letter-spacing="6" opacity="0">REC</text></svg></div>
+      <div class="stage"><svg viewBox="0 -20 540 310"><path class="sp"/><text class="st" x="270" y="178" clip-path="url(#recClip)" text-anchor="middle" font-family="Archivo" font-size="120" fill="#fff" letter-spacing="6" opacity="0">REC</text></svg></div>
       <div class="cap"><h3>${st.title}</h3><p>${st.text}</p>${st.id === "work" ? '<span class="readout">0%</span>' : ""}</div>
     </div>`).join("");
   const born = performance.now() / 1000;
@@ -459,7 +483,9 @@
     path.setAttribute("d", frame.d);
     path.setAttribute("fill", frame.fill || "#f4f8e9");
     text.setAttribute("opacity", (frame.rec || 0).toFixed(2));
-    text.setAttribute("x", (frame.recX || 270).toFixed(1));
+    text.setAttribute("y", (frame.recY || 178).toFixed(1));
+    // Archivo is variable: REC comes in wide and tightens as it locks in.
+    text.style.fontVariationSettings = `'wdth' ${(frame.recW || 62).toFixed(1)}, 'wght' 800`;
   }
 
   // Zoom: the card large, restarted, with its sound.
@@ -509,6 +535,7 @@
     set("openPath", rest);
     const p = isStill ? 0.62 : (s % 5) / 5;
     drawStates(isStill);
+    if (!isStill) drawTitle();
     set("mbPath", rest - voice(s) * 70);
     const sp = isStill ? 0.38 : 0.2 + ((s * 0.06) % 0.8);
     set("setupPath", rest * (1 - sp));
