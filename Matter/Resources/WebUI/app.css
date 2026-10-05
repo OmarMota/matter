@@ -118,7 +118,7 @@ input, select { cursor: text; }
 
 .rail-section { display: flex; flex-direction: column; gap: 2px; margin-bottom: 14px; }
 .rail-section:empty { display: none; }
-.rail-section--tools { margin-top: auto; margin-bottom: 0; padding-top: 14px; }
+.rail-section--bottom { margin-top: auto; margin-bottom: 0; padding-top: 14px; }
 .rail-heading {
   font: 400 10.5px var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--text-tertiary); padding: 0 10px 6px; white-space: nowrap;

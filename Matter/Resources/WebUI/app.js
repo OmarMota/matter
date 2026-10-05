@@ -381,7 +381,7 @@ railToggle.addEventListener("click", () => {
   renderRailToggle();
 });
 
-document.querySelectorAll("#toolsRail [data-tool]").forEach(btn => {
+document.querySelectorAll("#sidebar [data-tool]").forEach(btn => {
   btn.addEventListener("click", () => api.post(`/api/tools/${btn.dataset.tool}`));
 });
 
