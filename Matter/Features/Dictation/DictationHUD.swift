@@ -223,8 +223,18 @@ final class DictationHUDController {
   }
 
   private func followPointer() {
-    guard let panel, panel.isVisible, dragOffset == nil,
-          let screen = Self.pointerScreen(), Self.displayID(screen) != screenID else { return }
+    guard let panel, panel.isVisible else { return }
+    // A drag whose gesture was cut short (no end event): the button is up,
+    // so finish it here rather than leave the pill frozen mid-drag.
+    if dragOffset != nil {
+      if NSEvent.pressedMouseButtons & 1 == 0 { drag(ended: true) }
+      return
+    }
+    guard let screen = Self.pointerScreen() else { return }
+    let moved = Self.displayID(screen) != screenID
+    // Never leave it hanging off an edge (a screen change, a resize).
+    let offscreen = !screen.visibleFrame.insetBy(dx: -1, dy: -1).contains(panel.frame)
+    guard moved || offscreen else { return }
     NSAnimationContext.runAnimationGroup { context in
       context.duration = 0.2
       layout(panel)
@@ -236,7 +246,7 @@ final class DictationHUDController {
   private func layout(_ panel: NSPanel) {
     guard let content = panel.contentView, let screen = Self.pointerScreen() else { return }
     screenID = Self.displayID(screen)
-    let size = content.fittingSize
+    let size = measure(content)
     let frame = screen.visibleFrame
     let along = placement.fraction
 
@@ -256,6 +266,17 @@ final class DictationHUDController {
     panel.setFrame(NSRect(origin: origin, size: size), display: true)
   }
 
+  /// The pill's size. A hosting view inside a window that once got a zero
+  /// size can keep answering zero; then measure a fresh one, and never fall
+  /// back to nothing (the pill would be placed as if it had no width).
+  private func measure(_ content: NSView) -> CGSize {
+    let size = content.fittingSize
+    if size.width >= 1, size.height >= 1 { return size }
+    let fresh = NSHostingView(rootView: DictationHUDView(model: model)).fittingSize
+    if fresh.width >= 1, fresh.height >= 1 { return fresh }
+    return model.vertical ? CGSize(width: 52, height: 76) : CGSize(width: 96, height: 52)
+  }
+
   private static func loadPlacement() -> Placement {
     let defaults = UserDefaults.standard
     if let raw = defaults.string(forKey: placementKey), let placement = Placement(stored: raw) { return placement }
@@ -273,28 +294,35 @@ final class DictationHUDController {
     return Placement(edge: .left, fraction: 0.5)
   }
 
-  /// Follows the pointer; the pill stands upright as soon as the nearest
-  /// edge is a side one. On release it parks on that edge, where you let go.
+  /// Follows the pointer with the pill's shape unchanged — swapping the
+  /// view mid-drag would cancel the gesture. On release it parks on the
+  /// nearest edge, where you let go, upright on a side edge.
   private func drag(ended: Bool) {
     guard let panel else { return }
     let mouse = NSEvent.mouseLocation
     if dragOffset == nil {
       dragOffset = CGPoint(x: mouse.x - panel.frame.midX, y: mouse.y - panel.frame.midY)
     }
-    guard let offset = dragOffset, let screen = Self.pointerScreen() else { return }
+    guard let offset = dragOffset else { return }
     let center = CGPoint(x: mouse.x - offset.x, y: mouse.y - offset.y)
-    let target = Placement(nearest: center, in: screen.visibleFrame)
-    if model.vertical != target.isVertical { model.vertical = target.isVertical }
-    let size = panel.contentView?.fittingSize ?? panel.frame.size
+    let size = panel.frame.size
     panel.setFrame(NSRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height), display: true)
     guard ended else { return }
     dragOffset = nil
 
+    let screen = NSScreen.screens.first { NSMouseInRect(center, $0.frame, false) } ?? Self.pointerScreen()
+    guard let frame = screen?.visibleFrame else { return }
+    let target = Placement(nearest: center, in: frame)
     placement = target
     UserDefaults.standard.set(target.stored, forKey: Self.placementKey)
-    NSAnimationContext.runAnimationGroup { context in
-      context.duration = 0.18
-      layout(panel)
+    model.vertical = target.isVertical
+    // The new shape is measured once SwiftUI has redrawn it.
+    DispatchQueue.main.async { [weak self] in
+      guard let self, let panel = self.panel else { return }
+      NSAnimationContext.runAnimationGroup { context in
+        context.duration = 0.18
+        self.layout(panel)
+      }
     }
   }
 }
