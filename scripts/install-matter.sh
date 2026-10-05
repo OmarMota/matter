@@ -28,6 +28,8 @@ rm -rf /Applications/Matter.app
 ditto "$APP" /Applications/Matter.app
 LSR=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 $LSR -u "$APP" 2>/dev/null || true
+# A changed icon only shows once the bundle looks new to Launch Services.
+touch /Applications/Matter.app
 $LSR -f /Applications/Matter.app
 # Debug builds from Xcode register a "Matter Debug" app; keep it out of Open With.
 for debug in ~/Library/Developer/Xcode/DerivedData/Matter-*/Build/Products/Debug/"Matter Debug.app"(N); do

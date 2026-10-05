@@ -44,9 +44,10 @@ final class MenuBarIconRenderer {
     let canvas = NSSize(width: 26, height: 18)
     let image = NSImage(size: canvas, flipped: false) { _ in
       guard let context = NSGraphicsContext.current?.cgContext else { return false }
-      let mark = CGRect(x: 2, y: 3.5, width: 22, height: 11)
-      // The identity mark, tooth included (not the small cut).
-      context.addPath(MatterMark.path(in: mark, pixelHeight: MatterMark.smallCutPixels))
+      let mark = CGRect(x: 1, y: 3, width: 24, height: 12)
+      // The identity mark, tooth included, with the joint opened up so the
+      // M reads at 12 pt.
+      context.addPath(MatterMark.path(in: mark, pixelHeight: MatterMark.smallCutPixels, jointScale: 1.7))
       context.setFillColor(NSColor.black.cgColor)
       context.fillPath()
       return true
@@ -65,27 +66,33 @@ final class MenuBarIconRenderer {
       let t = max(0, min(1, (p - from) / (to - from)))
       return t * t * (3 - 2 * t)
     }
-    let canvas = NSSize(width: 28, height: 18)
+    let canvas = NSSize(width: 30, height: 18)
     let image = NSImage(size: canvas, flipped: false) { _ in
       guard let context = NSGraphicsContext.current?.cgContext else { return false }
       let grow = ramp(0.2, 0.7)
-      let width = 22 + 4 * grow
-      let rect = CGRect(x: (canvas.width - width) / 2, y: 3.5, width: width, height: 11)
-      context.addPath(MatterMark.path(in: rect, pixelHeight: MatterMark.smallCutPixels, cuts: 1 - ramp(0.1, 0.65)))
+      let width = 24 + 4 * grow
+      let rect = CGRect(x: (canvas.width - width) / 2, y: 3, width: width, height: 12)
+      context.addPath(MatterMark.path(in: rect, pixelHeight: MatterMark.smallCutPixels, cuts: 1 - ramp(0.1, 0.65), jointScale: 1.7))
       context.setFillColor(NSColor(red: 1, green: 0.271, blue: 0.227, alpha: 1).cgColor)
       context.fillPath()
 
-      let textAlpha = ramp(0.55, 1) * (paused ? 0.55 : 1)
-      if textAlpha > 0 {
+      // REC rises from the bottom edge into place: fast, eased, clipped to
+      // the block so it comes out of it.
+      let rise = ramp(0.6, 0.9)
+      if rise > 0 {
         let attributes: [NSAttributedString.Key: Any] = [
-          .font: NSFont.systemFont(ofSize: 7.5, weight: .heavy),
-          .foregroundColor: NSColor.white.withAlphaComponent(textAlpha),
-          .kern: 0.6,
+          .font: NSFont.systemFont(ofSize: 8.5, weight: .black, width: .condensed),
+          .foregroundColor: NSColor.white.withAlphaComponent(paused ? 0.55 : 1),
+          .kern: 0.4,
         ]
         let text = NSAttributedString(string: "REC", attributes: attributes)
         let size = text.size()
-        let slide = (1 - ramp(0.55, 1)) * 5
-        text.draw(at: CGPoint(x: rect.midX - size.width / 2 + slide, y: rect.midY - size.height / 2 + 0.3))
+        context.saveGState()
+        context.clip(to: rect)
+        let restY = rect.midY - size.height / 2 + 0.2
+        let y = restY - (1 - rise) * rect.height
+        text.draw(at: CGPoint(x: rect.midX - size.width / 2, y: y))
+        context.restoreGState()
       }
       return true
     }

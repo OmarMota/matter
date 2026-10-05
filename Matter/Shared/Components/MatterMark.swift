@@ -21,10 +21,12 @@ nonisolated enum MatterMark {
   /// The mark filling `rect` (origin bottom-left, as in Core Graphics).
   /// `cuts` 1 is the mark, 0 a plain rectangle: the notches close in
   /// between, which is how the mark turns into the REC badge.
-  static func path(in rect: CGRect, pixelHeight: CGFloat? = nil, cuts: CGFloat = 1) -> CGPath {
+  /// `jointScale` widens the joint for tiny sizes (an optical correction,
+  /// like ink traps in small type): the menu bar uses it so the M reads.
+  static func path(in rect: CGRect, pixelHeight: CGFloat? = nil, cuts: CGFloat = 1, jointScale: CGFloat = 1) -> CGPath {
     let h = rect.height
     let small = (pixelHeight ?? h) < smallCutPixels
-    let n = small ? max(rect.height * 0.3, 2) : h * jointRatio
+    let n = (small ? max(rect.height * 0.3, 2) : h * jointRatio) * jointScale
     let top = (small ? h * 0.45 : h * topRatio) * cuts
     let slot = (small ? h * 0.24 : h * slotRatio) * cuts
     let cx = rect.midX, a = cx - n / 2, b = cx + n / 2
