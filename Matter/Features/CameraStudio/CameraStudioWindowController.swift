@@ -45,6 +45,8 @@ final class CameraStudioWindowController: NSWindowController, NSWindowDelegate {
     NSApp.activate(ignoringOtherApps: true)
     showWindow(nil)
     window?.makeKeyAndOrderFront(nil)
+    // Studio content is meant to be filmed: keep it in Matter's own recordings.
+    if let window { CapturableAppWindows.register(CGWindowID(window.windowNumber)) }
     showPrompter()
     Task { await state.activate() }
   }
@@ -58,6 +60,7 @@ final class CameraStudioWindowController: NSWindowController, NSWindowDelegate {
   }
 
   func windowWillClose(_ notification: Notification) {
+    if let window { CapturableAppWindows.unregister(CGWindowID(window.windowNumber)) }
     state.deactivate()
     prompter?.orderOut(nil)
     NSApp.revertActivationPolicyToAccessoryIfNeeded()
