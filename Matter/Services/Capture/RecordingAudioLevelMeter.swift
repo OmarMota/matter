@@ -23,6 +23,11 @@ nonisolated final class RecordingAudioLevelMeter: ObservableObject, @unchecked S
   /// Smoothed, normalized level in `0...1`, published on the main thread ~30Hz.
   @MainActor @Published private(set) var level: Float = 0
 
+  /// The microphone alone in dBFS (unsmoothed), nil before any mic audio.
+  /// Not published: the menu panel polls it while open, so the recording
+  /// toolbar doesn't redraw for it.
+  @MainActor private(set) var microphoneDecibels: Float?
+
   private let queue = DispatchQueue(label: "com.omarmootamri.matter.recording.audiolevel", qos: .userInteractive)
 
   // Per-source most-recent RMS (guarded by `queue`).
@@ -107,11 +112,14 @@ nonisolated final class RecordingAudioLevelMeter: ObservableObject, @unchecked S
     let now = CFAbsoluteTimeGetCurrent()
     guard now - lastPublish >= publishInterval else { return }
     lastPublish = now
-    publish(norm)
+    publish(norm, microphoneDecibels: micRMS > 0 ? 20 * log10(max(micRMS, 1e-7)) : nil)
   }
 
-  private func publish(_ value: Float) {
-    DispatchQueue.main.async { [weak self] in self?.level = value }
+  private func publish(_ value: Float, microphoneDecibels: Float? = nil) {
+    DispatchQueue.main.async { [weak self] in
+      self?.level = value
+      self?.microphoneDecibels = microphoneDecibels
+    }
   }
 
   /// Root-mean-square amplitude across every sample/channel of a PCM audio buffer.

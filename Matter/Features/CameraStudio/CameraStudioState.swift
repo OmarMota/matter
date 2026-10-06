@@ -154,6 +154,10 @@ final class CameraStudioState: ObservableObject {
 
   private func receiveLevel(_ value: Float, clipping: Bool) {
     level = value
+    // The menu panel's mic row while a take records (level is −55…−5 dBFS).
+    if case .recording = phase {
+      AudioRecordingActivity.shared.reportMicrophone(decibels: value * 50 - 55)
+    }
     levelHistory.removeFirst()
     levelHistory.append(value)
     if clipping { clipUntil = Date().addingTimeInterval(1.5) }
@@ -466,7 +470,9 @@ final class CameraStudioState: ObservableObject {
     let since = Date()
     phase = .recording(since: since)
     // The menu bar shows REC while the camera and mic are recording.
-    AudioRecordingActivity.shared.begin(at: since) { [weak self] in self?.stopRecording() }
+    AudioRecordingActivity.shared.begin(at: since, title: L10n.MenuPanel.recordingTake) { [weak self] in
+      self?.stopRecording()
+    }
     startScrolling()
   }
 

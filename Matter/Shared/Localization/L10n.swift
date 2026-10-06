@@ -269,6 +269,26 @@ nonisolated enum L10n {
       defaultValue: "Toggle items to show or hide them in the menu bar. Drag the handle to reorder within a section. Hidden features remain available via keyboard shortcuts.",
       comment: "Menu Bar preferences menu items customization description"
     )
+    static let styleSection = string(
+      "preferences-menubar.style-section",
+      defaultValue: "Menu Style",
+      comment: "Menu Bar preferences: section title for choosing the panel or the classic menu"
+    )
+    static let stylePanel = string(
+      "preferences-menubar.style-panel",
+      defaultValue: "Panel",
+      comment: "Menu Bar preferences: menu style choice for Matter's panel"
+    )
+    static let styleClassic = string(
+      "preferences-menubar.style-classic",
+      defaultValue: "Classic menu",
+      comment: "Menu Bar preferences: menu style choice for the system menu"
+    )
+    static let styleDescription = string(
+      "preferences-menubar.style-description",
+      defaultValue: "The panel keeps a fixed order: captures, Record, Studios, Library. Items you hide below are hidden there too. The classic menu follows your order.",
+      comment: "Menu Bar preferences: footer under the menu style choice"
+    )
     static let resetButton = string(
       "preferences-menubar.reset-button",
       defaultValue: "Reset to Defaults",
@@ -793,6 +813,201 @@ nonisolated enum L10n {
       defaultValue: "Quit Matter",
       comment: "Status bar menu item title for quitting the app"
     )
+  }
+
+  /// The menu bar panel (Settings › Menu Bar › Panel).
+  enum MenuPanel {
+    static let captureArea = string(
+      "menu.panel.capture-area",
+      defaultValue: "Capture Area",
+      comment: "Menu bar panel: primary row that captures an area"
+    )
+    static let captureMarkup = string(
+      "menu.panel.capture-markup",
+      defaultValue: "Capture with Markup",
+      comment: "Menu bar panel: row that captures an area and opens markup"
+    )
+    static let fullscreen = string(
+      "menu.panel.fullscreen",
+      defaultValue: "Fullscreen",
+      comment: "Menu bar panel: row that captures the full screen"
+    )
+    static let textFromScreen = string(
+      "menu.panel.text-from-screen",
+      defaultValue: "Text from the screen",
+      comment: "Menu bar panel: row that captures text (OCR)"
+    )
+    static let moreCaptures = string(
+      "menu.panel.more-captures",
+      defaultValue: "More captures",
+      comment: "Menu bar panel: row that expands the other capture modes"
+    )
+    static let expanded = string(
+      "menu.panel.expanded",
+      defaultValue: "Expanded",
+      comment: "Menu bar panel: accessibility value of the expanded More captures row"
+    )
+    static let collapsed = string(
+      "menu.panel.collapsed",
+      defaultValue: "Collapsed",
+      comment: "Menu bar panel: accessibility value of the collapsed More captures row"
+    )
+    static let activeWindow = string(
+      "menu.panel.active-window",
+      defaultValue: "Active window",
+      comment: "Menu bar panel: More captures row for the active window"
+    )
+    static let scrolling = string(
+      "menu.panel.scrolling",
+      defaultValue: "Scrolling",
+      comment: "Menu bar panel: More captures row for a scrolling capture"
+    )
+    static let subject = string(
+      "menu.panel.subject",
+      defaultValue: "Subject",
+      comment: "Menu bar panel: More captures row for the object/subject cutout"
+    )
+    static let smartElement = string(
+      "menu.panel.smart-element",
+      defaultValue: "Smart element",
+      comment: "Menu bar panel: More captures row for smart element capture"
+    )
+    static let application = string(
+      "menu.panel.application",
+      defaultValue: "An app",
+      comment: "Menu bar panel: More captures row for capturing an application"
+    )
+    static let recordSection = string(
+      "menu.panel.record-section",
+      defaultValue: "Record",
+      comment: "Menu bar panel: section label above the recording rows (shown uppercase)"
+    )
+    static let recordScreen = string(
+      "menu.panel.record-screen",
+      defaultValue: "Record Screen",
+      comment: "Menu bar panel: row that starts a screen recording"
+    )
+    static let recordApp = string(
+      "menu.panel.record-app",
+      defaultValue: "Record an App",
+      comment: "Menu bar panel: row that records one application"
+    )
+    static let recording = string(
+      "menu.panel.recording",
+      defaultValue: "Recording",
+      comment: "Menu bar panel: red row label while the screen is being recorded"
+    )
+    static let paused = string(
+      "menu.panel.paused",
+      defaultValue: "Paused",
+      comment: "Menu bar panel: red row label while the screen recording is paused"
+    )
+    static let recordingNotes = string(
+      "menu.panel.recording-notes",
+      defaultValue: "Recording notes",
+      comment: "Menu bar panel: red row label while meeting notes are being recorded"
+    )
+    static let recordingTake = string(
+      "menu.panel.recording-take",
+      defaultValue: "Recording a take",
+      comment: "Menu bar panel: red row label while Camera Studio records a take"
+    )
+    static let pause = string(
+      "menu.panel.pause",
+      defaultValue: "Pause",
+      comment: "Menu bar panel: button that pauses the recording"
+    )
+    static let resume = string(
+      "menu.panel.resume",
+      defaultValue: "Resume",
+      comment: "Menu bar panel: button that resumes the recording"
+    )
+    static let stop = string(
+      "menu.panel.stop",
+      defaultValue: "Stop and save",
+      comment: "Menu bar panel: button that stops and saves the recording"
+    )
+    static let mic = string(
+      "menu.panel.mic",
+      defaultValue: "Mic",
+      comment: "Menu bar panel: label of the microphone level row while recording"
+    )
+    static let micOff = string(
+      "menu.panel.mic-off",
+      defaultValue: "Mic off",
+      comment: "Menu bar panel: microphone row label when the mic is not being recorded"
+    )
+    static let studiosSection = string(
+      "menu.panel.studios-section",
+      defaultValue: "Studios",
+      comment: "Menu bar panel: section label above the studio tiles (shown uppercase)"
+    )
+    static let browserStudio = string(
+      "menu.panel.browser-studio",
+      defaultValue: "Browser",
+      comment: "Menu bar panel: tile that opens Browser Studio"
+    )
+    static let cameraStudio = string(
+      "menu.panel.camera-studio",
+      defaultValue: "Camera",
+      comment: "Menu bar panel: tile that opens Camera Studio"
+    )
+    static let soundStudio = string(
+      "menu.panel.sound-studio",
+      defaultValue: "Sound",
+      comment: "Menu bar panel: tile that opens Sound Studio"
+    )
+    static let librarySection = string(
+      "menu.panel.library-section",
+      defaultValue: "Library",
+      comment: "Menu bar panel: section label above History, Clipboard and Compress (shown uppercase)"
+    )
+    static let history = string(
+      "menu.panel.history",
+      defaultValue: "History",
+      comment: "Menu bar panel: button that opens capture history"
+    )
+    static let clipboard = string(
+      "menu.panel.clipboard",
+      defaultValue: "Clipboard",
+      comment: "Menu bar panel: button that opens clipboard history"
+    )
+    static let compress = string(
+      "menu.panel.compress",
+      defaultValue: "Compress",
+      comment: "Menu bar panel: button that opens the compressor"
+    )
+    static let settings = string(
+      "menu.panel.settings",
+      defaultValue: "Settings…",
+      comment: "Menu bar panel: foot button that opens Settings"
+    )
+    static let whatsNew = string(
+      "menu.panel.whats-new",
+      defaultValue: "What's New",
+      comment: "Menu bar panel: row shown when a What's New campaign is pending"
+    )
+    static let openMatter = string(
+      "menu.panel.open-matter",
+      defaultValue: "Open Matter",
+      comment: "Menu bar panel: tooltip and accessibility label of the header, which opens the Wall"
+    )
+    static func delayed(_ seconds: Int) -> String {
+      format(
+        "menu.panel.delayed",
+        defaultValue: "In %d seconds",
+        comment: "Menu bar panel: More captures row for a delayed capture. %d is the countdown in seconds.",
+        seconds
+      )
+    }
+    static func storage(_ size: String, _ files: Int) -> String {
+      format(
+        "menu.panel.storage",
+        defaultValue: "%1$@ · %2$d files",
+        comment: "Menu bar panel header: what Matter keeps. %1$@ is a size like 449 MB, %2$d the number of files. Shown uppercase.",
+        size, files
+      )
+    }
   }
 
   enum Combine {

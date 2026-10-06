@@ -179,6 +179,23 @@ final class MenuBarCustomizationStoreTests: XCTestCase {
     XCTAssertEqual(reloaded.iconStyle, .cameraViewfinder)
   }
 
+  func testStore_menuStyleDefaultsToPanelAndPersists() {
+    let defaults = makeIsolatedDefaults()
+    let store = makeStore(defaults: defaults)
+    XCTAssertEqual(store.menuStyle, .panel)
+
+    store.setMenuStyle(.classic)
+
+    XCTAssertEqual(makeStore(defaults: defaults).menuStyle, .classic)
+  }
+
+  func testStore_menuStyleFallsBackToPanelForUnknownRawValue() {
+    let defaults = makeIsolatedDefaults()
+    defaults.set("future-style", forKey: PreferencesKeys.menuBarMenuStyle)
+
+    XCTAssertEqual(makeStore(defaults: defaults).menuStyle, .panel)
+  }
+
   // MARK: - Helpers
 
   private func makeIsolatedDefaults() -> UserDefaults {

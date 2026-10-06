@@ -700,6 +700,8 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
   var isRecording: Bool { state == .recording }
   var isPaused: Bool { state == .paused }
   var isActive: Bool { state != .idle }
+  /// The current recording includes the microphone.
+  var isCapturingMicrophone: Bool { captureMicrophone }
 
   #if DEBUG
   /// Test-only hook: drive `state` without a real capture session so tests can

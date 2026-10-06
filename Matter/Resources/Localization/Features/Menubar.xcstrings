@@ -326,6 +326,450 @@
         }
       }
     },
+    "menu.panel.active-window" : {
+      "comment" : "Menu bar panel: More captures row for the active window",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active window"
+          }
+        }
+      }
+    },
+    "menu.panel.application" : {
+      "comment" : "Menu bar panel: More captures row for capturing an application",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An app"
+          }
+        }
+      }
+    },
+    "menu.panel.browser-studio" : {
+      "comment" : "Menu bar panel: tile that opens Browser Studio",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browser"
+          }
+        }
+      }
+    },
+    "menu.panel.camera-studio" : {
+      "comment" : "Menu bar panel: tile that opens Camera Studio",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera"
+          }
+        }
+      }
+    },
+    "menu.panel.capture-area" : {
+      "comment" : "Menu bar panel: primary row that captures an area",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capture Area"
+          }
+        }
+      }
+    },
+    "menu.panel.capture-markup" : {
+      "comment" : "Menu bar panel: row that captures an area and opens markup",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capture with Markup"
+          }
+        }
+      }
+    },
+    "menu.panel.clipboard" : {
+      "comment" : "Menu bar panel: button that opens clipboard history",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clipboard"
+          }
+        }
+      }
+    },
+    "menu.panel.collapsed" : {
+      "comment" : "Menu bar panel: accessibility value of the collapsed More captures row",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapsed"
+          }
+        }
+      }
+    },
+    "menu.panel.compress" : {
+      "comment" : "Menu bar panel: button that opens the compressor",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compress"
+          }
+        }
+      }
+    },
+    "menu.panel.delayed" : {
+      "comment" : "Menu bar panel: More captures row for a delayed capture. %d is the countdown in seconds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %d seconds"
+          }
+        }
+      }
+    },
+    "menu.panel.expanded" : {
+      "comment" : "Menu bar panel: accessibility value of the expanded More captures row",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expanded"
+          }
+        }
+      }
+    },
+    "menu.panel.fullscreen" : {
+      "comment" : "Menu bar panel: row that captures the full screen",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fullscreen"
+          }
+        }
+      }
+    },
+    "menu.panel.history" : {
+      "comment" : "Menu bar panel: button that opens capture history",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "History"
+          }
+        }
+      }
+    },
+    "menu.panel.library-section" : {
+      "comment" : "Menu bar panel: section label above History, Clipboard and Compress (shown uppercase)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Library"
+          }
+        }
+      }
+    },
+    "menu.panel.mic" : {
+      "comment" : "Menu bar panel: label of the microphone level row while recording",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mic"
+          }
+        }
+      }
+    },
+    "menu.panel.mic-off" : {
+      "comment" : "Menu bar panel: microphone row label when the mic is not being recorded",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mic off"
+          }
+        }
+      }
+    },
+    "menu.panel.more-captures" : {
+      "comment" : "Menu bar panel: row that expands the other capture modes",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More captures"
+          }
+        }
+      }
+    },
+    "menu.panel.open-matter" : {
+      "comment" : "Menu bar panel: tooltip and accessibility label of the header, which opens the Wall",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Matter"
+          }
+        }
+      }
+    },
+    "menu.panel.pause" : {
+      "comment" : "Menu bar panel: button that pauses the recording",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        }
+      }
+    },
+    "menu.panel.paused" : {
+      "comment" : "Menu bar panel: red row label while the screen recording is paused",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        }
+      }
+    },
+    "menu.panel.record-app" : {
+      "comment" : "Menu bar panel: row that records one application",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record an App"
+          }
+        }
+      }
+    },
+    "menu.panel.record-screen" : {
+      "comment" : "Menu bar panel: row that starts a screen recording",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record Screen"
+          }
+        }
+      }
+    },
+    "menu.panel.record-section" : {
+      "comment" : "Menu bar panel: section label above the recording rows (shown uppercase)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record"
+          }
+        }
+      }
+    },
+    "menu.panel.recording" : {
+      "comment" : "Menu bar panel: red row label while the screen is being recorded",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording"
+          }
+        }
+      }
+    },
+    "menu.panel.recording-notes" : {
+      "comment" : "Menu bar panel: red row label while meeting notes are being recorded",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording notes"
+          }
+        }
+      }
+    },
+    "menu.panel.recording-take" : {
+      "comment" : "Menu bar panel: red row label while Camera Studio records a take",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording a take"
+          }
+        }
+      }
+    },
+    "menu.panel.resume" : {
+      "comment" : "Menu bar panel: button that resumes the recording",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume"
+          }
+        }
+      }
+    },
+    "menu.panel.scrolling" : {
+      "comment" : "Menu bar panel: More captures row for a scrolling capture",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scrolling"
+          }
+        }
+      }
+    },
+    "menu.panel.settings" : {
+      "comment" : "Menu bar panel: foot button that opens Settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings…"
+          }
+        }
+      }
+    },
+    "menu.panel.smart-element" : {
+      "comment" : "Menu bar panel: More captures row for smart element capture",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smart element"
+          }
+        }
+      }
+    },
+    "menu.panel.sound-studio" : {
+      "comment" : "Menu bar panel: tile that opens Sound Studio",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound"
+          }
+        }
+      }
+    },
+    "menu.panel.stop" : {
+      "comment" : "Menu bar panel: button that stops and saves the recording",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop and save"
+          }
+        }
+      }
+    },
+    "menu.panel.storage" : {
+      "comment" : "Menu bar panel header: what Matter keeps. %1$@ is a size like 449 MB, %2$d the number of files. Shown uppercase.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$d files"
+          }
+        }
+      }
+    },
+    "menu.panel.studios-section" : {
+      "comment" : "Menu bar panel: section label above the studio tiles (shown uppercase)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Studios"
+          }
+        }
+      }
+    },
+    "menu.panel.subject" : {
+      "comment" : "Menu bar panel: More captures row for the object/subject cutout",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subject"
+          }
+        }
+      }
+    },
+    "menu.panel.text-from-screen" : {
+      "comment" : "Menu bar panel: row that captures text (OCR)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text from the screen"
+          }
+        }
+      }
+    },
+    "menu.panel.whats-new" : {
+      "comment" : "Menu bar panel: row shown when a What's New campaign is pending",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What's New"
+          }
+        }
+      }
+    },
     "menu.preferences" : {
       "extractionState" : "stale",
       "localizations" : {

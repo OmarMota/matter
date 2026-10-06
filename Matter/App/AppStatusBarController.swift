@@ -3,6 +3,8 @@
 //  Matter
 //
 //  Manages the NSStatusItem for menu-driven capture actions and live recording status.
+//  A click opens Matter's menu panel (MenuPanel/) or, when chosen in
+//  Settings › Menu Bar, the classic system menu built here.
 //
 
 import AppKit
@@ -33,6 +35,8 @@ final class AppStatusBarController: ObservableObject {
   private var recordingMorph: CGFloat = 0
   private var recordingMorphTimer: Timer?
   private var menu: NSMenu?
+  /// The panel a click opens when the menu style is Panel.
+  private lazy var menuPanel: MenuPanelController = makeMenuPanel()
   private var didDetectCrash = false
 
   // Dependencies injected after setup
@@ -184,13 +188,22 @@ final class AppStatusBarController: ObservableObject {
         stopRecording()
         return
       }
-      DiagnosticLogger.shared.log(.debug, .ui, "Status bar menu opened", context: ["event": "leftMouseUp"])
-      showMenu()
+      showMenuOrPanel(trigger: "leftMouseUp")
     case .rightMouseUp:
-      DiagnosticLogger.shared.log(.debug, .ui, "Status bar menu opened", context: ["event": "rightMouseUp"])
-      showMenu()
+      showMenuOrPanel(trigger: "rightMouseUp")
     default:
       break
+    }
+  }
+
+  private func showMenuOrPanel(trigger: String) {
+    let style = menuBarCustomizationStore.menuStyle
+    DiagnosticLogger.shared.log(
+      .debug, .ui, "Status bar menu opened", context: ["event": trigger, "style": style.rawValue]
+    )
+    switch style {
+    case .panel: toggleMenuPanel()
+    case .classic: showMenu()
     }
   }
 
@@ -846,6 +859,221 @@ final class AppStatusBarController: ObservableObject {
       return item
 
     }
+  }
+
+  // MARK: - Menu Panel
+
+  private func makeMenuPanel() -> MenuPanelController {
+    let controller = MenuPanelController()
+    controller.performAction = { [weak self] action in self?.performMenuPanelAction(action) }
+    // The status item stays highlighted while its panel is open, as with a menu.
+    controller.onVisibilityChange = { [weak self] visible in self?.statusItem?.button?.highlight(visible) }
+    controller.model.readLiveState = { [weak self] in self?.menuPanelLiveState() ?? MenuPanelLiveState() }
+    return controller
+  }
+
+  private func toggleMenuPanel() {
+    guard let button = statusItem?.button else { return }
+    if menuPanel.isShown {
+      menuPanel.close()
+      return
+    }
+    // The click that just closed the panel (focus moved to the status item)
+    // must not open it again.
+    guard Date().timeIntervalSince(menuPanel.lastClosedAt) > 0.25 else { return }
+    guard let content = makeMenuPanelContent() else { return }
+    menuPanel.model.content = content
+    refreshMenuPanelStorage()
+    menuPanel.show(below: button)
+  }
+
+  /// The panel's rows: the classic menu's items, titles from the panel
+  /// design, the same configured shortcuts and enabled states, and the
+  /// items hidden in Settings › Menu Bar left out. The order is the panel's.
+  private func makeMenuPanelContent() -> MenuPanelContent? {
+    guard let viewModel else {
+      DiagnosticLogger.shared.log(.warning, .ui, "Status bar panel requested before view model setup")
+      return nil
+    }
+    let shortcuts = KeyboardShortcutManager.shared
+    let canCapture = viewModel.hasPermission
+    let store = menuBarCustomizationStore
+    func keys(_ kind: GlobalShortcutKind) -> KeyCombo { panelKeys(for: kind, using: shortcuts) }
+    func visible(_ entries: [(MenuBarItemKind, MenuPanelItem)]) -> [MenuPanelItem] {
+      entries.filter { !store.isHidden($0.0) }.map(\.1)
+    }
+
+    var content = MenuPanelContent()
+    content.captures = visible([
+      (.captureArea, MenuPanelItem(
+        action: .captureArea, icon: .area, title: L10n.MenuPanel.captureArea,
+        keys: keys(.area), isEnabled: canCapture)),
+      (.captureAreaAnnotate, MenuPanelItem(
+        action: .captureAreaAnnotate, icon: .markup, title: L10n.MenuPanel.captureMarkup,
+        keys: keys(.areaAnnotate), isEnabled: canCapture)),
+      (.captureFullscreen, MenuPanelItem(
+        action: .captureFullscreen, icon: .full, title: L10n.MenuPanel.fullscreen,
+        keys: keys(.fullscreen), isEnabled: canCapture)),
+      (.captureOCR, MenuPanelItem(
+        action: .captureOCR, icon: .text, title: L10n.MenuPanel.textFromScreen,
+        keys: keys(.ocr), isEnabled: canCapture)),
+    ])
+    content.moreCaptures = visible([
+      (.captureActiveWindow, MenuPanelItem(
+        action: .captureActiveWindow, icon: .full, title: L10n.MenuPanel.activeWindow,
+        keys: keys(.activeWindow), isEnabled: canCapture)),
+      (.scrollingCapture, MenuPanelItem(
+        action: .scrollingCapture, icon: .markup, title: L10n.MenuPanel.scrolling,
+        keys: keys(.scrollingCapture), isEnabled: canCapture && !ScrollingCaptureCoordinator.shared.isActive)),
+      (.captureObjectCutout, MenuPanelItem(
+        action: .captureObjectCutout, icon: .area, title: L10n.MenuPanel.subject,
+        keys: keys(.objectCutout), isEnabled: canCapture)),
+      (.captureSmartElement, MenuPanelItem(
+        action: .captureSmartElement, icon: .text, title: L10n.MenuPanel.smartElement,
+        keys: keys(.smartElement), isEnabled: canCapture)),
+      (.captureApplication, MenuPanelItem(
+        action: .captureApplication, icon: .app, title: L10n.MenuPanel.application,
+        keys: panelOverlayKeys(CaptureOverlayShortcutSettings.applicationCaptureShortcut, parentKind: .area, using: shortcuts),
+        isEnabled: canCapture)),
+      (.captureDelayed, MenuPanelItem(
+        action: .captureDelayed, icon: .history, title: L10n.MenuPanel.delayed(CaptureDelayOption.current().seconds),
+        keys: keys(.delayedCapture), isEnabled: canCapture)),
+    ])
+    let canRecord = canCapture && !recorder.isActive
+    content.recordScreen = visible([
+      (.recordScreen, MenuPanelItem(
+        action: .recordScreen, icon: .rec, title: L10n.MenuPanel.recordScreen,
+        keys: keys(.recording), isEnabled: canRecord)),
+    ]).first
+    content.recordApplication = visible([
+      (.recordApplication, MenuPanelItem(
+        action: .recordApplication, icon: .app, title: L10n.MenuPanel.recordApp,
+        keys: panelOverlayKeys(
+          CaptureOverlayShortcutSettings.recordingApplicationCaptureShortcut, parentKind: .recording, using: shortcuts
+        ),
+        isEnabled: canRecord)),
+    ]).first
+    content.studios = visible([
+      (.browserStudio, MenuPanelItem(action: .browserStudio, icon: .browser, title: L10n.MenuPanel.browserStudio)),
+      (.cameraStudio, MenuPanelItem(action: .cameraStudio, icon: .camera, title: L10n.MenuPanel.cameraStudio)),
+      (.soundStudio, MenuPanelItem(action: .soundStudio, icon: .sound, title: L10n.MenuPanel.soundStudio)),
+    ])
+    // Clipboard history has no classic menu entry, so nothing hides it.
+    content.library = visible([
+      (.openHistory, MenuPanelItem(action: .history, icon: .history, title: L10n.MenuPanel.history, keys: keys(.history))),
+    ]) + [
+      MenuPanelItem(action: .clipboard, icon: .clip, title: L10n.MenuPanel.clipboard, keys: keys(.clipboardHistory)),
+    ] + visible([
+      (.compressPDF, MenuPanelItem(action: .compress, icon: .compress, title: L10n.MenuPanel.compress)),
+    ])
+
+    if !viewModel.hasPermission {
+      content.extras.append(MenuPanelItem(action: .grantPermission, icon: .settings, title: L10n.Menu.grantPermission))
+    }
+    if let campaign = FeatureIntroManager.shared.getPendingCampaign() {
+      content.extras.append(MenuPanelItem(
+        action: .whatsNew, icon: .more, title: campaign.menuTitle ?? L10n.MenuPanel.whatsNew
+      ))
+    }
+    content.settings = MenuPanelItem(
+      action: .settings, icon: .settings, title: L10n.MenuPanel.settings, keys: KeyCombo(["⌘", ","])
+    )
+    content.quit = MenuPanelItem(action: .quit, icon: .quit, title: L10n.Menu.quitMatter, keys: KeyCombo(["⌘", "Q"]))
+    return content
+  }
+
+  /// The recording the panel shows, read about 20 times a second while it
+  /// is open: the screen recorder's, else an audio recording's.
+  private func menuPanelLiveState() -> MenuPanelLiveState {
+    if isScreenRecording {
+      // A mic that hasn't delivered audio yet reads as silence, not "off".
+      let decibels = recorder.isCapturingMicrophone ? (recorder.audioLevelMeter.microphoneDecibels ?? -160) : nil
+      return MenuPanelLiveState(
+        recording: .screen(paused: recorder.isPaused, elapsed: recorder.formattedDuration),
+        microphoneDecibels: decibels
+      )
+    }
+    if let audio = audioActivity.current {
+      // Meeting notes and Camera Studio takes always record the microphone.
+      return MenuPanelLiveState(
+        recording: .audio(title: audio.title ?? L10n.MenuPanel.recording, elapsed: audioActivity.formattedDuration),
+        microphoneDecibels: audioActivity.microphoneDecibels ?? -160
+      )
+    }
+    return MenuPanelLiveState()
+  }
+
+  /// What Matter keeps (the export folder the Wall's storage pill measures).
+  /// The last reading shows at once; a fresh one replaces it when ready.
+  private func refreshMenuPanelStorage() {
+    let folder = SandboxFileAccessManager.shared.resolvedExportDirectoryURL()
+    let model = menuPanel.model
+    Task { @MainActor in
+      let storage = await StorageDTO.measure(folder)
+      let size = ByteCountFormatter.string(fromByteCount: storage.bytes, countStyle: .file)
+      model.storageSummary = L10n.MenuPanel.storage(size, storage.files)
+    }
+  }
+
+  private func performMenuPanelAction(_ action: MenuPanelAction) {
+    switch action {
+    case .openBase: openBaseAction()
+    case .captureArea: captureAreaAction()
+    case .captureAreaAnnotate: captureAreaAnnotateAction()
+    case .captureFullscreen: captureFullscreenAction()
+    case .captureOCR: captureOCRAction()
+    case .toggleMoreCaptures: break
+    case .captureActiveWindow: captureActiveWindowAction()
+    case .scrollingCapture: captureScrollingAction()
+    case .captureObjectCutout: captureObjectCutoutAction()
+    case .captureSmartElement: captureSmartElementAction()
+    case .captureDelayed: captureDelayedAction()
+    case .captureApplication: captureApplicationAction()
+    case .recordScreen: recordScreenAction()
+    case .recordApplication: recordApplicationAction()
+    case .pauseResumeRecording: togglePauseRecordingAction()
+    case .stopRecording:
+      if isScreenRecording {
+        stopRecordingAction()
+      } else {
+        stopAudioRecordingAction()
+      }
+    case .browserStudio: browserStudioAction()
+    case .cameraStudio: cameraStudioAction()
+    case .soundStudio: soundStudioAction()
+    case .history: openHistoryAction()
+    case .clipboard:
+      logMenuAction("openClipboardHistory")
+      ClipboardHistoryPicker.shared.toggle()
+    case .compress: compressPDFAction()
+    case .grantPermission: grantPermissionAction()
+    case .whatsNew: showPendingFeatureIntroAction()
+    case .settings: openPreferencesAction()
+    case .quit: quitAction()
+    }
+  }
+
+  /// Keycaps for a global shortcut, empty when it is off or unset.
+  private func panelKeys(for kind: GlobalShortcutKind, using manager: KeyboardShortcutManager) -> KeyCombo {
+    guard manager.isShortcutEnabled(for: kind), let config = manager.shortcut(for: kind) else {
+      return KeyCombo(groups: [])
+    }
+    return KeyCombo(config)
+  }
+
+  /// Keycaps for an application-mode shortcut: its own, or the parent
+  /// shortcut followed by the key pressed in the overlay (⇧⌘4, then A).
+  private func panelOverlayKeys(
+    _ shortcut: CaptureOverlayShortcut?,
+    parentKind: GlobalShortcutKind,
+    using manager: KeyboardShortcutManager
+  ) -> KeyCombo {
+    guard let shortcut else { return KeyCombo(groups: []) }
+    if let config = shortcut.independentShortcutConfig { return KeyCombo(config) }
+    guard manager.isShortcutEnabled(for: parentKind), let parent = manager.shortcut(for: parentKind) else {
+      return KeyCombo(groups: [])
+    }
+    return KeyCombo(groups: [KeyCombo.keys(modifiers: parent.modifiers, keyCode: parent.keyCode), shortcut.displayParts])
   }
 
   // MARK: - Menu Actions

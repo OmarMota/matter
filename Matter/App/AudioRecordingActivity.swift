@@ -16,20 +16,34 @@ final class AudioRecordingActivity: ObservableObject {
 
   struct Recording {
     let startedAt: Date
+    /// What the menu panel calls it ("Recording notes"); nil for "Recording".
+    var title: String?
     let stop: () -> Void
   }
 
   /// The audio recording in progress, nil when none.
   @Published private(set) var current: Recording?
 
+  /// The recording's microphone level in dBFS, nil when it has none (yet).
+  /// Not published: the menu panel polls it while open.
+  private(set) var microphoneDecibels: Float?
+
   private init() {}
 
-  func begin(at startedAt: Date = Date(), stop: @escaping () -> Void) {
-    current = Recording(startedAt: startedAt, stop: stop)
+  func begin(at startedAt: Date = Date(), title: String? = nil, stop: @escaping () -> Void) {
+    current = Recording(startedAt: startedAt, title: title, stop: stop)
+    microphoneDecibels = nil
   }
 
   func end() {
     current = nil
+    microphoneDecibels = nil
+  }
+
+  /// The recorder reports what its microphone hears, about 20 times a second.
+  func reportMicrophone(decibels: Float) {
+    guard current != nil else { return }
+    microphoneDecibels = decibels
   }
 
   /// "mm:ss" since the recording began, like the screen recorder's.

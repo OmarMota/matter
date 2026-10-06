@@ -2,7 +2,8 @@
 //  PreferencesMenuBarSettingsView.swift
 //  Matter
 //
-//  Menu Bar preferences tab: icon style picker and menu item visibility/order.
+//  Menu Bar preferences tab: menu style (panel or classic menu), icon style
+//  picker and menu item visibility/order.
 //
 
 import SwiftUI
@@ -25,6 +26,7 @@ struct MenuBarSettingsView: View {
 
   var body: some View {
     Form {
+      menuStyleSection
       iconSection
 
       ForEach(MenuBarItemGroup.allCases, id: \.self) { group in
@@ -50,6 +52,27 @@ struct MenuBarSettingsView: View {
       Button(L10n.Common.ok, role: .cancel) {}
     } message: {
       Text(L10n.PreferencesMenuBar.importFailedMessage)
+    }
+  }
+
+  // MARK: - Menu Style Section
+
+  /// The panel is the default; the classic menu is the system menu as before.
+  /// Both honour the item visibility below, only the classic menu its order.
+  private var menuStyleSection: some View {
+    Section {
+      Picker(L10n.PreferencesMenuBar.styleSection, selection: Binding(
+        get: { store.menuStyle },
+        set: { store.setMenuStyle($0) }
+      )) {
+        Text(L10n.PreferencesMenuBar.stylePanel).tag(MenuBarMenuStyle.panel)
+        Text(L10n.PreferencesMenuBar.styleClassic).tag(MenuBarMenuStyle.classic)
+      }
+      .pickerStyle(.segmented)
+    } header: {
+      Text(L10n.PreferencesMenuBar.styleSection)
+    } footer: {
+      Text(L10n.PreferencesMenuBar.styleDescription)
     }
   }
 

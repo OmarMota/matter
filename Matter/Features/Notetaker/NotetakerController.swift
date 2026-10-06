@@ -102,6 +102,11 @@ final class NotetakerController {
     let recorder = DictationAudioRecorder()
     recorder.keepsSamples = false
     let micWriter = self.micWriter
+    // The level is RMS × 8 (see DictationAudioRecorder): back to dBFS for
+    // the menu panel's mic row.
+    recorder.onLevel = { level in
+      AudioRecordingActivity.shared.reportMicrophone(decibels: 20 * log10(max(level / 8, 1e-5)))
+    }
     recorder.onSamples = { samples in
       guard Date() >= quietUntil else { return }
       micWriter?.append(samples)
@@ -133,7 +138,9 @@ final class NotetakerController {
     ))
     hud.model.meetingStartedAt = startedAt
     hud.restingPhase = .meeting
-    AudioRecordingActivity.shared.begin(at: startedAt) { [weak self] in self?.stop() }
+    AudioRecordingActivity.shared.begin(at: startedAt, title: L10n.MenuPanel.recordingNotes) { [weak self] in
+      self?.stop()
+    }
     if DictationRefiner.isAvailable { DictationRefiner.prewarm() }
   }
 

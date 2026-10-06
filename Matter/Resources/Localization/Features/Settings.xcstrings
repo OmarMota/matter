@@ -13174,6 +13174,54 @@
         }
       }
     },
+    "preferences-menubar.style-classic": {
+      "comment": "Menu Bar preferences: menu style choice for the system menu",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Classic menu"
+          }
+        }
+      }
+    },
+    "preferences-menubar.style-description": {
+      "comment": "Menu Bar preferences: footer under the menu style choice",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The panel keeps a fixed order: captures, Record, Studios, Library. Items you hide below are hidden there too. The classic menu follows your order."
+          }
+        }
+      }
+    },
+    "preferences-menubar.style-panel": {
+      "comment": "Menu Bar preferences: menu style choice for Matter's panel",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Panel"
+          }
+        }
+      }
+    },
+    "preferences-menubar.style-section": {
+      "comment": "Menu Bar preferences: section title for choosing the panel or the classic menu",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu Style"
+          }
+        }
+      }
+    },
     "preferences-menubar.tools-section": {
       "localizations": {
         "de": {

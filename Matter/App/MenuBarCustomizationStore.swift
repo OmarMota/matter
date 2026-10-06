@@ -8,6 +8,15 @@
 import Combine
 import Foundation
 
+/// What a click on the status item opens: Matter's panel or the system menu.
+/// Raw values are persisted in UserDefaults — never rename.
+enum MenuBarMenuStyle: String, CaseIterable, Identifiable {
+  case panel
+  case classic
+
+  var id: String { rawValue }
+}
+
 @MainActor
 final class MenuBarCustomizationStore: ObservableObject {
   static let shared = MenuBarCustomizationStore()
@@ -17,6 +26,7 @@ final class MenuBarCustomizationStore: ObservableObject {
   @Published private(set) var itemOrder: [MenuBarItemKind]
   @Published private(set) var hiddenItems: Set<MenuBarItemKind>
   @Published private(set) var iconStyle: MenuBarIconStyle
+  @Published private(set) var menuStyle: MenuBarMenuStyle
 
   private let defaults: UserDefaults
 
@@ -25,6 +35,7 @@ final class MenuBarCustomizationStore: ObservableObject {
     itemOrder = Self.normalizedOrder(from: defaults.stringArray(forKey: PreferencesKeys.menuBarItemOrder))
     hiddenItems = Self.normalizedHiddenItems(from: defaults.stringArray(forKey: PreferencesKeys.menuBarHiddenItems))
     iconStyle = Self.normalizedIconStyle(from: defaults.string(forKey: PreferencesKeys.menuBarIconStyle))
+    menuStyle = defaults.string(forKey: PreferencesKeys.menuBarMenuStyle).flatMap(MenuBarMenuStyle.init(rawValue:)) ?? .panel
   }
 
   // MARK: - Queries
@@ -90,6 +101,11 @@ final class MenuBarCustomizationStore: ObservableObject {
   func setIconStyle(_ style: MenuBarIconStyle) {
     iconStyle = style
     save()
+  }
+
+  func setMenuStyle(_ style: MenuBarMenuStyle) {
+    menuStyle = style
+    defaults.set(style.rawValue, forKey: PreferencesKeys.menuBarMenuStyle)
   }
 
   func resetToDefaults() {

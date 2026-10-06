@@ -38,6 +38,7 @@ enum PreferencesKeys {
   static let menuBarItemOrder = "menuBar.itemOrder"
   static let menuBarHiddenItems = "menuBar.hiddenItems"
   static let menuBarIconStyle = "menuBar.iconStyle"
+  static let menuBarMenuStyle = "menuBar.menuStyle"
 
   /// Appearance
   static let appearanceMode = "appearanceMode"
