@@ -16,7 +16,7 @@ function kbdToken(token) {
 }
 function isShortcut(text) {
   const t = String(text).trim();
-  return /^[⌘⇧⌥⌃]+.{1,6}$/u.test(t) || /^(ctrl|control)(\s*\+\s*\S+)?$/i.test(t) || /^(space|esc|return|tab|[A-Z0-9]|[←→↑↓](\s[←→↑↓])?)$/i.test(t);
+  return /^[⌘⇧⌥⌃]+.{1,6}$/u.test(t) || /^[⌫⌦⎋↩]$/u.test(t) || /^(ctrl|control)(\s*\+\s*\S+)?$/i.test(t) || /^(space|esc|return|tab|[A-Z0-9]|[←→↑↓](\s[←→↑↓])?)$/i.test(t);
 }
 function kbd(text) {
   const t = String(text ?? "").trim();
