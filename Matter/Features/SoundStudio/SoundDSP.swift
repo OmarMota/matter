@@ -6,11 +6,16 @@
 //  every 5 ms (loudness envelope, pitch by YIN, brightness as spectral
 //  centroid, how noisy it is) and re-synthesised from that analysis:
 //
-//    Clean   your voice, filtered, gated, compressed
-//    Tone    a clean oscillator that follows your pitch and loudness
-//    Pluck   a struck note at your median pitch, with your attack
-//    Air     filtered noise that follows your loudness and brightness
-//    Blend   Tone and Air, mixed by how voiced the take was
+//    Clean    your voice, filtered, gated, compressed
+//    Tone     a clean oscillator that follows your pitch and loudness
+//    Pluck    a struck note at your median pitch, with your attack
+//    Blend    Tone and filtered noise, mixed by how voiced the take was
+//    Chime    a bell at your pitch: inharmonic partials, long decay
+//    Marimba  a wooden bar: few partials, short and round
+//    Glass    two close sines an octave up, beating into a shimmer
+//    Blip     a short square-ish note, a little drop at the end
+//    Pop      a bubble: a fast fall in pitch
+//    Click    a tight burst, no pitch
 //
 //  Then a mix: pitch, length, brightness, body, space, punch, level.
 //  Everything is mono Float at `rate`, offline (takes are a few seconds).
@@ -38,7 +43,7 @@ nonisolated enum SoundDSP {
   }
 
   enum Variant: String, CaseIterable, Identifiable, Sendable {
-    case clean, tone, pluck, air, blend
+    case clean, tone, pluck, blend, chime, marimba, glass, blip, pop, click
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
     var detail: String {
@@ -46,10 +51,17 @@ nonisolated enum SoundDSP {
       case .clean: "Your voice, cleaned and tightened"
       case .tone: "A pure tone that follows your pitch"
       case .pluck: "One struck note, your attack"
-      case .air: "Filtered air that follows your shape"
-      case .blend: "Tone and air, as voiced as you were"
+      case .blend: "Tone and breath, as voiced as you were"
+      case .chime: "A bell at your pitch, long and bright"
+      case .marimba: "A wooden bar, short and round"
+      case .glass: "Two glass tones that shimmer"
+      case .blip: "A short digital blip"
+      case .pop: "A bubble: a quick fall in pitch"
+      case .click: "A tight click, no pitch"
       }
     }
+    /// What Generate can roll: everything but your own voice.
+    static var rollable: [Variant] { allCases.filter { $0 != .clean } }
   }
 
   struct Mix: Equatable, Sendable {
@@ -258,8 +270,18 @@ nonisolated enum SoundDSP {
       return tone(a, stretch: stretch, pitchFactor: pitchFactor, mix: mix)
     case .pluck:
       return pluck(a, stretch: stretch, pitchFactor: pitchFactor, mix: mix)
-    case .air:
-      return air(a, stretch: stretch)
+    case .chime:
+      return struck(a, stretch: stretch, pitchFactor: pitchFactor, partials: [(1, 1), (2.76, 0.5), (5.40, 0.25), (8.93, 0.12)], decay: 0.7, attack: 0.002)
+    case .marimba:
+      return struck(a, stretch: stretch, pitchFactor: pitchFactor, partials: [(1, 1), (3.93, 0.35), (9.2, 0.1)], decay: 0.22, attack: 0.003)
+    case .glass:
+      return glass(a, stretch: stretch, pitchFactor: pitchFactor)
+    case .blip:
+      return blip(a, stretch: stretch, pitchFactor: pitchFactor, mix: mix)
+    case .pop:
+      return pop(a, stretch: stretch, pitchFactor: pitchFactor)
+    case .click:
+      return click(a, stretch: stretch)
     case .blend:
       let t = tone(a, stretch: stretch, pitchFactor: pitchFactor, mix: mix)
       let n = air(a, stretch: stretch)
@@ -342,6 +364,80 @@ nonisolated enum SoundDSP {
       out[i] = Float(body * env * 0.7 + click)
     }
     return out
+  }
+
+  /// The pitch the struck presets play: your median, or 660 Hz unpitched.
+  private static func note(_ a: Analysis, _ pitchFactor: Float) -> Double {
+    Double((a.medianPitch > 0 ? a.medianPitch : 660) * pitchFactor)
+  }
+
+  /// A struck body: each partial (ratio, amplitude) rings and dies, the
+  /// higher ones faster. Chime and Marimba differ only in their partials.
+  static func struck(_ a: Analysis, stretch: Double, pitchFactor: Float, partials: [(Double, Double)], decay: Double, attack: Double) -> [Float] {
+    let f = note(a, pitchFactor), tau = decay * stretch
+    let count = Int((attack + tau * 5) * rate)
+    var out = [Float](repeating: 0, count: count)
+    let total = partials.reduce(0) { $0 + $1.1 }
+    for i in 0..<count {
+      let t = Double(i) / rate
+      let rise = min(1, t / attack)
+      var v = 0.0
+      for (k, (ratio, amp)) in partials.enumerated() where f * ratio < rate * 0.45 {
+        v += amp * sin(2 * .pi * f * ratio * t) * exp(-t / (tau / (1 + Double(k) * 0.9)))
+      }
+      out[i] = Float(v / total * rise * 0.8)
+    }
+    return out
+  }
+
+  static func glass(_ a: Analysis, stretch: Double, pitchFactor: Float) -> [Float] {
+    let f = note(a, pitchFactor) * 2, tau = 0.5 * stretch
+    let count = Int(tau * 5 * rate)
+    return (0..<count).map { i in
+      let t = Double(i) / rate
+      let env = min(1, t / 0.004) * exp(-t / tau)
+      let v = sin(2 * .pi * f * t) + sin(2 * .pi * f * 1.0045 * t) + 0.3 * sin(2 * .pi * f * 3.01 * t) * exp(-t / (tau * 0.3))
+      return Float(v / 2.3 * env * 0.8)
+    }
+  }
+
+  static func blip(_ a: Analysis, stretch: Double, pitchFactor: Float, mix: Mix) -> [Float] {
+    let f = note(a, pitchFactor), length = 0.07 * stretch
+    let count = Int((length + 0.01) * rate)
+    var phase = 0.0
+    return (0..<count).map { i in
+      let t = Double(i) / rate
+      let drop = t > length * 0.7 ? 0.82 : 1 // the last third steps down
+      phase += 2 * .pi * f * drop / rate
+      let gate = min(1, t / 0.002) * (t < length ? 1 : max(0, 1 - (t - length) / 0.008))
+      return harmonics(phase, timbre: max(65, mix.timbre)) * Float(gate) * 0.6
+    }
+  }
+
+  static func pop(_ a: Analysis, stretch: Double, pitchFactor: Float) -> [Float] {
+    let f = note(a, pitchFactor), length = 0.09 * stretch
+    let count = Int(length * 1.6 * rate)
+    var phase = 0.0
+    return (0..<count).map { i in
+      let t = Double(i) / rate
+      let k = min(1, t / length)
+      phase += 2 * .pi * f * (2.4 - 1.5 * (1 - pow(1 - k, 3))) / rate // falls from 2.4× to 0.9×
+      let env = min(1, t / 0.0015) * exp(-t / (length * 0.45))
+      return Float(sin(phase) * env * 0.9)
+    }
+  }
+
+  static func click(_ a: Analysis, stretch: Double) -> [Float] {
+    let length = 0.018 * stretch
+    let count = Int(length * 1.5 * rate)
+    let centre = Double(max(1500, min(6000, a.centroid.max() ?? 2500)))
+    var bp = Biquad(.bandpass(frequency: centre, q: 1.6))
+    return (0..<count).map { i in
+      let t = Double(i) / rate
+      let env = exp(-t / (length * 0.25))
+      let tick = t < 0.0012 ? sin(2 * .pi * 3200 * t) * 0.6 : 0
+      return Float(Double(bp.process(Float.random(in: -1...1))) * 2.2 * env + tick)
+    }
   }
 
   static func air(_ a: Analysis, stretch: Double) -> [Float] {

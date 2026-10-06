@@ -13,8 +13,24 @@ import AppKit
 @preconcurrency import AVFoundation
 import Combine
 
+/// A sound added by Generate: its own variant, shape and mix, rendered once
+/// and kept beside the presets. Rolling again adds another; it never touches
+/// the presets or the other rolls.
+struct RolledSound: Identifiable, Sendable {
+  let id = UUID()
+  let number: Int
+  var variant: SoundDSP.Variant
+  var analysis: SoundDSP.Analysis
+  var mix: SoundDSP.Mix
+  var samples: [Float] = []
+  var title: String { "Roll \(number)" }
+}
+
 @MainActor
 final class SoundStudioState: ObservableObject {
+  /// What the mix and the output act on: one of the presets, or a roll.
+  enum Selection: Equatable { case preset(SoundDSP.Variant), rolled(UUID) }
+
   enum Phase: Equatable { case idle, recording, processing }
 
   @Published private(set) var phase: Phase = .idle
@@ -22,16 +38,16 @@ final class SoundStudioState: ObservableObject {
   @Published private(set) var take: [Float] = []
   @Published private(set) var analysis: SoundDSP.Analysis?
   @Published private(set) var rendered: [SoundDSP.Variant: [Float]] = [:]
-  @Published var variant: SoundDSP.Variant = .tone { didSet { play() } }
-  @Published var mix = SoundDSP.Mix() { didSet { if !rolling { scheduleRender() } } }
-  /// The current sound was rolled by Generate (from scratch when no take).
-  @Published private(set) var generated = false
+  @Published private(set) var selection: Selection = .preset(.tone)
+  /// The mix on the sliders: the presets' shared mix, or the selected roll's own.
+  @Published var mix = SoundDSP.Mix() { didSet { if !rolling { mixChanged() } } }
+  @Published private(set) var rolls: [RolledSound] = []
+  private var presetMix = SoundDSP.Mix()
+  private var rollCount = 0
   @Published private(set) var sets: [SoundSet] = []
   @Published var setName = ""
   @Published private(set) var isNaming = false
   private var rolling = false
-  /// The analysis of the recorded take, kept so every roll starts from it.
-  private var takeAnalysis: SoundDSP.Analysis?
   private var playWork: DispatchWorkItem?
   @Published var target: MatterSound = .capture
   @Published private(set) var message: String?
@@ -137,8 +153,7 @@ final class SoundStudioState: ObservableObject {
         }
         self.take = take
         self.analysis = analysis
-        self.takeAnalysis = analysis
-        self.generated = false
+        if case .rolled = self.selection { self.select(.preset(.tone)) }
         self.renderAll(thenPlay: true)
       }
     }
@@ -159,25 +174,86 @@ final class SoundStudioState: ObservableObject {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: play)
   }
 
+  // MARK: - Selection
+
+  /// The variant of what is selected (a preset, or the roll's own).
+  var variant: SoundDSP.Variant {
+    switch selection {
+    case .preset(let v): v
+    case .rolled(let id): rolls.first { $0.id == id }?.variant ?? .tone
+    }
+  }
+
+  var isRolled: Bool { if case .rolled = selection { true } else { false } }
+
+  /// Selects a preset or a roll and puts its mix on the sliders.
+  func select(_ next: Selection) {
+    if selection == next { play(); return }
+    selection = next
+    rolling = true
+    switch next {
+    case .preset: mix = presetMix
+    case .rolled(let id): if let r = rolls.first(where: { $0.id == id }) { mix = r.mix }
+    }
+    rolling = false
+    play()
+  }
+
+  private func mixChanged() {
+    switch selection {
+    case .preset:
+      presetMix = mix
+      scheduleRender()
+    case .rolled(let id):
+      guard let i = rolls.firstIndex(where: { $0.id == id }) else { return }
+      rolls[i].mix = mix
+      renderRoll(id, thenPlay: false)
+      playWork?.cancel()
+      let play = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.play() } }
+      playWork = play
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: play)
+    }
+  }
+
   // MARK: - Generate
 
-  /// Rolls a new sound: around your take when there is one, from scratch
-  /// otherwise. Keep rolling until something works, then use it.
+  /// Adds a new sound beside the presets: around your take when there is
+  /// one, from scratch otherwise, with its own preset and mix. The presets
+  /// and earlier rolls stay as they are.
   func generate() {
-    let base = takeAnalysis.map(SoundDSP.mutate) ?? SoundDSP.randomAnalysis()
+    rollCount += 1
+    let base = analysis.map(SoundDSP.mutate) ?? SoundDSP.randomAnalysis()
+    let roll = RolledSound(number: rollCount, variant: SoundDSP.Variant.rollable.randomElement()!, analysis: base, mix: .random())
+    rolls.append(roll)
     rolling = true
-    mix = SoundDSP.Mix.random()
+    selection = .rolled(roll.id)
+    mix = roll.mix
     rolling = false
-    variant = [SoundDSP.Variant.tone, .pluck, .air, .blend].randomElement()!
-    analysis = base
-    generated = true
-    renderAll(thenPlay: true)
+    renderRoll(roll.id, thenPlay: true)
+  }
+
+  func removeRoll(_ id: UUID) {
+    rolls.removeAll { $0.id == id }
+    if selection == .rolled(id) { select(.preset(take.isEmpty ? .tone : .clean)) }
+  }
+
+  private func renderRoll(_ id: UUID, thenPlay: Bool) {
+    guard let roll = rolls.first(where: { $0.id == id }) else { return }
+    let mix = roll.mix
+    Task.detached(priority: .userInitiated) {
+      let samples = SoundDSP.applyMix(SoundDSP.render(roll.variant, take: [], analysis: roll.analysis, mix: mix), mix: mix)
+      await MainActor.run {
+        guard let i = self.rolls.firstIndex(where: { $0.id == id }), self.rolls[i].mix == mix else { return }
+        self.rolls[i].samples = samples
+        if thenPlay { self.play() }
+      }
+    }
   }
 
   private func renderAll(thenPlay: Bool) {
-    // A rolled sound needs no take; Clean (your voice) does.
-    guard let analysis, !take.isEmpty || generated else { return }
-    let take = self.take, mix = self.mix
+    // The presets follow your take; without one there is nothing to render.
+    guard let analysis, !take.isEmpty else { return }
+    let take = self.take, mix = self.presetMix
     Task.detached(priority: .userInitiated) {
       var out: [SoundDSP.Variant: [Float]] = [:]
       for v in SoundDSP.Variant.allCases where !(v == .clean && take.isEmpty) {
@@ -185,7 +261,7 @@ final class SoundStudioState: ObservableObject {
       }
       let result = out
       await MainActor.run {
-        guard self.mix == mix else { return } // a newer render is on its way
+        guard self.presetMix == mix else { return } // a newer render is on its way
         self.rendered = result
         if thenPlay { self.play() }
       }
@@ -194,8 +270,16 @@ final class SoundStudioState: ObservableObject {
 
   // MARK: - Playback
 
-  func play(_ which: SoundDSP.Variant? = nil) {
-    guard let samples = rendered[which ?? variant] else { return }
+  /// The samples of what is selected.
+  var current: [Float]? {
+    switch selection {
+    case .preset(let v): rendered[v]
+    case .rolled(let id): rolls.first { $0.id == id }.flatMap { $0.samples.isEmpty ? nil : $0.samples }
+    }
+  }
+
+  func play() {
+    guard let samples = current else { return }
     play(data: SoundDSP.wavData(samples))
   }
 
@@ -212,7 +296,7 @@ final class SoundStudioState: ObservableObject {
 
   // MARK: - Output
 
-  private var currentWAV: Data? { rendered[variant].map(SoundDSP.wavData) }
+  private var currentWAV: Data? { current.map(SoundDSP.wavData) }
 
   /// Makes the current sound Matter's sound for `target`.
   func useForTarget() {
@@ -222,10 +306,11 @@ final class SoundStudioState: ObservableObject {
       try data.write(to: temp)
       try target.setCustom(from: temp)
       try? FileManager.default.removeItem(at: temp)
+      let shape = rolls.first { selection == .rolled($0.id) }?.analysis ?? analysis
       let recipe = SoundRecipe(
-        variant: variant.rawValue, generated: generated,
-        pitchHz: Double(analysis?.medianPitch ?? 0) * pow(2, mix.pitch / 12),
-        duration: Double(rendered[variant]?.count ?? 0) / SoundDSP.rate,
+        variant: variant.rawValue, generated: isRolled,
+        pitchHz: Double(shape?.medianPitch ?? 0) * pow(2, mix.pitch / 12),
+        duration: Double(current?.count ?? 0) / SoundDSP.rate,
         timbre: mix.timbre, brightness: mix.brightness, punch: mix.punch, space: mix.space
       )
       if let json = try? JSONEncoder().encode(recipe) {
@@ -304,7 +389,7 @@ final class SoundStudioState: ObservableObject {
   /// Adds the sound to Video Producer's library (studio/library/sound/matter)
   /// and its catalog, so the studio lists and plays it.
   func sendToVideoProducer() {
-    guard let data = currentWAV, let samples = rendered[variant] else { return }
+    guard let data = currentWAV, let samples = current else { return }
     guard let root = VideoProducerLocation.url ?? VideoProducerLocation.choose() else { return }
     let library = root.appendingPathComponent("studio/library")
     let folder = library.appendingPathComponent("sound/matter", isDirectory: true)

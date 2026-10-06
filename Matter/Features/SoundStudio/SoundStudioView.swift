@@ -3,7 +3,7 @@
 //  Matter
 //
 //  Sound Studio in the brand's hard edges: Matter's sounds on the left, the
-//  take and its five re-interpretations in the middle, the mix on the right.
+//  take, its presets and your rolls in the middle, the mix on the right.
 //
 
 import SwiftUI
@@ -157,44 +157,46 @@ struct SoundStudioView: View {
           Rectangle().fill(Ink.rec.opacity(0.85)).frame(width: max(2, CGFloat(state.level) * 400), height: 6)
             .frame(maxHeight: .infinity).padding(.horizontal, 12)
         } else {
-          Waveform(samples: state.take.isEmpty ? (state.rendered[state.variant] ?? []) : state.take, color: Ink.ink(0.55)).padding(12)
+          Waveform(samples: state.take.isEmpty ? (state.current ?? []) : state.take, color: Ink.ink(0.55)).padding(12)
         }
       }
       .frame(height: 110)
       .overlay(Rectangle().strokeBorder(Ink.ink(0.1)))
 
-      Text(state.generated ? "RE-INTERPRETED · ROLLED" : "RE-INTERPRETED").font(Ink.mono).tracking(1).foregroundStyle(Ink.ink(0.4))
-      LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
-        ForEach(SoundDSP.Variant.allCases) { v in
-          let selected = state.variant == v
-          VStack(alignment: .leading, spacing: 8) {
-            Waveform(samples: state.rendered[v] ?? [], color: selected ? Ink.chalk : Ink.ink(0.45)).frame(height: 44)
-            Text(v.title).font(.system(size: 14, weight: .medium))
-            Text(v.detail).font(.system(size: 11.5)).foregroundStyle(Ink.ink(0.5)).lineLimit(2)
+      Text(state.take.isEmpty ? "PRESETS · RECORD A TAKE TO HEAR THEM" : "PRESETS").font(Ink.mono).tracking(1).foregroundStyle(Ink.ink(0.4))
+      ScrollView {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+          ForEach(SoundDSP.Variant.allCases) { v in
+            card(title: v.title, detail: v.detail, samples: state.rendered[v] ?? [], selected: state.selection == .preset(v))
+              .onTapGesture { state.select(.preset(v)) }
+              .opacity(state.rendered[v] == nil ? 0.4 : 1)
+              .disabled(state.rendered[v] == nil)
           }
-          .padding(12)
-          .background(selected ? Ink.ink(0.08) : Ink.card)
-          .overlay(Rectangle().strokeBorder(selected ? Ink.ink(0.6) : Ink.ink(0.1)))
-          .contentShape(Rectangle())
-          .onTapGesture { if state.variant == v { state.play() } else { state.variant = v } }
-          .opacity(state.rendered[v] == nil ? 0.4 : 1)
-          .disabled(state.rendered[v] == nil)
-        }
-        Button { state.generate() } label: {
-          VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: "dice").font(.system(size: 26, weight: .regular)).frame(height: 44)
-            Text("Generate").font(.system(size: 14, weight: .medium))
-            Text(state.take.isEmpty ? "Roll a sound from scratch (⌘G)" : "Roll a variation of your take (⌘G)")
-              .font(.system(size: 11.5)).foregroundStyle(Color.black.opacity(0.6)).lineLimit(2)
+          ForEach(state.rolls) { roll in
+            card(title: roll.title, detail: "\(roll.variant.title), rolled", samples: roll.samples, selected: state.selection == .rolled(roll.id))
+              .overlay(alignment: .topTrailing) {
+                Button { state.removeRoll(roll.id) } label: {
+                  Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).frame(width: 22, height: 22)
+                }
+                .buttonStyle(.plain).foregroundStyle(Ink.ink(0.5)).help("Remove this roll")
+              }
+              .onTapGesture { state.select(.rolled(roll.id)) }
           }
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(12)
-          .foregroundStyle(Color.black)
-          .background(Ink.chalk)
+          Button { state.generate() } label: {
+            VStack(alignment: .leading, spacing: 8) {
+              Image(systemName: "plus").font(.system(size: 24, weight: .regular)).frame(height: 44)
+              Text("Generate").font(.system(size: 14, weight: .medium))
+              Text(state.take.isEmpty ? "Add a sound rolled from scratch (⌘G)" : "Add a variation of your take (⌘G)")
+                .font(.system(size: 11.5)).foregroundStyle(Color.black.opacity(0.6)).lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .foregroundStyle(Color.black)
+            .background(Ink.chalk)
+          }
+          .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
       }
-      Spacer()
       if let message = state.message {
         Text(message).font(.system(size: 12.5)).foregroundStyle(Ink.ink(0.7))
       }
@@ -204,12 +206,25 @@ struct SoundStudioView: View {
     .padding(20)
   }
 
+  private func card(title: String, detail: String, samples: [Float], selected: Bool) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Waveform(samples: samples, color: selected ? Ink.chalk : Ink.ink(0.45)).frame(height: 44)
+      Text(title).font(.system(size: 14, weight: .medium))
+      Text(detail).font(.system(size: 11.5)).foregroundStyle(Ink.ink(0.5)).lineLimit(2)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(12)
+    .background(selected ? Ink.ink(0.08) : Ink.card)
+    .overlay(Rectangle().strokeBorder(selected ? Ink.ink(0.6) : Ink.ink(0.1)))
+    .contentShape(Rectangle())
+  }
+
   private var headline: String {
     switch state.phase {
     case .recording: "Listening… click again to stop"
     case .processing: "Reading your sound…"
     case .idle:
-      state.generated && state.take.isEmpty ? "Rolled from scratch: keep rolling or use it"
+      state.take.isEmpty && !state.rolls.isEmpty ? "Rolled from scratch: roll more or use one"
         : state.take.isEmpty ? "Make the sound for “\(state.target.title)”, or roll one" : "Pick the one that works"
     }
   }
@@ -235,7 +250,7 @@ struct SoundStudioView: View {
 
   private var mixPanel: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text("MIX").font(Ink.mono).tracking(1).foregroundStyle(Ink.ink(0.4)).padding(.bottom, 4)
+      Text(state.isRolled ? "MIX · THIS ROLL ONLY" : "MIX · ALL PRESETS").font(Ink.mono).tracking(1).foregroundStyle(Ink.ink(0.4)).padding(.bottom, 4)
       MatterSlider(label: "Pitch", value: $state.mix.pitch, range: -12...12, format: { $0 == 0 ? "0 st" : String(format: "%+.0f st", $0) })
       MatterSlider(label: "Length", value: $state.mix.length, range: 50...200, step: 5, format: { "\(Int($0))%" })
       MatterSlider(label: "Brightness", value: $state.mix.brightness, range: 0...100)
@@ -251,15 +266,15 @@ struct SoundStudioView: View {
         Text("Use for “\(state.target.title)”").frame(maxWidth: .infinity)
       }
       .buttonStyle(HardButton(primary: true))
-      .disabled(state.rendered.isEmpty)
-      .opacity(state.rendered.isEmpty ? 0.4 : 1)
+      .disabled(state.current == nil)
+      .opacity(state.current == nil ? 0.4 : 1)
       HStack(spacing: 8) {
         Button { state.exportWAV() } label: { Text("Save WAV…").frame(maxWidth: .infinity) }
-          .buttonStyle(HardButton()).disabled(state.rendered.isEmpty)
+          .buttonStyle(HardButton()).disabled(state.current == nil)
         Button { state.sendToVideoProducer() } label: { Text("Video Producer").frame(maxWidth: .infinity) }
-          .buttonStyle(HardButton()).disabled(state.rendered.isEmpty)
+          .buttonStyle(HardButton()).disabled(state.current == nil)
       }
-      .opacity(state.rendered.isEmpty ? 0.4 : 1)
+      .opacity(state.current == nil ? 0.4 : 1)
     }
     .padding(18)
   }
