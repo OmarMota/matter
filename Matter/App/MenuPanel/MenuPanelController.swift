@@ -37,6 +37,9 @@ final class MenuPanelController {
   /// Top edge of the panel's content, in screen coordinates; resizes keep it.
   private var contentTop: CGFloat = 0
   private var contentMinX: CGFloat = 0
+  /// The content's last measured height, for placing the panel before the
+  /// first measurement lands (a brand-new hosting view measures zero).
+  private var contentHeight: CGFloat = 640
 
   /// Room around the content for the shadow (and the open animation's lift).
   static let margins = EdgeInsets(top: 6, leading: 48, bottom: 84, trailing: 48)
@@ -85,8 +88,10 @@ final class MenuPanelController {
     model.anchor = UnitPoint(x: min(1, max(0, anchorX)), y: 0)
 
     hostingView?.layoutSubtreeIfNeeded()
-    let contentHeight = (hostingView?.fittingSize.height ?? 600) - Self.margins.top - Self.margins.bottom
-    setContentHeight(contentHeight)
+    let measured = (hostingView?.fittingSize.height ?? 0) - Self.margins.top - Self.margins.bottom
+    // Always place the panel under the item, even before it can measure
+    // itself; the size callback corrects the height once SwiftUI lays out.
+    setContentHeight(measured > 0 ? measured : contentHeight, force: true)
 
     panel.makeKeyAndOrderFront(nil)
     installMonitors()
@@ -206,8 +211,9 @@ final class MenuPanelController {
   }
 
   /// Sizes the window around content `height` tall, keeping its top edge.
-  private func setContentHeight(_ height: CGFloat) {
+  private func setContentHeight(_ height: CGFloat, force: Bool = false) {
     guard let panel, height > 0 else { return }
+    contentHeight = height
     let m = Self.margins
     let frame = NSRect(
       x: contentMinX - m.leading,
@@ -215,7 +221,7 @@ final class MenuPanelController {
       width: MenuPanelStyle.width + m.leading + m.trailing,
       height: height + m.top + m.bottom
     )
-    guard frame != panel.frame else { return }
+    guard force || frame != panel.frame else { return }
     panel.setFrame(frame, display: true)
   }
 
