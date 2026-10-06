@@ -227,8 +227,11 @@ function renderImages(s) {
     : `<span class="cz-file-name">${s.files.length} images</span><span class="cz-meta">${formatBytes(s.totalSize)}</span>`;
 
   const alpha = s.files.filter(f => f.alpha).length;
+  const heic = s.files.some(f => /\.(heic|heif)$/i.test(f.name));
   const notice = $("notice");
-  notice.innerHTML = s.format === "jpeg" && alpha
+  notice.innerHTML = s.format === "jpeg" && heic && !alpha
+    ? `<strong>HEIC is already very efficient.</strong> As JPEG the high-quality level can come out larger than the original; AVIF keeps it small.`
+    : s.format === "jpeg" && alpha
     ? `<strong>${alpha === s.files.length ? "These images have" : `${alpha} of these images have`} transparency.</strong> JPEG fills it with white; choose AVIF to keep it.`
     : s.format === "avif"
       ? `AVIF is about a third lighter than JPEG and every current browser shows it. Instagram, LinkedIn, WhatsApp and most email apps don't accept it yet: use JPEG there.`
@@ -269,7 +272,7 @@ function renderImages(s) {
           </div>
           <div class="cz-size-row">
             <span class="cz-size">${formatBytes(card.size)}</span>
-            <span class="cz-saving">${saving(card.size, s.totalSize)}</span>
+            <span class="cz-saving">${card.size >= s.totalSize ? "larger than the original" : saving(card.size, s.totalSize)}</span>
           </div>
           <div class="cz-spec">${escapeHTML(card.spec)}${many ? ` · this one ${formatBytes(card.sizes[ui.image])}` : ""}</div>
           <button class="cz-save" data-save="${card.presetID}">${icon("download")} ${many ? `Save ${s.files.length}…` : "Save…"}</button>

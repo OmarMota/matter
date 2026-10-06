@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu Bar Proposals</title>
+<link rel="icon" href="mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Instrument+Sans:wght@400;500&family=Geist+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="brand.css">
+<style>
+  /* The menus are drawn as macOS draws them (rounded, vibrant): that is the
+     system's chrome, not Matter's. Everything around them is the brand. */
+  header.top { display: flex; align-items: center; gap: 14px; padding: 14px var(--gutter); border-bottom: 1px solid var(--hairline); }
+  header.top svg { width: 30px; fill: var(--chalk); }
+  header.top b { font-weight: 500; font-size: 14px; }
+  header.top nav { margin-left: auto; display: flex; gap: 6px; }
+  header.top nav a { font-size: 13px; color: var(--ink-50); text-decoration: none; padding: 6px 10px; }
+  .intro { padding: 56px 0 8px; }
+  .intro h1 { margin: 0; font-size: clamp(44px, 6vw, 84px); }
+  .intro p { color: var(--ink-60); max-width: 40rem; margin: 16px 0 0; font-size: 16px; }
+
+  .board { display: grid; grid-template-columns: repeat(4, minmax(280px, 1fr)); gap: var(--gutter); padding: 40px 0 120px; overflow-x: auto; }
+  @media (max-width: 1300px) { .board { grid-template-columns: repeat(2, minmax(300px, 1fr)); } }
+  @media (max-width: 680px) { .board { grid-template-columns: 1fr; } }
+  .proposal { display: flex; flex-direction: column; gap: 16px; }
+  .proposal h2 { margin: 0; font-weight: 500; font-size: 20px; letter-spacing: -0.015em; }
+  .proposal .tag { font-family: var(--mono); font-size: 11px; color: var(--ink-40); }
+  .proposal ul { margin: 0; padding-left: 18px; color: var(--ink-60); font-size: 13.5px; }
+  .proposal li { margin: 3px 0; }
+  .proposal.today { opacity: .7; }
+
+  /* A desktop slice: wallpaper, the menu bar, the open menu. */
+  .desk { position: relative; border: 1px solid var(--hairline); background: radial-gradient(120% 80% at 30% 0%, #2c3a4c 0%, #10151b 60%, #07090b 100%); padding-bottom: 24px; min-height: 760px; }
+  .bar { height: 26px; display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding: 0 12px; background: rgba(20,20,22,.55); backdrop-filter: blur(20px); font: 500 12.5px -apple-system, "SF Pro Text", var(--sans); color: rgba(255,255,255,.9); }
+  .bar .sel { background: rgba(255,255,255,.2); border-radius: 5px; padding: 3px 6px; display: flex; }
+  .bar .sel svg { width: 24px; height: 12px; fill: #fff; }
+  .bar .rec { background: #ff453a; border-radius: 0; padding: 2px 6px; font: 900 9.5px/1 -apple-system, var(--sans); letter-spacing: .04em; color: #fff; }
+  .menu { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); width: min(290px, calc(100% - 20px)); padding: 5px; border-radius: 10px; background: rgba(36,36,40,.82);
+    backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6);
+    border: 1px solid rgba(255,255,255,.12); box-shadow: 0 0 0 .5px rgba(0,0,0,.6), 0 18px 50px rgba(0,0,0,.55);
+    font: 400 13px/1 -apple-system, "SF Pro Text", var(--sans); color: rgba(255,255,255,.88); }
+  .menu .it { display: flex; align-items: center; gap: 9px; height: 24px; padding: 0 9px; border-radius: 5px; white-space: nowrap; }
+  .menu .it:hover { background: #2d6ff0; color: #fff; }
+  .menu .it svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+  .menu .it .k { margin-left: auto; color: rgba(255,255,255,.4); font-size: 12px; letter-spacing: .02em; }
+  .menu .it:hover .k { color: rgba(255,255,255,.85); }
+  .menu .sub::after { content: "›"; margin-left: auto; color: rgba(255,255,255,.5); font-size: 15px; }
+  .menu .sep { height: 1px; margin: 5px 9px; background: rgba(255,255,255,.12); }
+  .menu .head { padding: 8px 9px 3px; font: 600 11px -apple-system, var(--sans); color: rgba(255,255,255,.42); }
+  .menu .new::before { content: "new"; order: 3; margin-left: 6px; font: 600 9.5px var(--mono); color: #7bd88f; }
+  .menu .it.new .k { margin-left: 8px; }
+  .menu .gone { text-decoration: line-through; text-decoration-color: rgba(255,69,58,.8); opacity: .45; }
+  /* The brand row at the top of C: the mark, what Matter keeps. */
+  .menu .brandrow { display: flex; align-items: center; gap: 10px; padding: 8px 9px 9px; }
+  .menu .brandrow svg { width: 30px; height: 15px; fill: #f4f8e9; stroke: none; }
+  .menu .brandrow b { font: 800 15px/1 "Archivo", var(--sans); font-stretch: 112%; letter-spacing: .02em; color: #f4f8e9; }
+  .menu .brandrow span { margin-left: auto; font: 400 11px var(--mono); color: rgba(255,255,255,.45); }
+  .menu .recrow { display: flex; align-items: center; gap: 10px; margin: 2px 4px 6px; height: 34px; padding: 0 6px 0 10px; background: #ff453a; color: #fff; }
+  .menu .recrow b { font: 900 14px/1 "Archivo", var(--sans); font-stretch: 70%; letter-spacing: .06em; }
+  .menu .recrow span { font: 400 11.5px var(--mono); }
+  .menu .recrow i { margin-left: auto; font-style: normal; font: 500 11.5px -apple-system, var(--sans); background: #fff; color: #000; padding: 4px 8px; }
+  .menu.submenu { width: min(250px, calc(100% - 20px)); }
+  .submenu-cap { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 400 11px var(--mono); color: var(--ink-50); }
+  .toggle { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--control); margin-left: 8px; }
+  .toggle button { font: 500 11px var(--sans); background: none; border: 0; color: var(--ink-60); padding: 4px 8px; cursor: pointer; }
+  .toggle button.on { background: var(--chalk); color: #000; }
+</style>
+</head>
+<body>
+<header class="top">
+  <svg viewBox="0 0 540 270"><path d="M0 0H241L270 95L299 0H540V270H299V231L270 270L241 231V270H0Z"/></svg>
+  <b>Menu bar proposals</b>
+  <nav><a href="index.html">Brand study</a><a href="landing.html">Landing</a></nav>
+</header>
+<main class="wrap">
+  <section class="intro">
+    <h1 class="display">The menu, three ways</h1>
+    <p>Today's menu next to three proposals. Struck items leave the menu (they stay in Finder's right-click and can be switched back on in Settings → Menu Bar); green marks what's new. Hover any line as you would in the real menu.</p>
+  </section>
+  <div class="board" id="board"></div>
+</main>
+
+<script>
+  // Icons: one-line strokes in the spirit of SF Symbols.
+  const I = {
+    crop: '<path d="M6 2v14h14M2 6h14v14"/>', markup: '<path d="M4 16l9-9 3 3-9 9H4z"/><path d="M12 6l3 3"/>',
+    app: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>', full: '<rect x="3" y="5" width="18" height="14" rx="2" stroke-dasharray="3 2"/>',
+    win: '<rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h14v12"/>', scroll: '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>',
+    text: '<path d="M4 7V5h16v2M12 5v14M9 19h6"/>', smart: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="2"/>',
+    subject: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M7 19c1-3 3-4 5-4s4 1 5 4"/>',
+    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>', rec: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/>',
+    appRec: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="13" r="3" fill="currentColor"/>',
+    annotate: '<circle cx="12" cy="12" r="9"/><path d="M8 16l2-5 6-6"/>', combine: '<rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="7" rx="1"/><rect x="13" y="13" width="8" height="7" rx="1"/>',
+    film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+    grid: '<rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/>',
+    history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>', keys: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h0M7 14h10"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', compress: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M10 6h2M10 9h2M10 12h2v3h-2z"/>',
+    browser: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M10 8l5 2-5 2zM8 21h8M12 17v4"/>', camera: '<path d="M23 7l-7 5 7 5z"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
+    sound: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/>', clip: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+    prefs: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    quit: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/>', open: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
+    more: '<circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/>',
+  };
+  const MARK = '<svg viewBox="0 0 540 270"><path d="M0 0H220L270 95L320 0H540V270H320V231L270 270L220 231V270H0Z"/></svg>';
+
+  // Items: [icon, label, shortcut, flags]; "-" separator; {head}; {brand}; {recrow}.
+  const CAPTURES_ALL = [
+    ["crop", "Capture Area", "⇧⌘4"], ["markup", "Capture Markup", "⇧⌘7"], ["app", "Application Capture", "⇧⌘4"],
+    ["full", "Capture Fullscreen", "⇧⌘3"], ["win", "Capture Active Window", "⇧⌘9"], ["scroll", "Scrolling Capture", "⇧⌘6"],
+    ["text", "Capture Text (OCR)", "⇧⌘2"], ["smart", "Smart Element Capture", "⌥⇧4"], ["subject", "Capture Subject", "⇧⌘1"], ["timer", "Delayed Capture (3s)", ""],
+  ];
+  const P = [
+    { id: "today", title: "Today", tag: "as installed now", notes: ["22 lines, one flat list.", "Studios mixed in with file tools; Open Matter halfway down.", "Annotate, Combine, Edit Video and Edit a File are no longer in the Wall."],
+      items: [...CAPTURES_ALL, "-", ["rec", "Record Screen", "⇧⌘5"], ["appRec", "Application Recording", "⇧⌘5"], "-",
+        ["annotate", "Open Annotate", "⇧⌘A"], ["combine", "Combine Images", ""], ["film", "Edit Video…", "⇧⌘E"], ["open", "Open Matter", ""], ["history", "Open History", "⇧⌘H"],
+        ["keys", "Keyboard Shortcuts", "⇧⌘K"], ["edit", "Edit a File…", ""], ["compress", "Compress…", ""], ["browser", "Browser Studio…", ""], ["camera", "Camera Studio…", ""], ["sound", "Sound Studio…", ""],
+        "-", ["prefs", "Preferences…", "⌘,"], "-", ["quit", "Quit Matter", "⌘Q"]] },
+    { id: "a", title: "A · Reorganised", tag: "recommended", notes: ["Open Matter first: the app is one click away.", "The four captures you use most stay on top; the rest live in More Captures ▸ (shortcuts keep working).", "Studios together; library tools together; Clipboard History joins.", "17 lines instead of 22."],
+      sub: CAPTURES_ALL.slice(4).concat([]).filter(x => !["Capture Fullscreen", "Capture Text (OCR)"].includes(x[1])).concat([["app", "Application Capture", "⇧⌘4"]]),
+      items: [["open", "Open Matter", ""], "-",
+        ["crop", "Capture Area", "⇧⌘4"], ["markup", "Capture Markup", "⇧⌘7"], ["full", "Capture Fullscreen", "⇧⌘3"], ["text", "Capture Text (OCR)", "⇧⌘2"], ["more", "More Captures", "", "sub"], "-",
+        ["rec", "Record Screen", "⇧⌘5"], ["appRec", "Application Recording", "⇧⌘5"], "-",
+        ["browser", "Browser Studio…", ""], ["camera", "Camera Studio…", ""], ["sound", "Sound Studio…", ""], "-",
+        ["compress", "Compress…", ""], ["history", "History", "⇧⌘H"], ["clip", "Clipboard History", "⌥⌘V", "new"], "-",
+        ["keys", "Keyboard Shortcuts", "⇧⌘K"], ["prefs", "Preferences…", "⌘,"], ["quit", "Quit Matter", "⌘Q"]] },
+    { id: "b", title: "B · Aligned with the Wall", tag: "smallest change", notes: ["Same order as today, every capture still in view.", "The four editors leave, as they did in the Wall.", "Studios grouped at the end; Clipboard History joins."],
+      items: [...CAPTURES_ALL, "-", ["rec", "Record Screen", "⇧⌘5"], ["appRec", "Application Recording", "⇧⌘5"], "-",
+        ["annotate", "Open Annotate", "⇧⌘A", "gone"], ["combine", "Combine Images", "", "gone"], ["film", "Edit Video…", "⇧⌘E", "gone"], ["edit", "Edit a File…", "", "gone"],
+        ["open", "Open Matter", ""], ["history", "Open History", "⇧⌘H"], ["clip", "Clipboard History", "⌥⌘V", "new"], ["compress", "Compress…", ""], "-",
+        ["browser", "Browser Studio…", ""], ["camera", "Camera Studio…", ""], ["sound", "Sound Studio…", ""], "-",
+        ["prefs", "Preferences…", "⌘,"], ["quit", "Quit Matter", "⌘Q"]] },
+    { id: "c", title: "C · Sections, with the brand", tag: "most Matter", notes: ["The mark and what Matter keeps open the menu (click: Open Matter).", "Named sections (Capture, Record, Studios, Library), native since macOS 14.", "While recording, the top row turns into the red REC block with the time and Stop.", "Shortcuts and Settings fold into one line at the end."], recordable: true,
+      items: [{ brand: true }, { head: "Capture" },
+        ["crop", "Area", "⇧⌘4"], ["markup", "Area with Markup", "⇧⌘7"], ["full", "Fullscreen", "⇧⌘3"], ["text", "Text (OCR)", "⇧⌘2"], ["more", "More", "", "sub"],
+        { head: "Record" }, ["rec", "Screen", "⇧⌘5"], ["appRec", "Application", "⇧⌘5"],
+        { head: "Studios" }, ["browser", "Browser…", ""], ["camera", "Camera…", ""], ["sound", "Sound…", ""],
+        { head: "Library" }, ["history", "History", "⇧⌘H"], ["clip", "Clipboard", "⌥⌘V", "new"], ["compress", "Compress…", ""], "-",
+        ["prefs", "Settings & Shortcuts…", "⌘,"], ["quit", "Quit Matter", "⌘Q"]] },
+  ];
+
+  const row = (x) => {
+    if (x === "-") return '<div class="sep"></div>';
+    if (x.head) return `<div class="head">${x.head}</div>`;
+    if (x.brand) return `<div class="brandrow">${MARK.replace('<svg', '<svg aria-hidden="true"')}<b>MATTER</b><span>449 MB · 267 files</span></div>`;
+    if (x.recrow) return `<div class="recrow"><b>REC</b><span>02:14</span><i>Stop</i></div>`;
+    const [icon, label, key, flag] = x;
+    return `<div class="it ${flag || ""}"><svg viewBox="0 0 24 24">${I[icon]}</svg><span>${label}</span>${key ? `<span class="k">${key}</span>` : ""}</div>`;
+  };
+  const board = document.getElementById("board");
+  board.innerHTML = P.map(p => `
+    <section class="proposal ${p.id === "today" ? "today" : ""}" data-id="${p.id}">
+      <div><span class="tag">${p.tag.toUpperCase()}</span><h2>${p.title}${p.recordable ? '<span class="toggle"><button class="on" data-mode="idle">Idle</button><button data-mode="rec">Recording</button></span>' : ""}</h2></div>
+      <ul>${p.notes.map(n => `<li>${n}</li>`).join("")}</ul>
+      <div class="desk">
+        <div class="bar"><span>⌁</span><span class="sel">${MARK}</span><span>Tue 6 Oct 11:04</span></div>
+        <div class="menu">${p.items.map(row).join("")}</div>
+        ${p.sub ? `<div class="submenu-cap">MORE CAPTURES ▸ OPENS</div><div class="menu submenu">${p.sub.map(row).join("")}</div>` : ""}
+      </div>
+    </section>`).join("");
+
+  // A's submenu sits under its menu, captioned.
+  document.querySelectorAll(".desk").forEach(desk => {
+    const menu = desk.querySelector(".menu"), sub = desk.querySelector(".submenu"), cap = desk.querySelector(".submenu-cap");
+    if (!sub) return;
+    const y = menu.offsetTop + menu.offsetHeight + 18;
+    cap.style.top = `${y}px`; sub.style.top = `${y + 18}px`;
+    desk.style.minHeight = `${y + 18 + sub.offsetHeight + 24}px`;
+  });
+
+  // C: preview the recording state.
+  document.querySelectorAll('[data-id="c"] .toggle button').forEach(b => b.addEventListener("click", () => {
+    const c = P.find(p => p.id === "c"), rec = b.dataset.mode === "rec";
+    b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+    const items = rec ? [{ recrow: true }, ...c.items.slice(1)] : c.items;
+    const card = document.querySelector('[data-id="c"]');
+    card.querySelector(".menu").innerHTML = items.map(row).join("");
+    card.querySelector(".bar .sel").outerHTML = rec ? '<span class="sel rec">REC</span>' : `<span class="sel">${MARK}</span>`;
+  }));
+</script>
+</body>
+</html>
