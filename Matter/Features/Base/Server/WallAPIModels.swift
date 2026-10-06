@@ -29,6 +29,9 @@ struct ItemDTO: Encodable {
   let format: String
   let hasTags: Bool
   let hasThumbnail: Bool
+  /// Changes whenever the row does; appended to media URLs so a replaced file
+  /// or regenerated thumbnail isn't served from WebKit's cache.
+  let version: Int64
   let searchText: String
 
   init(_ item: AssetListItem) {
@@ -48,6 +51,7 @@ struct ItemDTO: Encodable {
     format = (item.storedRelativePath as NSString).pathExtension.uppercased()
     hasTags = item.hasTags
     hasThumbnail = item.thumbnailRelativePath != nil
+    version = Int64(item.updatedAt.timeIntervalSince1970 * 1000)
     searchText = item.searchText
   }
 }
@@ -93,6 +97,7 @@ struct DetailDTO: Encodable {
   let sourceDomain: String?
   let sourceURL: String?
   let isLinkPreview: Bool
+  let version: Int64
   let facts: FactsDTO
 
   init(_ detail: AssetDetail, collectionIDs: [String]) {
@@ -113,6 +118,7 @@ struct DetailDTO: Encodable {
     sourceDomain = detail.asset.sourceDomain
     sourceURL = detail.asset.sourceURLString
     isLinkPreview = detail.asset.isLinkPreview
+    version = Int64(detail.asset.updatedAt.timeIntervalSince1970 * 1000)
     facts = FactsDTO(
       kind: detail.asset.kind.rawValue.capitalized,
       format: (detail.asset.storedRelativePath as NSString).pathExtension.uppercased(),

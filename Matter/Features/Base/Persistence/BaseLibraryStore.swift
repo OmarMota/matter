@@ -157,6 +157,7 @@ final class BaseLibraryStore: ObservableObject {
     var isFavorite: Bool
     var isArchived: Bool
     var importedAt: Date
+    var updatedAt: Date
     var pixelWidth: Int?
     var pixelHeight: Int?
     var sourceDomain: String?
@@ -182,6 +183,7 @@ final class BaseLibraryStore: ObservableObject {
         isFavorite: isFavorite,
         isArchived: isArchived,
         importedAt: importedAt,
+        updatedAt: updatedAt,
         pixelWidth: pixelWidth,
         pixelHeight: pixelHeight,
         sourceDomain: sourceDomain,
@@ -203,7 +205,7 @@ final class BaseLibraryStore: ObservableObject {
            COALESCE(u.isFavorite, 0) AS isFavorite,
            COALESCE(u.isArchived, 0) AS isArchived,
            (ai.tagsJSON IS NOT NULL OR u.manualTagsJSON IS NOT NULL) AS hasTags,
-           a.importedAt,
+           a.importedAt, a.updatedAt,
            COALESCE(u.customTitle,'') || ' ' || COALESCE(ai.title,'') || ' ' ||
            COALESCE(ai.summary,'') || ' ' || COALESCE(ai.ocrRawText,'') || ' ' ||
            COALESCE(ai.tagsJSON,'') || ' ' || COALESCE(u.manualTagsJSON,'') || ' ' ||
@@ -549,6 +551,77 @@ final class BaseLibraryStore: ObservableObject {
       try asset.update(db)
     }
     refresh()
+  }
+
+  // MARK: - File replaced in place
+
+  /// Re-reads an asset after its file was rewritten outside the Base (the video
+  /// editor's Replace). Keeps the asset id; `newURL` differs from `originalURL`
+  /// when the container changed (asset_….mov → asset_….mp4). Returns the asset
+  /// id, or nil when `originalURL` isn't a Base asset or the file can't be read.
+  @discardableResult
+  func refreshReplacedFile(originalURL: URL, newURL: URL) async -> String? {
+    guard let location, let dbPool else { return nil }
+    let relativePath = location.relativePath(for: originalURL)
+    guard location.url(forRelativePath: relativePath).standardizedFileURL == originalURL.standardizedFileURL,
+          let asset = try? Self.asset(storedAt: relativePath, in: dbPool)
+    else { return nil }
+
+    let probe: AssetProbeResult
+    do {
+      probe = try await AssetProbe.probe(fileAt: newURL)
+    } catch {
+      logger.error("Replaced file unreadable for \(asset.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+
+    var updated = asset
+    updated.kind = probe.kind
+    updated.storedRelativePath = location.relativePath(for: newURL)
+    if newURL.pathExtension != originalURL.pathExtension {
+      updated.originalFileName = (asset.originalFileName as NSString).deletingPathExtension
+        + "." + newURL.pathExtension
+    }
+    updated.fileHashSHA256 = probe.sha256
+    updated.perceptualHash = probe.perceptualHash
+    updated.byteSize = probe.byteSize
+    updated.pixelWidth = probe.pixelWidth
+    updated.pixelHeight = probe.pixelHeight
+    updated.durationSeconds = probe.durationSeconds
+    updated.frameRate = probe.frameRate
+    updated.dominantColorsJSON = probe.dominantColorsJSON
+    // The old thumbnail shows the old cut; the Wall shows a placeholder until
+    // the new one lands.
+    updated.thumbnailRelativePath = nil
+    updated.updatedAt = Date()
+
+    do {
+      try Self.save(updated, in: dbPool)
+    } catch {
+      logger.error("Could not update replaced asset \(asset.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
+      return nil
+    }
+    AssetThumbnailService.deleteThumbnail(for: asset.id, location: location)
+    refresh()
+
+    // Same follow-up work as a fresh import.
+    generateThumbnail(assetID: asset.id, fileURL: newURL, kind: probe.kind)
+    annotateAsset(assetID: asset.id, fileURL: newURL, kind: probe.kind)
+    logger.info("Refreshed \(asset.id, privacy: .public) after its file was replaced")
+    return asset.id
+  }
+
+  // Synchronous so overload resolution inside the `async` caller picks GRDB's
+  // synchronous `DatabasePool` API (as in AssetIngestPipeline).
+
+  private static func asset(storedAt relativePath: String, in dbPool: DatabasePool) throws -> Asset? {
+    try dbPool.read { db in
+      try Asset.filter(Column("storedRelativePath") == relativePath).fetchOne(db)
+    }
+  }
+
+  private static func save(_ asset: Asset, in dbPool: DatabasePool) throws {
+    try dbPool.write { db in try asset.update(db) }
   }
 
   // MARK: - Helpers

@@ -71,6 +71,7 @@ final class AppCoordinator {
     RecordingMetadataCleanupScheduler.shared.start()
     CaptureHistoryRetentionService.shared.start()
     CaptureToBaseBridge.shared.start()
+    EditorReplaceBridge.shared.start()
     CaptureFileNamer.shared.start()
     DictationController.shared.start()
     ClipboardHistory.shared.start()

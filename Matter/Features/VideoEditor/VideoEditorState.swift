@@ -2214,6 +2214,17 @@ final class VideoEditorState: ObservableObject {
     }
   }
 
+  /// Replace wrote the capture under a new container extension (e.g. MOV → MP4) and
+  /// removed the old file. Point the editor at the file that now exists, so the recipe
+  /// is persisted against it rather than against a path that is gone.
+  func adoptReplacedOriginal(at url: URL) {
+    guard url != originalURL else { return }
+    if sourceURL == originalURL {
+      sourceURL = url
+    }
+    originalURL = url
+  }
+
   // MARK: - Zoom Management
 
   /// Add a new zoom segment at the specified structural timeline time.
@@ -2603,19 +2614,31 @@ final class VideoEditorState: ObservableObject {
   // MARK: Split
 
   /// Split the clip under the playhead into two clips at that frame.
+  func splitAtPlayhead() {
+    split(atTimeline: CMTimeGetSeconds(currentTime))
+  }
+
+  /// Whether a cut at this structural timeline time would split a clip. False over
+  /// trimmed-out footage and within `TimelineClip.minDuration` of an edge.
+  func canSplit(atTimeline t: TimeInterval) -> Bool {
+    guard !isGIF, let placement = TimelineSequence.activePlacement(at: t, in: placements) else { return false }
+    let cutPoint = placement.sourceTime(at: t)
+    return cutPoint - placement.clip.sourceStart >= TimelineClip.minDuration
+      && placement.clip.sourceEnd - cutPoint >= TimelineClip.minDuration
+  }
+
+  /// Split the clip under a structural timeline time into two clips at that frame.
   ///
   /// Both halves must clear `TimelineClip.minDuration`, so splitting right at a clip
-  /// edge is a no-op rather than creating a sliver.
-  func splitAtPlayhead() {
-    guard !isGIF else { return }
-    let t = CMTimeGetSeconds(currentTime)
-    guard let placement = TimelineSequence.activePlacement(at: t, in: placements) else { return }
+  /// edge is a no-op rather than creating a sliver. Returns whether a cut happened.
+  @discardableResult
+  func split(atTimeline t: TimeInterval) -> Bool {
+    guard canSplit(atTimeline: t),
+          let placement = TimelineSequence.activePlacement(at: t, in: placements)
+    else { return false }
 
     let original = placement.clip
     let cutPoint = placement.sourceTime(at: t)
-    guard cutPoint - original.sourceStart >= TimelineClip.minDuration,
-          original.sourceEnd - cutPoint >= TimelineClip.minDuration
-    else { return }
 
     let first = TimelineClip(
       source: original.source,
@@ -2641,9 +2664,10 @@ final class VideoEditorState: ObservableObject {
 
     clips.replaceSubrange(placement.index ... placement.index, with: [first, second])
     recordAction(.splitClip(original: original, index: placement.index, first: first, second: second))
-    // The playhead sits on the new boundary, which belongs to the second half.
+    // The new boundary belongs to the second half.
     selectedClipId = second.id
     updateClipActionAvailability()
+    return true
   }
 
   // MARK: Delete (ripple)
@@ -2935,6 +2959,12 @@ final class VideoEditorState: ObservableObject {
 
     // Whole sequence after trim, deletions, and speed scaling.
     let outputSeconds = sequenceMap.outputDuration
+
+    // Audio only: AAC from the M4A preset runs near 256 kbit/s whatever the picture was.
+    if exportSettings.format.isAudioOnly {
+      guard exportSettings.shouldIncludeAudio else { return 0 }
+      return Int64(max(outputSeconds * 32_000, 1024))
+    }
     let trimRatio = outputSeconds / sourceDuration
 
     // Calculate dimension ratio (including background padding)

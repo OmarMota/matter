@@ -301,4 +301,36 @@ final class BaseLibraryStoreTests: XCTestCase {
       "hard delete removes the media file"
     )
   }
+
+  func testRefreshReplacedFile_followsAContainerChangeAndKeepsTheID() async throws {
+    let fixture = try writeFixturePNG()
+    guard case .success(.inserted(let assetID)) = (await store.importFiles([fixture]))[0] else {
+      return XCTFail("import failed")
+    }
+    let before = try XCTUnwrap(try store.assetDetail(id: assetID)).asset
+    let originalURL = tempRoot.appendingPathComponent(before.storedRelativePath)
+
+    // What Replace does on a format change: write a new extension, drop the old file.
+    let rep = try XCTUnwrap(NSBitmapImageRep(data: try Data(contentsOf: originalURL)))
+    let tiff = try XCTUnwrap(rep.representation(using: .tiff, properties: [:]))
+    let newURL = originalURL.deletingPathExtension().appendingPathExtension("tiff")
+    try tiff.write(to: newURL)
+    try FileManager.default.removeItem(at: originalURL)
+
+    let refreshed = await store.refreshReplacedFile(originalURL: originalURL, newURL: newURL)
+    XCTAssertEqual(refreshed, assetID)
+
+    let after = try XCTUnwrap(try store.assetDetail(id: assetID)).asset
+    XCTAssertEqual(after.storedRelativePath, (before.storedRelativePath as NSString).deletingPathExtension + ".tiff")
+    XCTAssertEqual(after.originalFileName, "fixture.tiff")
+    XCTAssertNotEqual(after.fileHashSHA256, before.fileHashSHA256)
+    XCTAssertEqual(after.byteSize, Int64(tiff.count))
+    XCTAssertEqual(after.pixelWidth, 40)
+    XCTAssertEqual(after.importedAt, before.importedAt)
+    XCTAssertEqual(store.items.map(\.id), [assetID], "no duplicate entry")
+
+    // A file that isn't a Base asset is left alone.
+    let outside = await store.refreshReplacedFile(originalURL: fixture, newURL: fixture)
+    XCTAssertNil(outside)
+  }
 }

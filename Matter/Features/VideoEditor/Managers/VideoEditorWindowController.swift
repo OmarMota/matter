@@ -25,6 +25,14 @@ enum VideoEditorSaveTarget: Equatable {
   }
 }
 
+extension Notification.Name {
+  /// Posted after Replace wrote an edit over a capture's own file. `userInfo` carries
+  /// "originalURL" (the file that was replaced) and "url" (where the capture lives now —
+  /// a different extension when the export format changed the container). Owners of a
+  /// record pointing at the file (the Base, History) refresh from it.
+  static let videoEditorDidReplaceFile = Notification.Name("VideoEditorDidReplaceFile")
+}
+
 /// Manages video editor window lifecycle
 @MainActor
 final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
@@ -269,6 +277,13 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
   private func showSaveConfirmation() {
     guard let window, let state else { return }
 
+    // Audio only turns the capture into a different kind of file, so it is always a new
+    // file beside it, never a replacement of the video.
+    if !state.isGIF, state.exportSettings.format.isAudioOnly {
+      performSaveAsCopy()
+      return
+    }
+
     // A temporary capture stays under Quick Access ownership. Save commits
     // the edit to that same file; Quick Access Save handles promotion later.
     if saveTarget == .quickAccessTemp {
@@ -512,7 +527,8 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
       var preparedSource: VideoEditorSessionStore.PreparedSourceSnapshot?
       do {
         preparedSource = try await prepareSessionSourceIfNeeded(for: state)
-        try await VideoEditorExporter.replaceOriginal(state: state) { [weak self] progress in
+        let replacedURL = state.originalURL
+        let finalURL = try await VideoEditorExporter.replaceOriginal(state: state) { [weak self] progress in
           Task { @MainActor in
             self?.state?.exportProgress = progress
             self?.state?.exportStatusMessage = self?.progressMessage(
@@ -521,6 +537,16 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
             ) ?? progressOperation.initialStatusMessage
           }
         }
+        // A format change wrote a new extension and removed the old file: follow it.
+        state.adoptReplacedOriginal(at: finalURL)
+        if finalURL != replacedURL, let quickAccessItemID {
+          QuickAccessManager.shared.updateItemURL(id: quickAccessItemID, newURL: finalURL)
+        }
+        NotificationCenter.default.post(
+          name: .videoEditorDidReplaceFile,
+          object: nil,
+          userInfo: ["originalURL": replacedURL, "url": finalURL]
+        )
         guard await persistSessionAfterCommit(for: state, preparedSource: preparedSource) else {
           state.isExporting = false
           showExportError(VideoEditorSessionStore.StoreError.packageUnavailable)
@@ -559,8 +585,14 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     savePanel.title = L10n.VideoEditor.saveVideoCopyTitle
     savePanel.message = L10n.VideoEditor.chooseWhereToSaveEditedVideo
     savePanel.nameFieldLabel = L10n.VideoEditor.fileNameLabel
-    savePanel.nameFieldStringValue = VideoEditorExporter.generateCopyFilename(from: state.sourceURL)
-    savePanel.allowedContentTypes = [.movie, .mpeg4Movie, .quickTimeMovie]
+    let outputExtension = state.exportSettings.format.fileExtension(sourceExtension: state.fileExtension)
+    savePanel.nameFieldStringValue = VideoEditorExporter.generateCopyFilename(
+      from: state.sourceURL,
+      fileExtension: outputExtension
+    )
+    // Only the chosen format's type, so the panel keeps the extension the exporter writes.
+    savePanel.allowedContentTypes = UTType(filenameExtension: outputExtension).map { [$0] }
+      ?? [.movie, .mpeg4Movie, .quickTimeMovie]
     savePanel.canCreateDirectories = true
 
     savePanel.beginSheetModal(for: window) { [weak self] response in

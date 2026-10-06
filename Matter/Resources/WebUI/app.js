@@ -304,7 +304,7 @@ function fanHTML(assetIDs) {
   const shown = assetIDs.map(id => byID.get(id)).filter(i => i && i.hasThumbnail).slice(0, 3);
   if (!shown.length) return `<div class="fan fan--empty">${icon("folder-open")}</div>`;
   return `<div class="fan fan--${shown.length}">${shown.map((item, i) =>
-    `<img class="fan-card fan-card--${i}" src="/media/thumbnail/${item.id}" alt="">`).join("")}</div>`;
+    `<img class="fan-card fan-card--${i}" src="/media/thumbnail/${item.id}?v=${item.version}" alt="">`).join("")}</div>`;
 }
 
 let collectionsSignature = "";
@@ -1003,7 +1003,7 @@ function buildCard(item) {
 
   if (item.hasThumbnail) {
     const img = document.createElement("img");
-    img.src = `/media/thumbnail/${item.id}`;
+    img.src = `/media/thumbnail/${item.id}?v=${item.version}`;
     img.loading = "lazy";
     media.appendChild(img);
   } else {
@@ -1026,7 +1026,7 @@ function buildCard(item) {
     media.addEventListener("mouseenter", () => {
       badge.classList.add("hidden");
       video = document.createElement("video");
-      video.src = `/media/original/${item.id}`;
+      video.src = `/media/original/${item.id}?v=${item.version}`;
       video.muted = true; video.loop = true; video.autoplay = true; video.playsInline = true;
       video.style.position = "absolute"; video.style.inset = "0"; video.style.width = "100%"; video.style.height = "100%";
       media.appendChild(video);
@@ -1513,19 +1513,19 @@ function renderDetail() {
   media.innerHTML = "";
   if (d.kind === "video") {
     const video = document.createElement("video");
-    video.src = `/media/original/${d.id}`;
+    video.src = `/media/original/${d.id}?v=${d.version}`;
     video.controls = true; video.autoplay = false;
     media.appendChild(video);
   } else if (d.kind === "document") {
     // WebKit renders PDFs inline; other documents show their Quick Look page.
     const isPDF = (d.facts?.format || "").toUpperCase() === "PDF";
     const el = document.createElement(isPDF ? "iframe" : "img");
-    el.src = isPDF ? `/media/original/${d.id}` : `/media/thumbnail/${d.id}`;
+    el.src = isPDF ? `/media/original/${d.id}?v=${d.version}` : `/media/thumbnail/${d.id}?v=${d.version}`;
     el.className = isPDF ? "detail-document" : "";
     media.appendChild(el);
   } else {
     const img = document.createElement("img");
-    img.src = `/media/original/${d.id}`;
+    img.src = `/media/original/${d.id}?v=${d.version}`;
     media.appendChild(img);
   }
 

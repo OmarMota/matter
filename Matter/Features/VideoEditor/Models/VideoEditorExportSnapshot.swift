@@ -59,6 +59,11 @@ struct VideoEditorExportSnapshot {
   var hasInsertedClips: Bool { clips.contains { !$0.isPrimary } }
   var hasSequenceEdits: Bool { clips.count > 1 || hasInsertedClips }
 
+  /// What the export writes: the chosen format resolved against the source container.
+  var outputFileExtension: String { exportSettings.format.fileExtension(sourceExtension: fileExtension) }
+  var outputFileType: AVFileType { exportSettings.format.fileType(sourceExtension: fileExtension) }
+  var exportPreset: String { exportSettings.format.exportPreset(quality: exportSettings.quality) }
+
   func clipAsset(for clip: TimelineClip) -> AVAsset {
     // All assets are captured before any await; never ask the changing editor again.
     clipAssets[clip.id] ?? asset

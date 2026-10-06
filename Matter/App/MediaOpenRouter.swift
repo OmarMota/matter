@@ -53,7 +53,13 @@ enum MediaOpenRouter {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       let copy = uniqueURL(in: directory, for: url)
       try FileManager.default.copyItem(at: url, to: copy)
-      open([copy])
+      if destination(for: url) == .videoEditor {
+        // Edit the working copy, but let the editor's Replace write back to the
+        // Base's own file (Save as Copy still never touches it).
+        VideoEditorManager.shared.openEditor(for: copy, originalURL: url)
+      } else {
+        open([copy])
+      }
     } catch {
       DiagnosticLogger.shared.logError(.editor, error, "Could not prepare an editable copy")
       NSSound.beep()

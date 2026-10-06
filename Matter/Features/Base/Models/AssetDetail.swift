@@ -24,6 +24,9 @@ struct AssetListItem: Identifiable, Equatable {
   let isFavorite: Bool
   let isArchived: Bool
   let importedAt: Date
+  /// Bumped on every write to the row (a replaced file, a new thumbnail, an
+  /// edit) — the Wall uses it to cache-bust media URLs.
+  let updatedAt: Date
   let pixelWidth: Int?
   let pixelHeight: Int?
   let sourceDomain: String?
@@ -91,6 +94,7 @@ struct AssetDetail: Identifiable, Equatable {
       isFavorite: isFavorite,
       isArchived: isArchived,
       importedAt: asset.importedAt,
+      updatedAt: asset.updatedAt,
       pixelWidth: asset.pixelWidth,
       pixelHeight: asset.pixelHeight,
       sourceDomain: asset.sourceDomain,

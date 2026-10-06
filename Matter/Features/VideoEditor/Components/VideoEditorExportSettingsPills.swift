@@ -2,8 +2,8 @@
 //  VideoEditorExportSettingsPills.swift
 //  Matter
 //
-//  Export settings for the video editor bottom bar: a pill row (Quality / Dimensions / Audio
-//  for video, Dimensions / GIF Info for GIF) that expands a glass drawer above the bar with
+//  Export settings for the video editor bottom bar: a pill row (Format / Quality / Dimensions /
+//  Audio for video, Dimensions / GIF Info for GIF) that expands a glass drawer above the bar with
 //  the full configuration. Replaces the inline settings panels under the timeline.
 //
 
@@ -12,6 +12,7 @@ import SwiftUI
 // MARK: - Tabs
 
 enum VideoEditorExportSettingsTab: Hashable {
+  case format
   case quality
   case dimensions
   case audio
@@ -19,6 +20,7 @@ enum VideoEditorExportSettingsTab: Hashable {
 
   var title: String {
     switch self {
+    case .format: L10n.Common.format
     case .quality: L10n.Common.quality
     case .dimensions: L10n.Common.dimensions
     case .audio: L10n.Common.audio
@@ -28,6 +30,7 @@ enum VideoEditorExportSettingsTab: Hashable {
 
   var icon: String {
     switch self {
+    case .format: "arrow.triangle.2.circlepath"
     case .quality: "sparkles.tv"
     case .dimensions: "aspectratio"
     case .audio: "speaker.wave.2"
@@ -37,6 +40,8 @@ enum VideoEditorExportSettingsTab: Hashable {
 
   func summary(state: VideoEditorState) -> String {
     switch self {
+    case .format:
+      formatSummary(state: state)
     case .quality:
       state.exportSettings.quality.localizedLabel
     case .dimensions:
@@ -54,7 +59,7 @@ enum VideoEditorExportSettingsTab: Hashable {
   var showsHeaderSummary: Bool {
     switch self {
     case .dimensions: false
-    case .quality, .audio, .gifInfo: true
+    case .format, .quality, .audio, .gifInfo: true
     }
   }
 
@@ -62,7 +67,7 @@ enum VideoEditorExportSettingsTab: Hashable {
   /// Audio and GIF Info have no size summary.
   var showsSizeSummary: Bool {
     switch self {
-    case .quality, .dimensions: true
+    case .format, .quality, .dimensions: true
     case .audio, .gifInfo: false
     }
   }
@@ -71,6 +76,8 @@ enum VideoEditorExportSettingsTab: Hashable {
   @ViewBuilder
   func content(state: VideoEditorState) -> some View {
     switch self {
+    case .format:
+      FormatSection(state: state)
     case .quality:
       QualitySection(state: state)
     case .dimensions:
@@ -81,6 +88,13 @@ enum VideoEditorExportSettingsTab: Hashable {
       GIFInfoSection(state: state)
     }
   }
+}
+
+/// Chosen format, with the written extension so "Same as Source" still says what it is.
+func formatSummary(state: VideoEditorState) -> String {
+  let format = state.exportSettings.format
+  guard format == .original else { return format.localizedLabel }
+  return "\(format.localizedLabel) (\(format.fileExtension(sourceExtension: state.fileExtension).uppercased()))"
 }
 
 func dimensionsSummary(state: VideoEditorState) -> String {
@@ -137,7 +151,7 @@ func gifInfoSummary(state: VideoEditorState) -> String {
 func videoEditorSettingsTabs(isGIF: Bool) -> [VideoEditorExportSettingsTab] {
   isGIF
     ? [.dimensions, .gifInfo]
-    : [.quality, .dimensions, .audio]
+    : [.format, .quality, .dimensions, .audio]
 }
 
 // MARK: - Pill Row
@@ -343,6 +357,43 @@ private struct QualitySection: View {
         }
       }
     }
+  }
+}
+
+// MARK: - Format Section
+
+/// Container / codec pills. Audio only explains why it is M4A rather than MP3.
+private struct FormatSection: View {
+  @ObservedObject var state: VideoEditorState
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 6) {
+        ForEach(ExportFormat.allCases) { format in
+          ExportOptionPill(
+            title: format == .original ? formatSummaryLabel : format.localizedLabel,
+            icon: format.icon,
+            isSelected: state.exportSettings.format == format
+          ) {
+            var settings = state.exportSettings
+            settings.format = format
+            state.updateExportSettings(settings)
+          }
+        }
+      }
+
+      if state.exportSettings.format.isAudioOnly {
+        Text(L10n.VideoEditor.formatMP3UnavailableNote)
+          .font(.system(size: 10))
+          .foregroundColor(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+  }
+
+  private var formatSummaryLabel: String {
+    let ext = ExportFormat.original.fileExtension(sourceExtension: state.fileExtension).uppercased()
+    return "\(ExportFormat.original.localizedLabel) (\(ext))"
   }
 }
 

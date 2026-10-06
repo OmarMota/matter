@@ -9033,6 +9033,331 @@
           }
         }
       }
+    },
+    "video-editor.format-original": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie Quelle"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same as Source"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Igual que el original"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identique à la source"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元と同じ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원본과 동일"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Как в исходнике"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giống nguồn"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与源文件相同"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "與來源相同"
+          }
+        }
+      }
+    },
+    "video-editor.format-audio-only-m4a": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Audio (M4A)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio Only (M4A)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo audio (M4A)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio seul (M4A)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オーディオのみ (M4A)"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오디오만 (M4A)"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только аудио (M4A)"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chỉ âm thanh (M4A)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅音频 (M4A)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅音訊 (M4A)"
+          }
+        }
+      }
+    },
+    "video-editor.format-mp3-unavailable-note": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS hat keinen MP3-Encoder, daher wird Audio als M4A (AAC) gespeichert – das überall abspielbar ist, wo MP3 läuft. Audio-Exporte werden immer als neue Datei gespeichert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS has no MP3 encoder, so audio is saved as M4A (AAC), which plays everywhere MP3 does. Audio exports are always saved as a new file."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS no tiene codificador MP3, así que el audio se guarda como M4A (AAC), que se reproduce en todos los sitios donde funciona MP3. Las exportaciones de audio siempre se guardan como un archivo nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS n'a pas d'encodeur MP3 : l'audio est enregistré en M4A (AAC), lisible partout où le MP3 l'est. Les exports audio sont toujours enregistrés dans un nouveau fichier."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS には MP3 エンコーダがないため、オーディオは M4A (AAC) で保存されます。MP3 が再生できる環境ならどこでも再生できます。オーディオの書き出しは常に新しいファイルとして保存されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS에는 MP3 인코더가 없어 오디오는 M4A(AAC)로 저장됩니다. MP3를 재생할 수 있는 곳이라면 어디서나 재생됩니다. 오디오 내보내기는 항상 새 파일로 저장됩니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В macOS нет кодировщика MP3, поэтому звук сохраняется в M4A (AAC), который воспроизводится везде, где и MP3. Экспорт аудио всегда сохраняется в новый файл."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS không có bộ mã hóa MP3, nên âm thanh được lưu dưới dạng M4A (AAC), phát được ở mọi nơi MP3 phát được. Xuất âm thanh luôn được lưu thành tệp mới."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 没有 MP3 编码器，因此音频会存储为 M4A (AAC)，凡能播放 MP3 的地方都能播放。音频导出始终存储为新文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 沒有 MP3 編碼器，因此音訊會儲存為 M4A (AAC)，凡能播放 MP3 的地方都能播放。音訊輸出一律儲存為新檔案。"
+          }
+        }
+      }
+    },
+    "video-editor.no-audio-to-export": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es gibt kein Audio zum Exportieren. Schalte Stumm aus oder wähle ein Videoformat."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is no audio to export. Turn off Mute or pick a video format."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay audio para exportar. Desactiva Silenciar o elige un formato de vídeo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il n'y a pas d'audio à exporter. Désactivez Muet ou choisissez un format vidéo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書き出すオーディオがありません。ミュートをオフにするか、ビデオフォーマットを選択してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내보낼 오디오가 없습니다. 음소거를 끄거나 비디오 포맷을 선택하세요."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет звука для экспорта. Отключите «Без звука» или выберите видеоформат."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không có âm thanh để xuất. Hãy tắt Tắt tiếng hoặc chọn định dạng video."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有可导出的音频。请关闭静音或选择视频格式。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有可輸出的音訊。請關閉靜音或選擇影片格式。"
+          }
+        }
+      }
+    },
+    "video-editor.clip-cut-hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klicken, um den Clip hier zu schneiden. Wahltaste halten, um stattdessen auszuwählen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click to cut the clip here. Hold Option to select instead."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haz clic para cortar el clip aquí. Mantén pulsada Opción para seleccionarlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cliquez pour couper le clip ici. Maintenez Option pour le sélectionner."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリックするとここでクリップをカットします。Option キーを押しながらクリックすると選択します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "클릭하면 여기서 클립을 자릅니다. 선택하려면 Option 키를 누르세요."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите, чтобы разрезать клип здесь. Удерживайте Option, чтобы выбрать его."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhấp để cắt clip tại đây. Giữ Option để chọn thay vì cắt."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点按以在此处剪切片段。按住 Option 键可改为选择。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按一下以在此處剪下片段。按住 Option 鍵可改為選取。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

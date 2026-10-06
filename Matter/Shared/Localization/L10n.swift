@@ -6922,6 +6922,31 @@ nonisolated enum L10n {
       defaultValue: "Replace Original",
       comment: "Button title for replacing the original edited video file"
     )
+    static let formatOriginal = string(
+      "video-editor.format-original",
+      defaultValue: "Same as Source",
+      comment: "Export format option that keeps the source file's container"
+    )
+    static let formatAudioOnlyM4A = string(
+      "video-editor.format-audio-only-m4a",
+      defaultValue: "Audio Only (M4A)",
+      comment: "Export format option that drops the video and writes AAC audio in an M4A file"
+    )
+    static let formatMP3UnavailableNote = string(
+      "video-editor.format-mp3-unavailable-note",
+      defaultValue: "macOS has no MP3 encoder, so audio is saved as M4A (AAC), which plays everywhere MP3 does. Audio exports are always saved as a new file.",
+      comment: "Note under the audio-only export format explaining why it is M4A, not MP3"
+    )
+    static let noAudioToExport = string(
+      "video-editor.no-audio-to-export",
+      defaultValue: "There is no audio to export. Turn off Mute or pick a video format.",
+      comment: "Error shown when an audio-only export has no audio"
+    )
+    static let clipCutHint = string(
+      "video-editor.clip-cut-hint",
+      defaultValue: "Click to cut the clip here. Hold Option to select instead.",
+      comment: "Tooltip on a timeline clip explaining click-to-cut with the scissors"
+    )
     static let saveAsCopy = string(
       "video-editor.save-as-copy",
       defaultValue: "Save as Copy",

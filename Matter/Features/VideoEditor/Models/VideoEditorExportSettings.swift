@@ -131,6 +131,76 @@ nonisolated enum ExportQuality: String, CaseIterable, Identifiable, Codable {
   }
 }
 
+// MARK: - Export Format
+
+/// Output container and codec. `original` keeps the source's container (the old
+/// behaviour); the rest convert. MP3 is not offered: AVFoundation has no MP3 encoder
+/// and the app ships no LAME/FFmpeg, so audio-only exports are AAC in M4A.
+nonisolated enum ExportFormat: String, CaseIterable, Identifiable, Codable {
+  case original = "Original"
+  case mp4H264 = "MP4 H.264"
+  case mp4HEVC = "MP4 HEVC"
+  case movH264 = "MOV H.264"
+  case audioM4A = "M4A"
+
+  var id: String {
+    rawValue
+  }
+
+  var localizedLabel: String {
+    switch self {
+    case .original: L10n.VideoEditor.formatOriginal
+    case .mp4H264: "MP4 · H.264"
+    case .mp4HEVC: "MP4 · HEVC"
+    case .movH264: "MOV · H.264"
+    case .audioM4A: L10n.VideoEditor.formatAudioOnlyM4A
+    }
+  }
+
+  var icon: String {
+    switch self {
+    case .original: "doc"
+    case .mp4H264, .movH264: "film"
+    case .mp4HEVC: "film.stack"
+    case .audioM4A: "waveform"
+    }
+  }
+
+  /// Drops the picture and writes the (trimmed, mixed, speed-scaled) audio only.
+  var isAudioOnly: Bool {
+    self == .audioM4A
+  }
+
+  /// Extension of the written file. `original` keeps whatever the source uses.
+  func fileExtension(sourceExtension: String) -> String {
+    switch self {
+    case .original: sourceExtension.lowercased()
+    case .mp4H264, .mp4HEVC: "mp4"
+    case .movH264: "mov"
+    case .audioM4A: "m4a"
+    }
+  }
+
+  func fileType(sourceExtension: String) -> AVFileType {
+    switch fileExtension(sourceExtension: sourceExtension) {
+    case "mov": .mov
+    case "m4v": .m4v
+    case "m4a": .m4a
+    default: .mp4
+    }
+  }
+
+  /// HEVC and audio-only need their own presets; the H.264 formats follow the
+  /// Quality setting exactly as the source-container export always has.
+  func exportPreset(quality: ExportQuality) -> String {
+    switch self {
+    case .original, .mp4H264, .movH264: quality.exportPreset
+    case .mp4HEVC: AVAssetExportPresetHEVCHighestQuality
+    case .audioM4A: AVAssetExportPresetAppleM4A
+    }
+  }
+}
+
 // MARK: - Audio Export Mode
 
 nonisolated enum AudioExportMode: String, CaseIterable, Identifiable, Codable {
@@ -374,6 +444,7 @@ nonisolated struct ExportSettings: Equatable, Codable {
   static let minimumAudioVolume: Float = 0
   static let maximumAudioVolume: Float = 2
 
+  var format: ExportFormat = .original
   var quality: ExportQuality = .high
   var dimensionPreset: ExportDimensionPreset = .original
   var customWidth: Int = 1920
@@ -493,5 +564,31 @@ nonisolated struct ExportSettings: Equatable, Codable {
 
   private static func clampedAudioVolume(_ volume: Float) -> Float {
     min(max(volume, minimumAudioVolume), maximumAudioVolume)
+  }
+}
+
+// Recipes saved before a field existed must still decode, so every key is optional
+// and falls back to its default. Kept in an extension to preserve the memberwise init.
+extension ExportSettings {
+  private enum CodingKeys: String, CodingKey {
+    case format, quality, dimensionPreset, customWidth, customHeight, aspectRatioLocked
+    case audioMode, audioVolume, systemAudioVolume, microphoneAudioVolume
+  }
+
+  nonisolated init(from decoder: Decoder) throws {
+    self.init()
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    format = try container.decodeIfPresent(ExportFormat.self, forKey: .format) ?? format
+    quality = try container.decodeIfPresent(ExportQuality.self, forKey: .quality) ?? quality
+    dimensionPreset = try container.decodeIfPresent(ExportDimensionPreset.self, forKey: .dimensionPreset)
+      ?? dimensionPreset
+    customWidth = try container.decodeIfPresent(Int.self, forKey: .customWidth) ?? customWidth
+    customHeight = try container.decodeIfPresent(Int.self, forKey: .customHeight) ?? customHeight
+    aspectRatioLocked = try container.decodeIfPresent(Bool.self, forKey: .aspectRatioLocked) ?? aspectRatioLocked
+    audioMode = try container.decodeIfPresent(AudioExportMode.self, forKey: .audioMode) ?? audioMode
+    audioVolume = try container.decodeIfPresent(Float.self, forKey: .audioVolume) ?? audioVolume
+    systemAudioVolume = try container.decodeIfPresent(Float.self, forKey: .systemAudioVolume) ?? systemAudioVolume
+    microphoneAudioVolume = try container.decodeIfPresent(Float.self, forKey: .microphoneAudioVolume)
+      ?? microphoneAudioVolume
   }
 }

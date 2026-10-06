@@ -41,10 +41,18 @@ enum VideoEditorExporter {
       "clips": "\(state.clips.count)",
       "hasInsertedClips": "\(state.hasInsertedClips)",
       "quality": state.exportSettings.quality.exportPreset,
+      "format": state.exportSettings.format.rawValue,
     ])
     let outputAccess = SandboxFileAccessManager.shared.beginAccessingURL(outputURL.deletingLastPathComponent())
     defer { outputAccess.stop() }
     let scopedOutputURL = outputAccess.url.appendingPathComponent(outputURL.lastPathComponent)
+
+    // Audio-only drops the picture, so zooms, background, and dimensions do not apply;
+    // the clip sequence, trims, speed, and volume still do.
+    if state.exportSettings.format.isAudioOnly {
+      try await exportAudioOnly(state: state, to: scopedOutputURL, progress: progress)
+      return
+    }
 
     let hasCameraEffects = state.zoomSegments.contains { $0.isEnabled }
     let hasBackground = state.backgroundStyle != .none && state.backgroundPadding > 0
@@ -61,7 +69,7 @@ enum VideoEditorExporter {
       try await exportWithZooms(state: state, to: scopedOutputURL, progress: progress)
       try await normalizeExportAudioForCompatibilityIfNeeded(
         at: scopedOutputURL,
-        fileExtension: state.fileExtension
+        fileType: state.outputFileType
       )
       return
     }
@@ -76,7 +84,7 @@ enum VideoEditorExporter {
     try await exportStandard(state: state, to: scopedOutputURL, progress: progress)
     try await normalizeExportAudioForCompatibilityIfNeeded(
       at: scopedOutputURL,
-      fileExtension: state.fileExtension
+      fileType: state.outputFileType
     )
   }
 
@@ -96,7 +104,7 @@ enum VideoEditorExporter {
 
     guard let exportSession = AVAssetExportSession(
       asset: state.asset,
-      presetName: state.exportSettings.quality.exportPreset
+      presetName: state.exportPreset
     ) else {
       DiagnosticLogger.shared.log(.error, .export, "Standard video export session creation failed")
       throw ExportError.sessionCreationFailed
@@ -106,7 +114,7 @@ enum VideoEditorExporter {
     try? FileManager.default.removeItem(at: outputURL)
 
     exportSession.outputURL = outputURL
-    exportSession.outputFileType = outputFileType(for: state.fileExtension)
+    exportSession.outputFileType = state.outputFileType
     exportSession.timeRange = timeRange
     if let audioMix = try await makeAudioMix(
       for: state.asset,
@@ -453,7 +461,7 @@ enum VideoEditorExporter {
     // Export with video composition
     guard let exportSession = AVAssetExportSession(
       asset: composition,
-      presetName: state.exportSettings.quality.exportPreset
+      presetName: state.exportPreset
     ) else {
       print("❌ [ZoomExport] ERROR: Failed to create export session")
       DiagnosticLogger.shared.log(.error, .export, "Zoom export session creation failed")
@@ -464,7 +472,7 @@ enum VideoEditorExporter {
 
     try? FileManager.default.removeItem(at: outputURL)
     exportSession.outputURL = outputURL
-    exportSession.outputFileType = outputFileType(for: state.fileExtension)
+    exportSession.outputFileType = state.outputFileType
     exportSession.videoComposition = videoComposition
     if let audioMix {
       exportSession.audioMix = audioMix
@@ -594,7 +602,7 @@ enum VideoEditorExporter {
     // Export composition
     guard let exportSession = AVAssetExportSession(
       asset: composition,
-      presetName: state.exportSettings.quality.exportPreset
+      presetName: state.exportPreset
     ) else {
       DiagnosticLogger.shared.log(.error, .export, "Video-only export session creation failed")
       throw ExportError.sessionCreationFailed
@@ -602,7 +610,7 @@ enum VideoEditorExporter {
 
     try? FileManager.default.removeItem(at: outputURL)
     exportSession.outputURL = outputURL
-    exportSession.outputFileType = outputFileType(for: state.fileExtension)
+    exportSession.outputFileType = state.outputFileType
     if let videoComposition {
       exportSession.videoComposition = videoComposition
     }
@@ -638,11 +646,89 @@ enum VideoEditorExporter {
     )
   }
 
-  /// Replace original file with trimmed version
-  static func replaceOriginal(state: VideoEditorState, progress: @escaping (Float) -> Void) async throws {
+  /// Audio-only export: the same clip sequence, trims, speed, and volume mix as the
+  /// video paths, encoded as AAC in an M4A container.
+  private static func exportAudioOnly(
+    state: VideoEditorExportSnapshot,
+    to outputURL: URL,
+    progress: @escaping (Float) -> Void
+  ) async throws {
+    DiagnosticLogger.shared.log(
+      .info,
+      .export,
+      "Audio-only export started",
+      context: ["output": outputURL.lastPathComponent]
+    )
+    guard state.exportSettings.shouldIncludeAudio, !state.clips.isEmpty else {
+      throw ExportError.noAudioToExport
+    }
+
+    let composition = AVMutableComposition()
+    let speedMap: TimelineSequenceMap? = state.hasSpeedSegments ? state.sequenceMap : nil
+    let audioMix = try await addAudioTracks(
+      to: composition,
+      from: state.asset,
+      state: state,
+      settings: state.exportSettings,
+      roles: state.audioTrackRoles,
+      speedMap: speedMap,
+      logPrefix: "[AudioExport]"
+    )
+    guard !composition.tracks(withMediaType: .audio).isEmpty else {
+      throw ExportError.noAudioToExport
+    }
+
+    guard let exportSession = AVAssetExportSession(
+      asset: composition,
+      presetName: state.exportPreset
+    ) else {
+      DiagnosticLogger.shared.log(.error, .export, "Audio-only export session creation failed")
+      throw ExportError.sessionCreationFailed
+    }
+
+    try? FileManager.default.removeItem(at: outputURL)
+    exportSession.outputURL = outputURL
+    exportSession.outputFileType = state.outputFileType
+    if let audioMix {
+      exportSession.audioMix = audioMix
+    }
+
+    let progressTask = Task {
+      while !Task.isCancelled, exportSession.status == .exporting {
+        progress(exportSession.progress)
+        try? await Task.sleep(nanoseconds: 100_000_000)
+      }
+    }
+
+    await exportSession.export()
+    progressTask.cancel()
+
+    guard exportSession.status == .completed else {
+      if let error = exportSession.error {
+        DiagnosticLogger.shared.logError(.export, error, "Audio-only export failed")
+      }
+      throw exportSession.error ?? ExportError.exportFailed
+    }
+    DiagnosticLogger.shared.log(
+      .info,
+      .export,
+      "Audio-only export completed",
+      context: ["output": outputURL.lastPathComponent]
+    )
+  }
+
+  /// Render the edit and write it over the capture's own file.
+  ///
+  /// The render goes to a temp file first; only a finished render touches the
+  /// original. Returns where the capture now lives: the same URL, or the same name
+  /// with the new extension when the export format changes the container.
+  @discardableResult
+  static func replaceOriginal(state: VideoEditorState, progress: @escaping (Float) -> Void) async throws -> URL {
+    let outputExtension = state.exportSettings.format.fileExtension(sourceExtension: state.fileExtension)
     let tempURL = FileManager.default.temporaryDirectory
       .appendingPathComponent(UUID().uuidString)
-      .appendingPathExtension(state.fileExtension)
+      .appendingPathExtension(outputExtension)
+    defer { try? FileManager.default.removeItem(at: tempURL) }
 
     print("📹 [ReplaceOriginal] Temp URL: \(tempURL)")
     print("📹 [ReplaceOriginal] Source URL: \(state.sourceURL)")
@@ -651,7 +737,7 @@ enum VideoEditorExporter {
       .info,
       .export,
       "Replace original started",
-      context: ["file": state.originalURL.lastPathComponent]
+      context: ["file": state.originalURL.lastPathComponent, "format": outputExtension]
     )
 
     try await exportTrimmed(state: state, to: tempURL, progress: progress)
@@ -663,64 +749,80 @@ enum VideoEditorExporter {
       throw ExportError.exportFailed
     }
 
-    // Get temp file size for verification
-    let tempAttributes = try? FileManager.default.attributesOfItem(atPath: tempURL.path)
-    let tempSize = tempAttributes?[.size] as? Int64 ?? 0
-    print("📹 [ReplaceOriginal] Temp file size: \(tempSize) bytes")
-
-    // Replace original with temp file - use originalURL for correct target
     let targetDirectoryAccess = SandboxFileAccessManager.shared.beginAccessingURL(
       state.originalURL.deletingLastPathComponent()
     )
     defer { targetDirectoryAccess.stop() }
-
     let targetURL = targetDirectoryAccess.url.appendingPathComponent(state.originalURL.lastPathComponent)
 
-    // Use replaceItemAt for atomic replacement (safer)
-    let backupURL = targetURL.deletingLastPathComponent()
-      .appendingPathComponent(".\(targetURL.lastPathComponent).backup")
-
     do {
-      // Remove any existing backup
-      try? FileManager.default.removeItem(at: backupURL)
-
-      // Move original to backup
-      try FileManager.default.moveItem(at: targetURL, to: backupURL)
-      print("📹 [ReplaceOriginal] Moved original to backup")
-      DiagnosticLogger.shared.log(.debug, .export, "Original video moved to backup before replacement")
-
-      // Move temp to original location
-      try FileManager.default.moveItem(at: tempURL, to: targetURL)
-      print("📹 [ReplaceOriginal] Moved temp to original location")
-      DiagnosticLogger.shared.log(.debug, .export, "Trimmed video moved to original location")
-
+      let finalURL = try commitReplacement(renderedURL: tempURL, over: targetURL)
       try? RecordingMetadataStore.delete(for: targetURL)
-
-      // Remove backup
-      try? FileManager.default.removeItem(at: backupURL)
-      print("📹 [ReplaceOriginal] Cleanup complete")
-
+      let finalSize = (try? FileManager.default.attributesOfItem(atPath: finalURL.path))?[.size] as? Int64 ?? 0
+      print("✅ [ReplaceOriginal] Replacement complete! \(finalURL.lastPathComponent), \(finalSize) bytes")
+      DiagnosticLogger.shared.log(.info, .export, "Replace original completed", context: [
+        "file": finalURL.lastPathComponent,
+        "size": "\(finalSize) bytes",
+      ])
+      return finalURL
     } catch {
       print("❌ [ReplaceOriginal] Error during replacement: \(error)")
       DiagnosticLogger.shared.logError(.export, error, "File replacement failed")
-      // Try to restore from backup if something went wrong
-      if FileManager.default.fileExists(atPath: backupURL.path) {
-        try? FileManager.default.moveItem(at: backupURL, to: targetURL)
-      }
       throw error
     }
+  }
 
-    // Verify final file
-    let finalAttributes = try? FileManager.default.attributesOfItem(atPath: targetURL.path)
-    let finalSize = finalAttributes?[.size] as? Int64 ?? 0
-    print("📹 [ReplaceOriginal] Final file size: \(finalSize) bytes")
-    print("✅ [ReplaceOriginal] Replacement complete!")
-    DiagnosticLogger.shared.log(.info, .export, "Replace original completed", context: ["size": "\(finalSize) bytes"])
+  /// Swap a finished render into the original's place.
+  ///
+  /// Same extension: `replaceItemAt` swaps the contents in one step, so the file keeps
+  /// its name, location, and creation date, and nothing ever sees it missing.
+  /// Different extension (e.g. MOV → MP4): the render lands beside it under the same
+  /// base name with the new extension, then the old file is removed — one capture,
+  /// never two. An unrelated file already holding that name is never overwritten; the
+  /// render takes the next free "name 2.ext" instead.
+  nonisolated static func commitReplacement(
+    renderedURL: URL,
+    over targetURL: URL,
+    fileManager: FileManager = .default
+  ) throws -> URL {
+    let directory = targetURL.deletingLastPathComponent()
+    let outputExtension = renderedURL.pathExtension
+    // Stage on the destination volume first: `replaceItemAt` cannot swap across volumes.
+    let stagingURL = directory
+      .appendingPathComponent(".\(UUID().uuidString)")
+      .appendingPathExtension(outputExtension)
+    try fileManager.moveItem(at: renderedURL, to: stagingURL)
+
+    do {
+      guard outputExtension.lowercased() != targetURL.pathExtension.lowercased() else {
+        let resultURL = try fileManager.replaceItemAt(targetURL, withItemAt: stagingURL)
+        return resultURL ?? targetURL
+      }
+
+      let baseName = targetURL.deletingPathExtension().lastPathComponent
+      var finalURL = directory.appendingPathComponent(baseName).appendingPathExtension(outputExtension)
+      var counter = 2
+      while fileManager.fileExists(atPath: finalURL.path) {
+        finalURL = directory.appendingPathComponent("\(baseName) \(counter)").appendingPathExtension(outputExtension)
+        counter += 1
+      }
+      try fileManager.moveItem(at: stagingURL, to: finalURL)
+      if fileManager.fileExists(atPath: targetURL.path) {
+        try? fileManager.removeItem(at: targetURL)
+      }
+      return finalURL
+    } catch {
+      try? fileManager.removeItem(at: stagingURL)
+      throw error
+    }
   }
 
   /// Save trimmed video as a copy
   static func saveAsCopy(state: VideoEditorState, progress: @escaping (Float) -> Void) async throws -> URL {
-    let copyURL = generateCopyURL(from: state.sourceURL)
+    let copyURL = generateCopyURL(
+      from: state.sourceURL,
+      fileExtension: state.exportSettings.format.fileExtension(sourceExtension: state.fileExtension)
+    )
     DiagnosticLogger.shared.log(.info, .export, "Save as copy started", context: ["output": copyURL.lastPathComponent])
     try await exportTrimmed(state: state, to: copyURL, progress: progress)
     DiagnosticLogger.shared.log(.info, .export, "Save as copy completed")
@@ -910,11 +1012,11 @@ enum VideoEditorExporter {
 
   private static func normalizeExportAudioForCompatibilityIfNeeded(
     at outputURL: URL,
-    fileExtension: String
+    fileType: AVFileType
   ) async throws {
     let result = try await RecordingAudioCompatibilityExporter.normalizeIfNeeded(
       at: outputURL,
-      fileType: outputFileType(for: fileExtension),
+      fileType: fileType,
       preservesAudioSource: false
     )
 
@@ -933,18 +1035,19 @@ enum VideoEditorExporter {
     ])
   }
 
-  /// Generate copy filename with _trimmed suffix (without directory)
-  static func generateCopyFilename(from originalURL: URL) -> String {
+  /// Generate copy filename with _trimmed suffix (without directory). `fileExtension`
+  /// is the export format's extension, which can differ from the source's.
+  static func generateCopyFilename(from originalURL: URL, fileExtension: String? = nil) -> String {
     let baseName = originalURL.deletingPathExtension().lastPathComponent
-    let ext = originalURL.pathExtension
+    let ext = fileExtension ?? originalURL.pathExtension
     return "\(baseName)_trimmed.\(ext)"
   }
 
   /// Generate copy URL with _trimmed suffix
-  static func generateCopyURL(from originalURL: URL) -> URL {
+  static func generateCopyURL(from originalURL: URL, fileExtension: String? = nil) -> URL {
     let directory = originalURL.deletingLastPathComponent()
     let baseName = originalURL.deletingPathExtension().lastPathComponent
-    let ext = originalURL.pathExtension
+    let ext = fileExtension ?? originalURL.pathExtension
     var copyURL = directory.appendingPathComponent("\(baseName)_trimmed.\(ext)")
 
     // Handle filename collision
@@ -955,17 +1058,6 @@ enum VideoEditorExporter {
     }
 
     return copyURL
-  }
-
-  private static func outputFileType(for extension: String) -> AVFileType {
-    switch `extension`.lowercased() {
-    case "mp4":
-      .mp4
-    case "mov":
-      .mov
-    default:
-      .mp4
-    }
   }
 
   private static func sourceFrameDuration(for videoTrack: AVAssetTrack) async throws -> CMTime {
@@ -987,6 +1079,7 @@ enum VideoEditorExporter {
   enum ExportError: Error, LocalizedError {
     case sessionCreationFailed
     case exportFailed
+    case noAudioToExport
 
     var errorDescription: String? {
       switch self {
@@ -994,6 +1087,8 @@ enum VideoEditorExporter {
         L10n.VideoExport.sessionCreationFailed
       case .exportFailed:
         L10n.VideoExport.exportFailed
+      case .noAudioToExport:
+        L10n.VideoEditor.noAudioToExport
       }
     }
   }
