@@ -7507,6 +7507,16 @@ nonisolated enum L10n {
       defaultValue: "Remove Clip",
       comment: "Context menu label for removing a merged clip"
     )
+    static let deleteBeforePlayhead = string(
+      "video-editor.delete-before-playhead",
+      defaultValue: "Delete Before Playhead",
+      comment: "Timeline clip context menu: removes everything before the playhead"
+    )
+    static let deleteAfterPlayhead = string(
+      "video-editor.delete-after-playhead",
+      defaultValue: "Delete After Playhead",
+      comment: "Timeline clip context menu: removes everything after the playhead"
+    )
     static let aspectRatio = string(
       "video-editor.aspect-ratio",
       defaultValue: "Aspect Ratio",

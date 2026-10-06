@@ -265,6 +265,8 @@ enum EditorAction: Equatable {
   case updateClip(old: TimelineClip, new: TimelineClip)
   case moveClip(id: UUID, fromIndex: Int, toIndex: Int)
   case splitClip(original: TimelineClip, index: Int, first: TimelineClip, second: TimelineClip)
+  /// A whole-sequence edit (delete before/after the playhead) undone in one step.
+  case replaceClips(old: [TimelineClip], new: [TimelineClip])
 }
 
 /// Playback state changes frequently, so it stays isolated from the broader editor model.
@@ -839,8 +841,12 @@ final class VideoEditorState: ObservableObject {
     formatTime(currentTime)
   }
 
+  /// Length that will be exported, before speed. For video this is the playable
+  /// sequence, so a piece cut out of the middle shortens it too — the primary
+  /// in/out span alone would still read as the whole recording.
   var formattedTrimmedDuration: String {
-    formatTime(trimmedDuration)
+    if isGIF { return formatTime(trimmedDuration) }
+    return formatTime(CMTime(seconds: sequenceDuration, preferredTimescale: 600))
   }
 
   /// Final output length after trim + speed scaling. Differs from trimmed duration only when
@@ -1723,11 +1729,16 @@ final class VideoEditorState: ObservableObject {
 
   // MARK: - Trim Control
 
-  /// Trim the sequence's first primary clip. GIF keeps its own stored window.
+  /// Move the in-point of the clip under a structural timeline time to that time.
+  /// GIF keeps its own stored window.
+  ///
+  /// The time is a timeline position, not a source position: after a cut the two
+  /// differ, so it is mapped through the clip that holds it.
   func setTrimStart(_ time: CMTime, recordUndo: Bool = true) {
     guard isGIF else {
-      guard let first = clips.first(where: \.isPrimary) else { return }
-      updateClip(id: first.id, sourceStart: CMTimeGetSeconds(time))
+      let t = CMTimeGetSeconds(time)
+      guard let placement = TimelineSequence.activePlacement(at: t, in: placements) else { return }
+      updateClip(id: placement.clip.id, sourceStart: placement.sourceTime(at: t))
       return
     }
 
@@ -1744,11 +1755,13 @@ final class VideoEditorState: ObservableObject {
     }
   }
 
-  /// Trim the sequence's last primary clip. GIF keeps its own stored window.
+  /// Move the out-point of the clip under a structural timeline time to that time.
+  /// GIF keeps its own stored window.
   func setTrimEnd(_ time: CMTime, recordUndo: Bool = true) {
     guard isGIF else {
-      guard let last = clips.last(where: \.isPrimary) else { return }
-      updateClip(id: last.id, sourceEnd: CMTimeGetSeconds(time))
+      let t = CMTimeGetSeconds(time)
+      guard let placement = TimelineSequence.activePlacement(at: t, in: placements) else { return }
+      updateClip(id: placement.clip.id, sourceEnd: placement.sourceTime(at: t))
       return
     }
 
@@ -2034,6 +2047,10 @@ final class VideoEditorState: ObservableObject {
       removeClipSilently(id: second.id)
       insertClipSilently(original, at: index)
       redoStack.append(.splitClip(original: original, index: index, first: first, second: second))
+
+    case .replaceClips(let old, let new):
+      replaceClipsSilently(with: old)
+      redoStack.append(.replaceClips(old: new, new: old))
     }
   }
 
@@ -2138,6 +2155,10 @@ final class VideoEditorState: ObservableObject {
       insertClipSilently(first, at: index)
       insertClipSilently(second, at: index + 1)
       undoStack.append(.splitClip(original: original, index: index, first: first, second: second))
+
+    case .replaceClips(let old, let new):
+      replaceClipsSilently(with: old)
+      undoStack.append(.replaceClips(old: new, new: old))
     }
   }
 
@@ -2578,6 +2599,13 @@ final class VideoEditorState: ObservableObject {
     clips[index] = clip
   }
 
+  private func replaceClipsSilently(with newClips: [TimelineClip]) {
+    clips = newClips
+    if let id = selectedClipId, !clips.contains(where: { $0.id == id }) {
+      selectedClipId = clips.first?.id
+    }
+  }
+
   private func moveClipSilently(id: UUID, to index: Int) {
     guard let from = clips.firstIndex(where: { $0.id == id }) else { return }
     let target = max(0, min(index, clips.count - 1))
@@ -2699,6 +2727,92 @@ final class VideoEditorState: ObservableObject {
   func deleteSelectedClip() {
     guard let clip = targetClip else { return }
     removeClip(id: clip.id)
+  }
+
+  // MARK: Delete before / after the playhead
+
+  /// Whether "Delete Before Playhead" would remove anything.
+  var canDeleteBeforePlayhead: Bool {
+    clipsKeeping(afterTimeline: CMTimeGetSeconds(currentTime)).map { $0 != clips } ?? false
+  }
+
+  /// Whether "Delete After Playhead" would remove anything.
+  var canDeleteAfterPlayhead: Bool {
+    clipsKeeping(beforeTimeline: CMTimeGetSeconds(currentTime)).map { $0 != clips } ?? false
+  }
+
+  /// Drop everything before the playhead: earlier clips go, the clip under the
+  /// playhead starts there. One undo step; the source stays untouched.
+  func deleteBeforePlayhead() {
+    let t = CMTimeGetSeconds(currentTime)
+    guard let kept = clipsKeeping(afterTimeline: t), kept != clips else { return }
+    applySequenceEdit(kept, label: "before")
+    seek(to: .zero)
+  }
+
+  /// Drop everything after the playhead: later clips go, the clip under the
+  /// playhead ends there. One undo step.
+  func deleteAfterPlayhead() {
+    let t = CMTimeGetSeconds(currentTime)
+    guard let kept = clipsKeeping(beforeTimeline: t), kept != clips else { return }
+    applySequenceEdit(kept, label: "after")
+    seek(to: currentTime)
+  }
+
+  private func applySequenceEdit(_ kept: [TimelineClip], label: String) {
+    let old = clips
+    replaceClipsSilently(with: kept)
+    recordAction(.replaceClips(old: old, new: kept))
+    DiagnosticLogger.shared.log(.debug, .editor, "Deleted \(label) playhead", context: [
+      "clips": "\(clips.count)",
+      "duration": String(format: "%.2fs", TimelineSequence.playableDuration(clips)),
+    ])
+    updateClipActionAvailability()
+  }
+
+  /// The sequence with everything before timeline time `t` removed, or nil when `t`
+  /// is not over playable footage or nothing of at least `minDuration` would remain.
+  private func clipsKeeping(afterTimeline t: TimeInterval) -> [TimelineClip]? {
+    guard !isGIF, let placement = TimelineSequence.activePlacement(at: t, in: placements) else { return nil }
+    let cut = placement.sourceTime(at: t)
+    guard placement.clip.sourceEnd - cut >= TimelineClip.minDuration else { return nil }
+    var kept = Array(clips[placement.index...])
+    // Below the minimum there is nothing worth cutting: keep the clip as it is.
+    if cut - placement.clip.sourceStart >= TimelineClip.minDuration {
+      kept[0] = trimmed(placement.clip, sourceStart: cut)
+    }
+    return kept
+  }
+
+  /// The sequence with everything after timeline time `t` removed.
+  private func clipsKeeping(beforeTimeline t: TimeInterval) -> [TimelineClip]? {
+    guard !isGIF, let placement = TimelineSequence.activePlacement(at: t, in: placements) else { return nil }
+    let cut = placement.sourceTime(at: t)
+    guard cut - placement.clip.sourceStart >= TimelineClip.minDuration else { return nil }
+    var kept = Array(clips[...placement.index])
+    if placement.clip.sourceEnd - cut >= TimelineClip.minDuration {
+      kept[kept.count - 1] = trimmed(placement.clip, sourceEnd: cut)
+    }
+    return kept
+  }
+
+  /// The clip cut at `sourceStart`/`sourceEnd`. Unlike a handle trim the slot goes
+  /// too, exactly as a split followed by a delete: the removed footage leaves the
+  /// timeline instead of staying behind as a dimmed slot.
+  private func trimmed(
+    _ clip: TimelineClip,
+    sourceStart: TimeInterval? = nil,
+    sourceEnd: TimeInterval? = nil
+  ) -> TimelineClip {
+    TimelineClip(
+      id: clip.id,
+      source: clip.source,
+      sourceDuration: clip.sourceDuration,
+      sourceStart: sourceStart ?? clip.sourceStart,
+      sourceEnd: sourceEnd ?? clip.sourceEnd,
+      slotStart: sourceStart ?? clip.slotStart,
+      slotEnd: sourceEnd ?? clip.slotEnd
+    )
   }
 
   // MARK: Move (reorder)

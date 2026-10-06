@@ -300,7 +300,9 @@ struct VideoControlsView: View {
         state.stepTimeline(by: stepIntervalSeconds)
       }
 
-      timeLabel(state.formattedDuration, alignment: .leading)
+      // The timeline's own length, which shrinks as pieces are deleted — not the
+      // source file's, which never changes.
+      timeLabel(state.isGIF ? state.formattedDuration : state.formattedTimelineDuration, alignment: .leading)
     }
     // Transport siblings merge optically on macOS 26+ and sample once.
     .liquidGlassGroup(spacing: controlsLayout.centerSpacing)

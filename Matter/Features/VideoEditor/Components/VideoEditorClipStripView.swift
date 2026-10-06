@@ -12,6 +12,10 @@
 //  handles, trimmed-out footage, or a clip edge) selects and seeks as before; drags
 //  still reorder or scrub, and the ruler above always scrubs.
 //
+//  A cut only splits. Once there are pieces, the selected one carries a small delete
+//  chip (also ⌫ and the context menu), and the context menu can drop everything
+//  before or after the playhead in one go.
+//
 
 import AppKit
 import AVFoundation
@@ -48,7 +52,7 @@ struct VideoEditorClipStripView: View, Equatable {
 
   /// Visual separation between neighbouring clips. Purely cosmetic — the blocks still
   /// occupy their exact time spans, the gap is taken out of each block's width.
-  private static let clipGap: CGFloat = 3
+  fileprivate static let clipGap: CGFloat = 3
   private static let handleWidth: CGFloat = 12
   /// Extra trim-handle reach, extending inward into the clip. Never extends
   /// outward past the edge, where it would swallow clicks meant for the
@@ -64,6 +68,9 @@ struct VideoEditorClipStripView: View, Equatable {
 
   /// Brand chalk for the cut line, on black.
   private static let chalk = Color(red: 0.957, green: 0.973, blue: 0.914)
+  /// Hard-edged delete chip on the selected piece.
+  static let deleteChipSize: CGFloat = 16
+  private static let deleteChipInset: CGFloat = 4
 
   /// One in-flight pointer gesture on a clip body.
   private struct DragSession {
@@ -92,16 +99,45 @@ struct VideoEditorClipStripView: View, Equatable {
     var anchorX: CGFloat = 0
   }
 
-  private var axisDuration: TimeInterval {
-    max(0.0001, CMTimeGetSeconds(state.timelineDuration))
+  /// Time ↔ x on the strip, which spans the whole structural timeline.
+  struct Geometry {
+    let timelineWidth: CGFloat
+    let axisDuration: TimeInterval
+
+    init(timelineWidth: CGFloat, timelineDuration: TimeInterval) {
+      self.timelineWidth = timelineWidth
+      axisDuration = max(0.0001, timelineDuration)
+    }
+
+    var pixelsPerSecond: CGFloat {
+      timelineWidth / CGFloat(axisDuration)
+    }
+
+    func x(for time: TimeInterval) -> CGFloat {
+      CGFloat(time / axisDuration) * timelineWidth
+    }
+
+    func seconds(at contentX: CGFloat) -> TimeInterval {
+      TimeInterval(contentX / max(pixelsPerSecond, 0.0001))
+    }
+
+    /// Visible block of a placement: its span less the cosmetic gap.
+    func block(for placement: TimelineSequence.Placement) -> (start: CGFloat, width: CGFloat) {
+      let width = max(6, x(for: placement.end) - x(for: placement.start) - VideoEditorClipStripView.clipGap)
+      return (x(for: placement.start) + VideoEditorClipStripView.clipGap / 2, width)
+    }
+  }
+
+  private var geometry: Geometry {
+    Geometry(timelineWidth: timelineWidth, timelineDuration: CMTimeGetSeconds(state.timelineDuration))
   }
 
   private var pixelsPerSecond: CGFloat {
-    timelineWidth / CGFloat(axisDuration)
+    geometry.pixelsPerSecond
   }
 
   private func x(for time: TimeInterval) -> CGFloat {
-    CGFloat(time / axisDuration) * timelineWidth
+    geometry.x(for: time)
   }
 
   // MARK: - Body
@@ -128,8 +164,7 @@ struct VideoEditorClipStripView: View, Equatable {
     .onContinuousHover { phase in
       switch phase {
       case .active(let location):
-        let armed = isCutArmed(at: location.x)
-        cutHoverX = armed ? location.x : nil
+        cutHoverX = isCutArmed(at: location) ? location.x : nil
       case .ended:
         cutHoverX = nil
       }
@@ -196,13 +231,19 @@ struct VideoEditorClipStripView: View, Equatable {
     .overlay(alignment: .leading) {
       if isSelected {
         trimHandle(clip: clip, isLeading: true)
-          .offset(x: activeLeadingOffset(for: clip, width: width))
+          .offset(x: Self.activeLeadingOffset(for: clip, width: width))
       }
     }
     .overlay(alignment: .trailing) {
       if isSelected {
         trimHandle(clip: clip, isLeading: false)
-          .offset(x: -(width - activeTrailingOffset(for: clip, width: width)))
+          .offset(x: -(width - Self.activeTrailingOffset(for: clip, width: width)))
+      }
+    }
+    .overlay(alignment: .topLeading) {
+      if isSelected, let chipX = Self.deleteChipX(for: clip, width: width, clipCount: state.clips.count) {
+        deleteChip(clip: clip)
+          .offset(x: chipX, y: Self.deleteChipInset)
       }
     }
     .shadow(color: .black.opacity(isDragging ? 0.5 : 0), radius: isDragging ? 8 : 0)
@@ -270,12 +311,12 @@ struct VideoEditorClipStripView: View, Equatable {
     }
   }
 
-  private func activeLeadingOffset(for clip: TimelineClip, width: CGFloat) -> CGFloat {
+  private static func activeLeadingOffset(for clip: TimelineClip, width: CGFloat) -> CGFloat {
     guard clip.slotDuration > 0 else { return 0 }
     return width * CGFloat(max(0, clip.sourceStart - clip.slotStart) / clip.slotDuration)
   }
 
-  private func activeTrailingOffset(for clip: TimelineClip, width: CGFloat) -> CGFloat {
+  private static func activeTrailingOffset(for clip: TimelineClip, width: CGFloat) -> CGFloat {
     guard clip.slotDuration > 0 else { return width }
     return width * CGFloat(max(0, clip.sourceEnd - clip.slotStart) / clip.slotDuration)
   }
@@ -416,42 +457,105 @@ struct VideoEditorClipStripView: View, Equatable {
       }
   }
 
+  // MARK: - Delete Chip
+
+  /// Small hard-edged × on the selected piece, so a cut is one click away from a
+  /// shorter video. Shown only once there is more than one piece (the last one can
+  /// never be deleted) and only where it fits clear of both trim handles.
+  private func deleteChip(clip: TimelineClip) -> some View {
+    Button {
+      state.removeClip(id: clip.id)
+    } label: {
+      Image(systemName: "xmark")
+        .font(.system(size: 8, weight: .bold))
+        .foregroundColor(Self.chalk)
+        .frame(width: Self.deleteChipSize, height: Self.deleteChipSize)
+        .background(Color.black)
+        .overlay(Rectangle().strokeBorder(Self.chalk.opacity(0.5), lineWidth: 1))
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .help(L10n.VideoEditor.deleteClipHint)
+    .accessibilityLabel(L10n.VideoEditor.removeClip)
+    .accessibilityIdentifier("video-editor.clip-delete.\(clip.id.uuidString)")
+  }
+
+  /// Chip x inside its block: just inside the trailing trim handle's reach, or nil
+  /// when the piece is too narrow to hold it beside both handles.
+  static func deleteChipX(for clip: TimelineClip, width: CGFloat, clipCount: Int) -> CGFloat? {
+    guard clipCount > 1 else { return nil }
+    let reach = handleWidth + handleReach
+    let leading = activeLeadingOffset(for: clip, width: width)
+    let trailing = activeTrailingOffset(for: clip, width: width)
+    let x = trailing - reach - deleteChipInset - deleteChipSize
+    guard x >= leading + reach + deleteChipInset else { return nil }
+    return x
+  }
+
   // MARK: - Scissors
 
   private func seconds(at contentX: CGFloat) -> TimeInterval {
-    TimeInterval(contentX / max(pixelsPerSecond, 0.0001))
+    geometry.seconds(at: contentX)
   }
 
-  /// The scissors show only where a click would really cut: over active footage, at
-  /// least a minimum clip length from either edge, clear of the trim handles, with no
+  /// The scissors show only where a click would really cut: see `cutTime`, plus no
   /// drag in flight and Option not held.
-  private func isCutArmed(at contentX: CGFloat) -> Bool {
-    guard drag == nil,
-          !NSEvent.modifierFlags.contains(.option),
-          !isOverTrimHandle(contentX)
-    else { return false }
-    return state.canSplit(atTimeline: seconds(at: contentX))
+  private func isCutArmed(at location: CGPoint) -> Bool {
+    guard drag == nil, !NSEvent.modifierFlags.contains(.option) else { return false }
+    return Self.cutTime(at: location, timelineWidth: timelineWidth, state: state) != nil
   }
 
-  /// Mirrors the trim handle overlays: only the selected clip has them, each reaching
-  /// `handleWidth + handleReach` inward from its active edge.
-  private func isOverTrimHandle(_ contentX: CGFloat) -> Bool {
+  /// Where a plain click at `location` (strip coordinates) would cut, or nil when it
+  /// would only select and seek: over trimmed-out footage, within
+  /// `TimelineClip.minDuration` of a clip edge, or on the selected piece's trim
+  /// handles or delete chip.
+  ///
+  /// Hover and click both ask this, against the selection as it stood before the
+  /// press. The click must not depend on a hover event having armed the scissors
+  /// first: macOS does not always deliver one (a click without moving after the
+  /// window activates or after the previous cut), and the click then only seeked.
+  static func cutTime(at location: CGPoint, timelineWidth: CGFloat, state: VideoEditorState) -> TimeInterval? {
+    let geometry = Geometry(timelineWidth: timelineWidth, timelineDuration: CMTimeGetSeconds(state.timelineDuration))
+    guard !isOverSelectedClipControls(location, geometry: geometry, state: state) else { return nil }
+    let time = geometry.seconds(at: location.x)
+    return state.canSplit(atTimeline: time) ? time : nil
+  }
+
+  /// Mirrors the selected piece's overlays: trim handles reaching
+  /// `handleWidth + handleReach` inward from each active edge, and the delete chip.
+  private static func isOverSelectedClipControls(
+    _ location: CGPoint,
+    geometry: Geometry,
+    state: VideoEditorState
+  ) -> Bool {
     guard let id = state.selectedClipId,
           let placement = state.placements.first(where: { $0.clip.id == id })
     else { return false }
 
-    let width = max(6, x(for: placement.end) - x(for: placement.start) - Self.clipGap)
-    let blockStart = x(for: placement.start) + Self.clipGap / 2
-    let reach = Self.handleWidth + Self.handleReach
-    let leadingEdge = blockStart + activeLeadingOffset(for: placement.clip, width: width)
-    let trailingEdge = blockStart + activeTrailingOffset(for: placement.clip, width: width)
-    return (leadingEdge ... leadingEdge + reach).contains(contentX)
-      || (trailingEdge - reach ... trailingEdge).contains(contentX)
+    let block = geometry.block(for: placement)
+    let reach = handleWidth + handleReach
+    let leadingEdge = block.start + activeLeadingOffset(for: placement.clip, width: block.width)
+    let trailingEdge = block.start + activeTrailingOffset(for: placement.clip, width: block.width)
+    if (leadingEdge ... leadingEdge + reach).contains(location.x)
+      || (trailingEdge - reach ... trailingEdge).contains(location.x) {
+      return true
+    }
+
+    guard let chipX = deleteChipX(for: placement.clip, width: block.width, clipCount: state.clips.count) else {
+      return false
+    }
+    let chip = CGRect(
+      x: block.start + chipX,
+      y: deleteChipInset,
+      width: deleteChipSize,
+      height: deleteChipSize
+    ).insetBy(dx: -2, dy: -2)
+    return chip.contains(location)
   }
 
   /// A plain click: cut where the scissors are, otherwise select-and-seek. The armed
-  /// state is the one the pointer showed before the press, so the trim handles that
-  /// appear when the press selects a clip cannot swallow the cut.
+  /// state is decided at the press, before the press selects anything, so the trim
+  /// handles that appear on a newly selected clip cannot swallow the cut.
   private func handleClick(at contentX: CGFloat, wasArmed: Bool) {
     let time = seconds(at: contentX)
     if wasArmed, !NSEvent.modifierFlags.contains(.option), state.split(atTimeline: time) {
@@ -516,10 +620,13 @@ struct VideoEditorClipStripView: View, Equatable {
     DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.coordinateSpace))
       .onChanged { value in
         if drag == nil {
+          // Decided from the press itself, not from whether a hover event armed the
+          // line beforehand.
+          let armed = isCutArmed(at: value.startLocation)
           drag = DragSession(
             clipId: placement.clip.id,
             fromIndex: placement.index,
-            wasCutArmed: cutHoverX != nil,
+            wasCutArmed: armed,
             targetIndex: placement.index
           )
           cutHoverX = nil
@@ -549,6 +656,8 @@ struct VideoEditorClipStripView: View, Equatable {
       }
       .onEnded { value in
         defer { drag = nil }
+        // A release-only click is judged against the selection before it changes.
+        let releaseArmed = drag == nil && isCutArmed(at: value.location)
         // A click on macOS can finish a zero-distance drag without giving the
         // gesture an `onChanged` callback. Selection must therefore also happen
         // on release; otherwise the click still seeks but leaves the old clip's
@@ -558,7 +667,7 @@ struct VideoEditorClipStripView: View, Equatable {
         guard let session = drag, session.clipId == placement.clip.id, !session.isTrimming else {
           // No session means this was a plain click that only produced `onEnded`.
           guard drag == nil else { return }
-          handleClick(at: value.location.x, wasArmed: cutHoverX != nil)
+          handleClick(at: value.location.x, wasArmed: releaseArmed)
           return
         }
 
@@ -597,6 +706,20 @@ struct VideoEditorClipStripView: View, Equatable {
       Label(L10n.VideoEditor.splitAtPlayhead, systemImage: "scissors")
     }
     .disabled(!state.canSplitAtPlayhead)
+
+    Button {
+      state.deleteBeforePlayhead()
+    } label: {
+      Label(L10n.VideoEditor.deleteBeforePlayhead, systemImage: "arrow.left.to.line")
+    }
+    .disabled(!state.canDeleteBeforePlayhead)
+
+    Button {
+      state.deleteAfterPlayhead()
+    } label: {
+      Label(L10n.VideoEditor.deleteAfterPlayhead, systemImage: "arrow.right.to.line")
+    }
+    .disabled(!state.canDeleteAfterPlayhead)
 
     Divider()
 
