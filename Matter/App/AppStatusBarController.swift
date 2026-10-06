@@ -20,6 +20,9 @@ final class AppStatusBarController: ObservableObject {
   private var statusItem: NSStatusItem?
   private var cancellables = Set<AnyCancellable>()
   private let recorder = ScreenRecordingManager.shared
+  private let audioActivity = AudioRecordingActivity.shared
+  /// Ticks the menu bar time while an audio-only recording runs.
+  private var audioElapsedTimer: Timer?
   private let menuBarCustomizationStore = MenuBarCustomizationStore.shared
   private let menuBarIconRenderer = MenuBarIconRenderer.shared
   private var cachedIdleStatusImage: NSImage?
@@ -213,6 +216,26 @@ final class AppStatusBarController: ObservableObject {
     RecordingToolbarPreferences.showTimeOnMenuBar()
   }
 
+  /// Screen recording is running (or paused).
+  private var isScreenRecording: Bool {
+    recorder.state == .recording || recorder.state == .paused
+  }
+
+  /// Something is being recorded: the screen, or audio such as meeting notes.
+  /// Either one turns the menu bar item into the red REC badge.
+  private var isShowingRecording: Bool {
+    isScreenRecording || audioActivity.current != nil
+  }
+
+  /// The state and time the menu bar shows: the screen recorder's, else the
+  /// audio recording's.
+  private var displayedRecording: (state: RecordingState, duration: String) {
+    if !isScreenRecording, audioActivity.current != nil {
+      return (.recording, audioActivity.formattedDuration)
+    }
+    return (recorder.state, recorder.formattedDuration)
+  }
+
   /// True while the menu bar item acts as the direct stop control
   /// (recording/paused AND the hover bar is hidden).
   private var isMenuBarActingAsStopControl: Bool {
@@ -234,6 +257,21 @@ final class AppStatusBarController: ObservableObject {
       .receive(on: RunLoop.main)
       .sink { [weak self] _ in
         self?.renderStatusItem()
+      }
+      .store(in: &cancellables)
+
+    audioActivity.$current
+      .receive(on: RunLoop.main)
+      .sink { [weak self] recording in
+        guard let self else { return }
+        audioElapsedTimer?.invalidate()
+        audioElapsedTimer = nil
+        if recording != nil {
+          audioElapsedTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.renderStatusItem() }
+          }
+        }
+        renderStatusItem()
       }
       .store(in: &cancellables)
 
@@ -264,14 +302,15 @@ final class AppStatusBarController: ObservableObject {
     guard let button = statusItem?.button else { return }
     // While recording, the mark turns into the red REC badge (it is also the stop
     // control when the hover bar is hidden: a click stops, as with ⌘⇧5).
-    let recording = recorder.state == .recording || recorder.state == .paused
-    animateRecordingMorph(to: recording ? 1 : 0)
+    // Audio recordings (meeting notes) show the same badge.
+    animateRecordingMorph(to: isShowingRecording ? 1 : 0)
     button.image = recordingMorph > 0
       ? menuBarIconRenderer.recordingBadge(progress: recordingMorph, paused: recorder.state == .paused)
       : idleStatusImage
     button.contentTintColor = nil
-    button.attributedTitle = statusItemAttributedTitle(for: recorder.state)
-    button.toolTip = statusItemTooltip(for: recorder.state)
+    let shown = displayedRecording
+    button.attributedTitle = statusItemAttributedTitle(for: shown.state, duration: shown.duration)
+    button.toolTip = statusItemTooltip(for: shown.state, duration: shown.duration)
   }
 
   /// Pure decision for the menu bar title text. Empty when the time display is off or there is
@@ -292,10 +331,10 @@ final class AppStatusBarController: ObservableObject {
     }
   }
 
-  private func statusItemAttributedTitle(for state: RecordingState) -> NSAttributedString {
+  private func statusItemAttributedTitle(for state: RecordingState, duration: String) -> NSAttributedString {
     let title = Self.menuBarTitleString(
       for: state,
-      duration: recorder.formattedDuration,
+      duration: duration,
       showTime: showsRecordingTimeOnMenuBar
     )
 
@@ -318,16 +357,16 @@ final class AppStatusBarController: ObservableObject {
     )
   }
 
-  private func statusItemTooltip(for state: RecordingState) -> String {
+  private func statusItemTooltip(for state: RecordingState, duration: String) -> String {
     // When the menu bar is the stop control, tell the user a click stops the recording.
     if isMenuBarActingAsStopControl {
       return L10n.RecordingToolbar.clickToStop(recorder.formattedDuration)
     }
     switch state {
     case .recording:
-      return "\(L10n.RecordingToolbar.recordingInProgress) (\(recorder.formattedDuration))"
+      return "\(L10n.RecordingToolbar.recordingInProgress) (\(duration))"
     case .paused:
-      return "\(L10n.RecordingToolbar.recordingPaused) (\(recorder.formattedDuration))"
+      return "\(L10n.RecordingToolbar.recordingPaused) (\(duration))"
     case .preparing:
       return "Matter"
     case .stopping:
@@ -364,7 +403,7 @@ final class AppStatusBarController: ObservableObject {
     recordingMorphTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] timer in
       MainActor.assumeIsolated {
         guard let self else { timer.invalidate(); return }
-        let goal: CGFloat = (self.recorder.state == .recording || self.recorder.state == .paused) ? 1 : 0
+        let goal: CGFloat = self.isShowingRecording ? 1 : 0
         let step: CGFloat = 1.0 / (30 * 0.7)
         self.recordingMorph = goal > self.recordingMorph
           ? min(goal, self.recordingMorph + step) : max(goal, self.recordingMorph - step)
@@ -414,6 +453,16 @@ final class AppStatusBarController: ObservableObject {
       pauseResumeItem.isEnabled = recorder.state == .recording || recorder.state == .paused
       menu?.addItem(pauseResumeItem)
 
+      menu?.addItem(NSMenuItem.separator())
+    } else if audioActivity.current != nil {
+      let stopItem = NSMenuItem(
+        title: L10n.Menu.stopRecording(audioActivity.formattedDuration),
+        action: #selector(stopAudioRecordingAction),
+        keyEquivalent: ""
+      )
+      stopItem.target = self
+      stopItem.image = NSImage(systemSymbolName: "stop.fill", accessibilityDescription: nil)
+      menu?.addItem(stopItem)
       menu?.addItem(NSMenuItem.separator())
     }
 
@@ -804,6 +853,11 @@ final class AppStatusBarController: ObservableObject {
   @objc private func stopRecordingAction() {
     logMenuAction("stopRecording", context: ["state": "\(recorder.state)"])
     stopRecording()
+  }
+
+  @objc private func stopAudioRecordingAction() {
+    logMenuAction("stopAudioRecording")
+    audioActivity.current?.stop()
   }
 
   @objc private func togglePauseRecordingAction() {

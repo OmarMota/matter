@@ -52,7 +52,7 @@ enum QuickAccessSound {
     }
   }
 
-  /// Volume level for this sound (0.0 - 1.0)
+  /// Volume level for this sound (0.0 - 1.0), before Settings › Sound scales it
   private var volume: Float {
     switch self {
     case .appear:

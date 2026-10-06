@@ -463,13 +463,17 @@ final class CameraStudioState: ObservableObject {
     }
     let take = CameraStudioTake(id: takeID, file: "footage/\(url.lastPathComponent)", duration: 0, createdAt: Date())
     recordingTake = (section.id, take, url)
-    phase = .recording(since: Date())
+    let since = Date()
+    phase = .recording(since: since)
+    // The menu bar shows REC while the camera and mic are recording.
+    AudioRecordingActivity.shared.begin(at: since) { [weak self] in self?.stopRecording() }
     startScrolling()
   }
 
   func stopRecording() {
     guard case .recording = phase, let pending = recordingTake else { return }
     phase = .saving
+    AudioRecordingActivity.shared.end()
     stopScrolling()
     capture.stopRecording { [weak self] duration in
       Task { @MainActor in
@@ -497,6 +501,7 @@ final class CameraStudioState: ObservableObject {
     stopScrolling()
     if case .recording = phase {
       phase = .saving
+      AudioRecordingActivity.shared.end()
       capture.stopRecording(cancel: true) { [weak self] _ in
         Task { @MainActor in self?.phase = .idle; self?.recordingTake = nil }
       }

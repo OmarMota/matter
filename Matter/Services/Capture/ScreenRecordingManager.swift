@@ -1175,7 +1175,7 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     }
     pausedDuration += Date().timeIntervalSince(pauseStart)
     pauseStartTime = nil
-    MatterSound.recordResume.play()
+    keepCueOutOfMicrophone(SoundManager.playTimed(.recordResume))
 
     // Set accumulated pause offset in CoreMedia time before resuming capture
     let offset = CMTime(seconds: pausedDuration, preferredTimescale: 1_000_000)
@@ -1188,6 +1188,20 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
     DiagnosticLogger.shared.log(.info, .recording, "Recording resumed", context: [
       "pauseOffsetSeconds": String(format: "%.3f", pausedDuration)
     ])
+  }
+
+  /// Play the record-start sound once capture is running. System audio already
+  /// excludes Matter's own process; the mic would still hear it from the speakers.
+  func playStartSound() {
+    keepCueOutOfMicrophone(SoundManager.playRecordingStarted())
+  }
+
+  /// Drop mic samples while a cue sound of `duration` plays, plus a short tail
+  /// for output latency and room echo.
+  private func keepCueOutOfMicrophone(_ duration: TimeInterval) {
+    guard captureMicrophone, duration > 0 else { return }
+    let now = CMClockGetTime(CMClockGetHostTimeClock())
+    session.muteMicrophone(until: CMTimeAdd(now, CMTime(seconds: duration + 0.15, preferredTimescale: 1_000_000)))
   }
 
   /// Toggle pause/resume

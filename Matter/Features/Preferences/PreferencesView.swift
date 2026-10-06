@@ -75,6 +75,8 @@ struct PreferencesView: View {
       switch navigationState.selectedTab {
       case .general:
         LazyView(GeneralSettingsView())
+      case .sound:
+        LazyView(SoundSettingsView())
       case .menuBar:
         LazyView(MenuBarSettingsView())
       case .capture:

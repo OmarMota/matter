@@ -20,6 +20,7 @@ enum PreferencesKeys {
 
   // General
   static let playSounds = "playSounds"
+  static let soundVolume = "soundVolume"
   static let urlSchemeEnabled = "urlSchemeEnabled"
   static let showMenuBarIcon = "showMenuBarIcon"
   static let exportLocation = "exportLocation"

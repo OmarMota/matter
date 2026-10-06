@@ -5,7 +5,8 @@
 //  Matter's own sounds, one per event. Each plays the user's recording from
 //  Sound Studio when there is one (Application Support/Matter/Sounds/
 //  <event>.wav), otherwise the built-in sound rendered by
-//  tools/sounds/make_matter_sounds.py. All of them obey "Play sounds".
+//  tools/sounds/make_matter_sounds.py. All of them obey "Play sounds" and
+//  the volume in Settings › Sound.
 //
 
 import AppKit
@@ -95,6 +96,16 @@ nonisolated enum MatterSound: String, CaseIterable, Identifiable, Sendable {
     UserDefaults.standard.object(forKey: PreferencesKeys.playSounds) as? Bool ?? true
   }
 
+  /// Settings › Sound volume when the user never moved it: well under
+  /// full, the sounds are there to confirm, not to announce.
+  static let defaultVolume = 0.45
+
+  /// The volume every Matter sound is scaled by (0 is silent).
+  static var volume: Float {
+    let stored = UserDefaults.standard.object(forKey: PreferencesKeys.soundVolume) as? Double ?? defaultVolume
+    return Float(min(1, max(0, stored)))
+  }
+
   private static let cache = NSCache<NSString, NSSound>()
 
   /// Plays the event's sound (custom first), unless sounds are off, or
@@ -104,9 +115,11 @@ nonisolated enum MatterSound: String, CaseIterable, Identifiable, Sendable {
     preview(volume: volume)
   }
 
-  /// Plays it regardless of the "Play sounds" setting (for previews).
+  /// Plays it regardless of the "Play sounds" setting (for previews), still
+  /// scaled by the Settings volume.
   func preview(volume: Float = 1) {
-    guard let url = hasCustom ? customURL : bundledURL else { return }
+    let level = volume * Self.volume
+    guard level > 0, let url = hasCustom ? customURL : bundledURL else { return }
     let stamp = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)?.timeIntervalSince1970 ?? 0
     let key = "\(url.path)#\(stamp)" as NSString
     let template = Self.cache.object(forKey: key) ?? {
@@ -115,7 +128,7 @@ nonisolated enum MatterSound: String, CaseIterable, Identifiable, Sendable {
       return sound
     }()
     guard let sound = template?.copy() as? NSSound else { return }
-    sound.volume = volume
+    sound.volume = min(1, level)
     sound.play()
   }
 

@@ -10,6 +10,7 @@ import Foundation
 
 enum PreferencesTab: String, CaseIterable, Identifiable, Hashable {
   case general
+  case sound
   case menuBar
   case capture
   case annotate
@@ -36,6 +37,8 @@ enum PreferencesTab: String, CaseIterable, Identifiable, Hashable {
     switch self {
     case .general:
       return L10n.Preferences.generalTab
+    case .sound:
+      return L10n.PreferencesSound.tab
     case .menuBar:
       return L10n.Preferences.menuBarTab
     case .capture:
@@ -61,6 +64,8 @@ enum PreferencesTab: String, CaseIterable, Identifiable, Hashable {
     switch self {
     case .general:
       return "gearshape"
+    case .sound:
+      return "speaker.wave.2"
     case .menuBar:
       return "menubar.rectangle"
     case .capture:
@@ -84,7 +89,7 @@ enum PreferencesTab: String, CaseIterable, Identifiable, Hashable {
 
   /// The sidebar's running order in 4 unlabelled groups separated by natural whitespace (Ruru & macOS System Settings style).
   static let groups: [[PreferencesTab]] = [
-    [.general, .menuBar, .quickAccess, .history],
+    [.general, .sound, .menuBar, .quickAccess, .history],
     [.capture, .annotate],
     [.shortcuts, .permissions, .advanced],
     [.about],

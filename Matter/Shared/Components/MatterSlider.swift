@@ -19,9 +19,10 @@ struct MatterSlider: View {
   var step: Double = 1
   var format: (Double) -> String = { String(Int($0.rounded())) }
   var height: CGFloat = 40
+  /// Chalk on Matter's black windows; `.primary` where the window follows the system.
+  var ink = Color(red: 0.957, green: 0.973, blue: 0.914)
 
   @FocusState private var focused: Bool
-  private let ink = Color(red: 0.957, green: 0.973, blue: 0.914) // chalk
 
   private var fraction: CGFloat {
     CGFloat((value - range.lowerBound) / (range.upperBound - range.lowerBound)).clamped(to: 0...1)

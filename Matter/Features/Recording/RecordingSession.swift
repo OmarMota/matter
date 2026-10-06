@@ -35,6 +35,7 @@ nonisolated final class RecordingSession: @unchecked Sendable {
   private var _isCapturing = false
   private var _firstTimestamp: CMTime?  // Track first video timestamp for timeline alignment
   private var _pauseOffsetAccumulator: CMTime = .zero
+  private var _microphoneMutedUntil: CMTime = .invalid  // Host time; keeps Matter's own cue sounds out of the mic
   private var _onFirstVideoFrame: (() -> Void)?
   private var _videoFramesReceived = 0
   private var _videoFramesAppended = 0
@@ -128,6 +129,14 @@ nonisolated final class RecordingSession: @unchecked Sendable {
   func setAccumulatedPauseOffset(_ offset: CMTime) {
     lock.withLock {
       _pauseOffsetAccumulator = offset
+    }
+  }
+
+  /// Drop microphone samples captured before `hostTime` (host clock, same as the
+  /// capture timestamps). Used while Matter's start/resume sound plays.
+  func muteMicrophone(until hostTime: CMTime) {
+    lock.withLock {
+      _microphoneMutedUntil = hostTime
     }
   }
 
@@ -322,15 +331,17 @@ nonisolated final class RecordingSession: @unchecked Sendable {
     guard timestamp.isValid else { return }
     logAudioSampleFormatIfNeeded(sampleBuffer, role: .microphone)
 
-    let (writer, microphoneInput, firstTs, offset): (AVAssetWriter?, AVAssetWriterInput?, CMTime?, CMTime) = lock.withLock {
+    let (writer, microphoneInput, firstTs, offset, mutedUntil): (AVAssetWriter?, AVAssetWriterInput?, CMTime?, CMTime, CMTime) = lock.withLock {
       guard _isCapturing, let writer = _assetWriter, writer.status == .writing else {
-        return (nil, nil, nil, .zero)
+        return (nil, nil, nil, .zero, .invalid)
       }
-      return (writer, _microphoneInput, _firstTimestamp, _pauseOffsetAccumulator)
+      return (writer, _microphoneInput, _firstTimestamp, _pauseOffsetAccumulator, _microphoneMutedUntil)
     }
 
     guard let writer = writer, writer.status == .writing else { return }
     guard let microphoneInput = microphoneInput else { return }
+    // Skip mic audio while Matter's own cue sound is playing
+    if mutedUntil.isValid, CMTimeCompare(timestamp, mutedUntil) < 0 { return }
     // Skip mic audio until video has started the session
     guard let firstTs = firstTs else { return }
 
@@ -417,6 +428,7 @@ nonisolated final class RecordingSession: @unchecked Sendable {
       _isCapturing = false
       _firstTimestamp = nil
       _pauseOffsetAccumulator = .zero
+      _microphoneMutedUntil = .invalid
       _onFirstVideoFrame = nil
       _videoFramesReceived = 0
       _videoFramesAppended = 0

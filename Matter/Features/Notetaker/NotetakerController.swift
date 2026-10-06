@@ -96,10 +96,16 @@ final class NotetakerController {
       return
     }
 
+    // The start sound plays first and the mic writes nothing until it has
+    // finished, so the notes never open with Matter's own chime.
+    let quietUntil = Date().addingTimeInterval(SoundManager.playTimed(.notesStart) + 0.15)
     let recorder = DictationAudioRecorder()
     recorder.keepsSamples = false
     let micWriter = self.micWriter
-    recorder.onSamples = { micWriter?.append($0) }
+    recorder.onSamples = { samples in
+      guard Date() >= quietUntil else { return }
+      micWriter?.append(samples)
+    }
     do {
       try recorder.start()
     } catch {
@@ -127,13 +133,14 @@ final class NotetakerController {
     ))
     hud.model.meetingStartedAt = startedAt
     hud.restingPhase = .meeting
-    MatterSound.notesStart.play()
+    AudioRecordingActivity.shared.begin(at: startedAt) { [weak self] in self?.stop() }
     if DictationRefiner.isAvailable { DictationRefiner.prewarm() }
   }
 
   func stop() {
     guard let id = activeMeetingID else { return }
     activeMeetingID = nil
+    AudioRecordingActivity.shared.end()
     let endedAt = Date()
     _ = mic?.stop()
     mic = nil
