@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu Bar Panel</title>
+<link rel="icon" href="mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Doto:wght@500..900&family=Instrument+Sans:wght@400;500&family=Geist+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="brand.css">
+<style>
+  /* The status item opens a panel instead of a system menu: big tiles,
+     icons drawn in dots, hard edges, black and chalk; red only while
+     recording. Dot-matrix type (Doto) for the tiles that matter most. */
+  header.top { display: flex; align-items: center; gap: 14px; padding: 14px var(--gutter); border-bottom: 1px solid var(--hairline); }
+  header.top svg { width: 30px; fill: var(--chalk); }
+  header.top b { font-weight: 500; font-size: 14px; }
+  header.top nav { margin-left: auto; display: flex; gap: 6px; }
+  header.top nav a { font-size: 13px; color: var(--ink-50); text-decoration: none; padding: 6px 10px; }
+  .intro { padding: 56px 0 8px; }
+  .intro h1 { margin: 0; font-size: clamp(44px, 6vw, 84px); }
+  .intro p { color: var(--ink-60); max-width: 42rem; margin: 16px 0 0; font-size: 16px; }
+
+  .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gutter); padding: 40px 0 120px; }
+  @media (max-width: 1250px) { .board { grid-template-columns: 1fr; justify-items: center; } }
+  .proposal { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 440px; }
+  .proposal h2 { margin: 0; font-weight: 500; font-size: 20px; letter-spacing: -0.015em; }
+  .proposal .tag { font-family: var(--mono); font-size: 11px; color: var(--ink-40); }
+  .proposal ul { margin: 0; padding-left: 18px; color: var(--ink-60); font-size: 13.5px; }
+  .proposal li { margin: 3px 0; }
+
+  .desk { position: relative; border: 1px solid var(--hairline); background: radial-gradient(120% 80% at 30% 0%, #2c3a4c 0%, #10151b 60%, #07090b 100%); padding: 0 0 28px; }
+  .bar { height: 26px; display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding: 0 12px; background: rgba(20,20,22,.55); font: 500 12.5px -apple-system, var(--sans); color: rgba(255,255,255,.9); }
+  .bar .sel { background: rgba(255,255,255,.2); padding: 3px 6px; display: flex; }
+  .bar .sel svg { width: 24px; height: 12px; fill: #fff; }
+  .bar .rec { background: #ff453a; padding: 3px 6px; font: 900 9.5px/1 -apple-system, var(--sans); letter-spacing: .04em; color: #fff; }
+
+  /* The panel */
+  .panel { width: 372px; margin: 8px 12px 0 auto; background: rgba(8,8,9,.92); border: 1px solid rgba(244,248,233,.12);
+    box-shadow: 0 24px 60px rgba(0,0,0,.6); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); padding: 10px; color: var(--chalk); }
+  .p-head { display: flex; align-items: center; gap: 10px; padding: 4px 4px 10px; }
+  .p-head svg.m { width: 30px; height: 15px; fill: var(--chalk); }
+  .p-head b { font: 800 15px/1 "Archivo", var(--sans); font-stretch: 112%; letter-spacing: .02em; }
+  .p-head .meter { margin-left: auto; display: flex; align-items: center; gap: 8px; font: 400 11px var(--mono); color: var(--ink-50); }
+  .dots-bar { display: flex; gap: 2px; }
+  .dots-bar i { width: 3px; height: 3px; background: rgba(244,248,233,.18); }
+  .dots-bar i.on { background: var(--chalk); }
+
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .tile { position: relative; background: rgba(244,248,233,.045); border: 1px solid rgba(244,248,233,.08); padding: 10px; min-height: 84px;
+    display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; transition: background-color 120ms; }
+  .tile:hover { background: rgba(244,248,233,.1); }
+  .tile .lbl { font: 500 12px/1.2 var(--sans); color: var(--ink-80); }
+  .tile .key { position: absolute; top: 10px; right: 10px; font: 400 10.5px var(--mono); color: var(--ink-40); }
+  .tile.big { grid-column: span 2; grid-row: span 2; background: var(--chalk); color: #000; border-color: transparent; }
+  .tile.big:hover { background: #fff; }
+  .tile.big .lbl { color: #000; }
+  .tile.big .key { color: rgba(0,0,0,.5); }
+  .tile.big .doto { font: 900 30px/0.95 "Doto", var(--mono); letter-spacing: .02em; }
+  .tile.wide { grid-column: span 2; }
+  .tile.rec { grid-column: span 2; grid-row: span 2; background: #ff453a; color: #fff; border-color: transparent; }
+  .tile.rec .lbl, .tile.rec .key { color: rgba(255,255,255,.85); }
+  .tile.rec .lbl { max-width: 58%; }
+  .tile.rec .doto { font: 900 30px/0.95 "Doto", var(--mono); }
+  .section { margin: 12px 4px 6px; font: 400 10px var(--mono); letter-spacing: .1em; color: var(--ink-40); }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .grid3 .tile { min-height: 70px; }
+  .row-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .rbtn { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px; background: rgba(244,248,233,.045); border: 1px solid rgba(244,248,233,.08); font: 500 12px var(--sans); color: var(--ink-80); cursor: pointer; }
+  .rbtn:hover { background: rgba(244,248,233,.1); }
+  .rbtn .key { margin-left: auto; font: 400 10px var(--mono); color: var(--ink-40); }
+  .p-foot { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(244,248,233,.08); }
+  .p-foot .ibtn { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid rgba(244,248,233,.08); background: transparent; cursor: pointer; }
+  .p-foot .ibtn:hover { background: rgba(244,248,233,.1); }
+  .p-foot span { margin-left: auto; font: 400 10.5px var(--mono); color: var(--ink-40); }
+
+  /* Dot icons: each "on" cell of a 9 × 9 grid is a dot. */
+  .di { display: block; }
+  .di circle { fill: currentColor; transition: opacity 120ms; }
+  .di circle.off { opacity: .14; }
+  .tile:hover .di circle.on, .rbtn:hover .di circle.on, .lrow:hover .di circle.on { animation: dot-in 360ms ease-out both; animation-delay: calc(var(--i) * 6ms); }
+  @keyframes dot-in { from { opacity: .2; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .di circle { animation: none !important; } }
+
+  /* Recording state */
+  .ring { position: absolute; right: 12px; bottom: 12px; }
+  .rec-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .rec-actions .rbtn.stop { background: var(--chalk); color: #000; border-color: transparent; }
+
+  /* List variant */
+  .lrow { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 10px; cursor: pointer; border: 1px solid transparent; }
+  .lrow:hover { background: rgba(244,248,233,.08); border-color: rgba(244,248,233,.08); }
+  .lrow .lbl { font: 500 13px var(--sans); color: var(--ink-80); }
+  .lrow .key { margin-left: auto; font: 400 11px var(--mono); color: var(--ink-40); }
+  .lrow.primary { background: var(--chalk); color: #000; }
+  .lrow.primary .lbl { color: #000; font-weight: 600; }
+  .lrow.primary .key { color: rgba(0,0,0,.5); }
+</style>
+</head>
+<body>
+<header class="top">
+  <svg viewBox="0 0 540 270"><path d="M0 0H241L270 95L299 0H540V270H299V231L270 270L241 231V270H0Z"/></svg>
+  <b>Menu bar panel</b>
+  <nav><a href="menu-proposals.html">Menu proposals</a><a href="index.html">Brand study</a></nav>
+</header>
+<main class="wrap">
+  <section class="intro">
+    <h1 class="display">A panel, not a list</h1>
+    <p>The status item opens a panel of big, hard-edged tiles. Every action has an icon drawn in dots, which light up on hover; the line that matters most is set in dot-matrix type. Hover the tiles. The first two are the same panel at rest and while recording; the third keeps a list, just bigger.</p>
+  </section>
+  <div class="board" id="board"></div>
+</main>
+
+<script>
+  // 9 × 9 dot icons: "#" is a dot.
+  const ICONS = {
+    area: ["###...###", "#.......#", "#.......#", ".........", ".........", ".........", "#.......#", "#.......#", "###...###"],
+    markup: [".......##", "......###", ".....###.", "....###..", "...###...", "..###....", ".###.....", "##.......", "#........"],
+    full: ["#########", "#.......#", "#.......#", "#.......#", "#.......#", "#.......#", "#.......#", "#.......#", "#########"],
+    text: ["#########", "#########", "....#....", "....#....", "....#....", "....#....", "....#....", "....#....", "...###..."],
+    more: [".........", ".........", ".........", ".........", "##.##.##.", ".........", ".........", ".........", "........."],
+    rec: ["..#####..", ".#.....#.", "#.......#", "#..###..#", "#..###..#", "#..###..#", "#.......#", ".#.....#.", "..#####.."],
+    app: ["#########", "#########", "#.......#", "#.......#", "#..###..#", "#..###..#", "#.......#", "#.......#", "#########"],
+    browser: ["#########", "#.......#", "#..#....#", "#..##...#", "#..###..#", "#..##...#", "#########", "....#....", "..#####.."],
+    camera: [".........", "######...", "#....#..#", "#....#.##", "#....####", "#....#.##", "#....#..#", "######...", "........."],
+    sound: ["....#....", "....#....", "..#.#.#..", "..#.#.#..", "#.#.#.#.#", "..#.#.#..", "..#.#.#..", "....#....", "....#...."],
+    history: ["..#####..", ".#.....#.", "#...#...#", "#...#...#", "#...###.#", "#.......#", "#.......#", ".#.....#.", "..#####.."],
+    clip: ["..#####..", "#########", "#.......#", "#.#####.#", "#.......#", "#.####..#", "#.......#", "#.......#", "#########"],
+    compress: ["#.......#", ".#.....#.", "..#...#..", ".........", "....#....", ".........", "..#...#..", ".#.....#.", "#.......#"],
+    voice: ["...###...", "..#####..", "..#####..", "..#####..", "..#####..", "#.#####.#", ".#.....#.", "..#####..", "....#...."],
+    settings: ["...#.#...", ".#.###.#.", "..#...#..", "###...###", "..#...#..", "###...###", "..#...#..", ".#.###.#.", "...#.#..."],
+    quit: ["....#....", "..#.#.#..", ".#..#..#.", "#...#...#", "#.......#", "#.......#", ".#.....#.", "..#####..", "........."],
+    keys: [".........", "#########", "#.#.#.#.#", "#########", "#.#.#.#.#", "#########", "#..###..#", "#########", "........."],
+  };
+  function dotIcon(name, size = 18, showOff = false) {
+    const rows = ICONS[name], cell = size / 9, r = cell * 0.36;
+    let out = "", i = 0;
+    rows.forEach((row, y) => [...row].forEach((c, x) => {
+      if (c === "#") out += `<circle class="on" style="--i:${i++}" cx="${(x + .5) * cell}" cy="${(y + .5) * cell}" r="${r}"/>`;
+      else if (showOff) out += `<circle class="off" cx="${(x + .5) * cell}" cy="${(y + .5) * cell}" r="${r * .7}"/>`;
+    }));
+    return `<svg class="di" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">${out}</svg>`;
+  }
+  // A ring of dots, `p` of it lit: the recording clock.
+  function dotRing(p, size = 64, n = 36) {
+    let out = "";
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 - Math.PI / 2, rr = size / 2 - 4;
+      const on = k / n < p;
+      out += `<circle cx="${size / 2 + Math.cos(a) * rr}" cy="${size / 2 + Math.sin(a) * rr}" r="${on ? 1.9 : 1.1}" fill="#fff" opacity="${on ? 1 : .35}"/>`;
+    }
+    return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${out}</svg>`;
+  }
+  const MARK = '<svg class="m" viewBox="0 0 540 270"><path d="M0 0H220L270 95L320 0H540V270H320V231L270 270L220 231V270H0Z"/></svg>';
+  const BARMARK = '<svg viewBox="0 0 540 270"><path d="M0 0H220L270 95L320 0H540V270H320V231L270 270L220 231V270H0Z"/></svg>';
+  const meter = (used = 0.4) => `<span class="dots-bar">${Array.from({ length: 16 }, (_, k) => `<i class="${k / 16 < used ? "on" : ""}"></i>`).join("")}</span>`;
+  const head = `<div class="p-head">${MARK}<b>MATTER</b><span class="meter">${meter(0.38)}449 MB</span></div>`;
+  const tile = (icon, label, key = "", cls = "") => `<div class="tile ${cls}">${key ? `<span class="key">${key}</span>` : ""}${dotIcon(icon, cls.includes("big") ? 34 : 20)}<span class="lbl">${label}</span></div>`;
+  const rbtn = (icon, label, key = "", cls = "") => `<div class="rbtn ${cls}">${dotIcon(icon, 14)}<span>${label}</span>${key ? `<span class="key">${key}</span>` : ""}</div>`;
+  const foot = `<div class="p-foot"><div class="ibtn" title="Keyboard shortcuts">${dotIcon("keys", 14)}</div><div class="ibtn" title="Settings">${dotIcon("settings", 14)}</div><div class="ibtn" title="Quit Matter">${dotIcon("quit", 14)}</div><span>⌘, SETTINGS · ⌘Q QUIT</span></div>`;
+
+  const panelRest = `
+    ${head}
+    <div class="grid4">
+      <div class="tile big"><span class="key">⇧⌘4</span>${dotIcon("area", 34)}<span class="doto">CAPTURE<br>AREA</span></div>
+      ${tile("rec", "Record", "⇧⌘5", "wide")}
+      ${tile("markup", "Markup", "⇧⌘7")}
+      ${tile("full", "Fullscreen", "⇧⌘3")}
+    </div>
+    <div class="grid4" style="margin-top:6px">
+      ${tile("text", "Text", "⇧⌘2")}
+      ${tile("app", "App rec.", "")}
+      ${tile("voice", "Dictate", "ctrl")}
+      ${tile("more", "More", "")}
+    </div>
+    <div class="section">STUDIOS</div>
+    <div class="grid3">${tile("browser", "Browser")}${tile("camera", "Camera")}${tile("sound", "Sound")}</div>
+    <div class="section">LIBRARY</div>
+    <div class="row-btns">${rbtn("history", "History", "⇧⌘H")}${rbtn("clip", "Clipboard", "⌥⌘V")}${rbtn("compress", "Compress")}</div>
+    ${foot}`;
+
+  const panelRec = `
+    ${head}
+    <div class="grid4">
+      <div class="tile rec"><span class="key">02:14</span><span class="doto">REC</span><span class="lbl">Recording the whole screen<br>mic on · system audio on</span>${dotRing(0.37)}</div>
+      ${tile("markup", "Draw", "⇧⌘D")}
+      ${tile("camera", "Camera", "")}
+      <div class="tile wide" style="min-height:84px">${dotIcon("voice", 20)}<span class="lbl">Mic level</span><span class="dots-bar" style="position:absolute;right:10px;bottom:12px">${Array.from({ length: 18 }, (_, k) => `<i class="${k < 11 ? "on" : ""}" style="height:${3 + (k % 5) * 2}px"></i>`).join("")}</span></div>
+    </div>
+    <div class="rec-actions" style="margin-top:6px">${rbtn("rec", "Pause", "⇧⌘␣")}${rbtn("full", "Stop and save", "⇧⌘5", "stop")}</div>
+    <div class="section">WHILE YOU RECORD</div>
+    <div class="row-btns">${rbtn("area", "Capture", "⇧⌘4")}${rbtn("voice", "Note", "ctrl")}${rbtn("clip", "Clipboard", "⌥⌘V")}</div>
+    ${foot}`;
+
+  const lrow = (icon, label, key = "", cls = "") => `<div class="lrow ${cls}">${dotIcon(icon, 18, true)}<span class="lbl">${label}</span>${key ? `<span class="key">${key}</span>` : ""}</div>`;
+  const panelList = `
+    ${head}
+    ${lrow("area", "Capture Area", "⇧⌘4", "primary")}
+    ${lrow("markup", "Capture with Markup", "⇧⌘7")}
+    ${lrow("full", "Fullscreen", "⇧⌘3")}
+    ${lrow("text", "Text from the screen", "⇧⌘2")}
+    ${lrow("more", "More captures", "›")}
+    <div class="section">RECORD</div>
+    ${lrow("rec", "Record Screen", "⇧⌘5")}
+    ${lrow("app", "Record an App", "")}
+    <div class="section">STUDIOS</div>
+    <div class="grid3">${tile("browser", "Browser")}${tile("camera", "Camera")}${tile("sound", "Sound")}</div>
+    <div class="section">LIBRARY</div>
+    <div class="row-btns">${rbtn("history", "History", "⇧⌘H")}${rbtn("clip", "Clipboard", "⌥⌘V")}${rbtn("compress", "Compress")}</div>
+    ${foot}`;
+
+  const P = [
+    { title: "1 · Bento", tag: "recommended", bar: `<span class="sel">${BARMARK}</span>`, html: panelRest,
+      notes: ["Capture Area is the big chalk tile: one click from the menu bar, its shortcut in the corner.", "The next five actions are tiles; the rest sit behind More.", "Studios are three square tiles; History, Clipboard and Compress a row of buttons.", "Storage as a dot meter in the header; settings and quit as small icons at the foot."] },
+    { title: "2 · Bento, while recording", tag: "same panel, recording", bar: `<span class="sel rec">REC</span>`, html: panelRec,
+      notes: ["The big tile turns into the red REC block: time, what is being recorded, a ring of dots filling with the minutes.", "Draw, camera and a live mic meter next to it.", "Pause and Stop are the two buttons you need; Stop is the chalk one.", "Things worth doing mid-recording stay at hand."] },
+    { title: "3 · A bigger list", tag: "closest to today", bar: `<span class="sel">${BARMARK}</span>`, html: panelList,
+      notes: ["Rows twice as tall as a system menu, each with its dot icon on a faint grid.", "Capture Area as the chalk row; studios and library as tiles and buttons.", "Calmer than the bento, still clearly Matter."] },
+  ];
+  document.getElementById("board").innerHTML = P.map(p => `
+    <section class="proposal">
+      <div><span class="tag">${p.tag.toUpperCase()}</span><h2>${p.title}</h2></div>
+      <ul>${p.notes.map(n => `<li>${n}</li>`).join("")}</ul>
+      <div class="desk"><div class="bar"><span>⌁</span>${p.bar}<span>Tue 6 Oct 11:04</span></div><div class="panel">${p.html}</div></div>
+    </section>`).join("");
+</script>
+</body>
+</html>
