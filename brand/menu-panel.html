@@ -37,7 +37,7 @@
   .bar .rec { background: #ff453a; padding: 3px 6px; font: 900 9.5px/1 -apple-system, var(--sans); letter-spacing: .04em; color: #fff; }
 
   /* The panel */
-  .panel { width: 372px; margin: 8px 12px 0 auto; background: rgba(8,8,9,.92); border: 1px solid rgba(244,248,233,.12);
+  .panel { width: min(372px, calc(100% - 24px)); margin: 8px 12px 0 auto; background: rgba(8,8,9,.92); border: 1px solid rgba(244,248,233,.12);
     box-shadow: 0 24px 60px rgba(0,0,0,.6); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); padding: 10px; color: var(--chalk); }
   .p-head { display: flex; align-items: center; gap: 10px; padding: 4px 4px 10px; }
   .p-head svg.m { width: 30px; height: 15px; fill: var(--chalk); }
@@ -52,11 +52,11 @@
     display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; transition: background-color 120ms; }
   .tile:hover { background: rgba(244,248,233,.1); }
   .tile .lbl { font: 500 12px/1.2 var(--sans); color: var(--ink-80); }
-  .tile .key { position: absolute; top: 10px; right: 10px; font: 400 10.5px var(--mono); color: var(--ink-40); }
+  .tile .key { position: absolute; top: 8px; right: 8px; font: 400 10px var(--mono); color: var(--ink-50); }
   .tile.big { grid-column: span 2; grid-row: span 2; background: var(--chalk); color: #000; border-color: transparent; }
   .tile.big:hover { background: #fff; }
   .tile.big .lbl { color: #000; }
-  .tile.big .key { color: rgba(0,0,0,.5); }
+  .tile.big .key { color: rgba(0,0,0,.6); }
   .tile.big .doto { font: 900 30px/0.95 "Doto", var(--mono); letter-spacing: .02em; }
   .tile.wide { grid-column: span 2; }
   .tile.rec { grid-column: span 2; grid-row: span 2; background: #ff453a; color: #fff; border-color: transparent; }
@@ -69,11 +69,11 @@
   .row-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .rbtn { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px; background: rgba(244,248,233,.045); border: 1px solid rgba(244,248,233,.08); font: 500 12px var(--sans); color: var(--ink-80); cursor: pointer; }
   .rbtn:hover { background: rgba(244,248,233,.1); }
-  .rbtn .key { margin-left: auto; font: 400 10px var(--mono); color: var(--ink-40); }
+  .rbtn .key { margin-left: auto; font: 400 9.5px var(--mono); color: var(--ink-50); }
   .p-foot { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(244,248,233,.08); }
   .p-foot .ibtn { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid rgba(244,248,233,.08); background: transparent; cursor: pointer; }
   .p-foot .ibtn:hover { background: rgba(244,248,233,.1); }
-  .p-foot span { margin-left: auto; font: 400 10.5px var(--mono); color: var(--ink-40); }
+  .p-foot > span { margin-left: auto; font: 400 10px var(--mono); color: var(--ink-40); display: flex; align-items: center; gap: 6px; }
 
   /* Dot icons: each "on" cell of a 9 × 9 grid is a dot. */
   .di { display: block; }
@@ -96,6 +96,127 @@
   .lrow.primary { background: var(--chalk); color: #000; }
   .lrow.primary .lbl { color: #000; font-weight: 600; }
   .lrow.primary .key { color: rgba(0,0,0,.5); }
+
+  /* Before / after: today's system list next to the panel. The list is drawn
+     as macOS draws it (rounded, vibrant): the system's chrome, not Matter's. */
+  .ba { padding: 0 0 140px; border-top: 1px solid var(--hairline); }
+  .ba h2 { margin: 56px 0 10px; font: 600 clamp(26px, 3vw, 40px)/1.04 var(--display); font-stretch: 115%; letter-spacing: -0.012em; }
+  .ba > p { color: var(--ink-60); max-width: 42rem; margin: 0 0 28px; font-size: 15px; }
+  .ba-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gutter); align-items: start; }
+  @media (max-width: 980px) { .ba-grid { grid-template-columns: 1fr; } }
+  .ba-col { display: grid; gap: 12px; min-width: 0; }
+  .ba-col .tag { display: flex; align-items: baseline; gap: 12px; }
+  .ba-col .tag b { font: 600 22px/1 var(--display); font-stretch: 118%; text-transform: uppercase; letter-spacing: -0.01em; }
+  .ba-col .tag span { font: 400 11px var(--mono); color: var(--ink-40); }
+  .ba-col.before .tag b { color: var(--ink-50); }
+  .ba-col .desk { min-height: 740px; }
+  .ba-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--hairline); }
+  .ba-stats div { padding: 10px 0 0; }
+  .ba-stats b { display: block; font: 400 22px/1.1 var(--mono); letter-spacing: -0.03em; }
+  .ba-stats span { font-size: 12.5px; color: var(--ink-50); }
+  .sysmenu { width: min(290px, calc(100% - 24px)); margin: 6px 12px 0 auto; padding: 5px; border-radius: 10px; background: rgba(36,36,40,.82);
+    backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6);
+    border: 1px solid rgba(255,255,255,.12); box-shadow: 0 0 0 .5px rgba(0,0,0,.6), 0 18px 50px rgba(0,0,0,.55);
+    font: 400 13px/1 -apple-system, "SF Pro Text", var(--sans); color: rgba(255,255,255,.88); }
+  .sysmenu .it { display: flex; align-items: center; gap: 9px; height: 24px; padding: 0 9px; border-radius: 5px; white-space: nowrap; }
+  .sysmenu .it:hover { background: #2d6ff0; color: #fff; }
+  .sysmenu .it svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+  .sysmenu .it .k { margin-left: auto; color: rgba(255,255,255,.4); font-size: 12px; }
+  .sysmenu .sep { height: 1px; margin: 5px 9px; background: rgba(255,255,255,.12); }
+  .ba-col .bar .sel { border-radius: 5px; }
+  .ba-col.after .bar .sel { border-radius: 0; }
+
+  /* The After panel works: the status item opens and closes it, actions
+     close it and answer on the desktop, Record turns it into the REC panel. */
+  .ba-col.after .bar .sel { cursor: pointer; }
+  .ba-col.after .bar .sel.closed { background: transparent; }
+  .ba-col.after .bar .sel.rec { background: #ff453a; padding: 3px 8px; font: 900 9.5px/1 -apple-system, var(--sans); letter-spacing: .04em; color: #fff; }
+  #afterPanel[hidden] { display: none; }
+  #afterPanel .tile, #afterPanel .rbtn, #afterPanel .ibtn { outline-offset: 2px; }
+  #afterPanel .tile:active, #afterPanel .rbtn:active { transform: scale(.98); }
+  #afterPanel .tile.listening { background: var(--chalk); color: #000; border-color: transparent; }
+  #afterPanel .tile.listening .lbl, #afterPanel .tile.listening .key { color: #000; }
+  .more-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 6px; }
+  .more-row .tile { min-height: 64px; padding: 8px; }
+  .more-row .lbl { font-size: 11px !important; }
+  .rec-tile-time { font: 400 11px var(--mono); }
+  .toast { position: absolute; left: 50%; bottom: 22px; transform: translate(-50%, 8px); opacity: 0; display: flex; gap: 12px; align-items: center; height: 38px; padding: 0 14px;
+    background: var(--chalk); color: #000; font: 500 13px var(--sans); white-space: nowrap; transition: opacity 160ms, transform 160ms; pointer-events: none; z-index: 5; }
+  .toast span { font: 400 11px var(--mono); color: rgba(0,0,0,.55); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .marquee { position: absolute; border: 1px dashed rgba(244,248,233,.9); background: rgba(244,248,233,.06); pointer-events: none; z-index: 4; }
+  .marquee span { position: absolute; right: 0; bottom: -20px; font: 400 10.5px var(--mono); color: var(--chalk); }
+  .flash { position: absolute; inset: 26px 0 0; background: #fff; opacity: 0; pointer-events: none; z-index: 4; }
+  .flash.go { animation: flash 420ms ease-out; }
+  @keyframes flash { 0% { opacity: .5; } 100% { opacity: 0; } }
+  .hint { font: 400 11px var(--mono); color: var(--ink-40); }
+
+  /* Keycaps don't fit beside the icon in the small tiles and the row
+     buttons: there the shortcut shows on hover or focus, in place of the
+     icon (tiles) or the label (buttons). Big and wide tiles always show it. */
+  .tile:not(.big):not(.wide):not(.rec) .key, .row-btns .rbtn .key { display: none; }
+  .tile:not(.big):not(.wide):not(.rec):is(:hover, :focus-visible) .key { display: block; }
+  .tile:not(.big):not(.wide):not(.rec):is(:hover, :focus-visible) .di { visibility: hidden; }
+  .row-btns .rbtn:is(:hover, :focus-visible) .key { display: inline-flex; margin-left: 0; }
+  .row-btns .rbtn:is(:hover, :focus-visible):has(.key) > span:not(.key) { display: none; }
+  .row-btns .rbtn { min-width: 0; overflow: hidden; }
+  .rec-actions .rbtn.stop .key { color: rgba(0,0,0,.6); }
+  .rec-actions .rbtn { white-space: nowrap; }
+
+  /* The panel opens from the status item and closes back into it: a quick
+     drop and fade in, a shorter lift and fade out, like a system menu. */
+  #afterPanel { transform-origin: calc(100% - 40px) -8px; }
+  #afterPanel.opening { animation: panel-in 180ms cubic-bezier(.2,.8,.2,1); }
+  #afterPanel.closing { animation: panel-out 140ms ease-in forwards; pointer-events: none; }
+  @keyframes panel-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+  @keyframes panel-out { to { opacity: 0; transform: translateY(-4px) scale(.98); } }
+  @media (prefers-reduced-motion: reduce) { #afterPanel.opening, #afterPanel.closing { animation-duration: 1ms; } }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 2px; margin-top: 28px; border: 1px solid var(--control); width: max-content; }
+  .tabs button { font: 500 13px var(--sans); padding: 8px 16px; background: none; border: 0; color: var(--ink-60); cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: var(--chalk); color: #000; }
+  .tabpanel[hidden] { display: none; }
+  .anatomy { padding: 0 0 140px; }
+  .anatomy h2 { margin: 0 0 18px; font: 600 clamp(22px, 2.4vw, 30px)/1.1 var(--display); font-stretch: 115%; }
+  .parts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gutter); }
+  .parts div { border-top: 1px solid var(--hairline); padding-top: 12px; }
+  .parts h3 { margin: 0; font-weight: 500; font-size: 15px; }
+  .parts p { color: var(--ink-60); font-size: 13.5px; margin: 6px 0 0; }
+  .parts .mono { color: var(--ink-80); font-size: 11.5px; }
+  @media (max-width: 860px) { .parts { grid-template-columns: 1fr 1fr; } }
+  .ba { padding-bottom: 72px; }
+
+  /* Final list */
+  .p-head.link { cursor: pointer; }
+  .p-head .kept { margin-left: auto; font: 400 11px var(--mono); color: var(--ink-50); }
+  .p-head.link:hover .kept { color: var(--chalk); }
+  .lrow.more::after { content: "›"; margin-left: auto; color: var(--ink-40); font-size: 16px; }
+  .lrow.more.open::after { transform: rotate(90deg); }
+  .sub { display: grid; padding-left: 28px; }
+  .sub .lrow { height: 36px; }
+  .lrow.rec-on { background: #ff453a; color: #fff; border-color: transparent; cursor: default; }
+  .lrow.rec-on .lbl { color: #fff; }
+  .lrow.rec-on .time { font: 400 12px var(--mono); color: rgba(255,255,255,.85); margin-left: 4px; }
+  .lrow .acts { margin-left: auto; display: flex; gap: 4px; }
+  .lrow .acts button { width: 30px; height: 30px; display: grid; place-items: center; border: 0; cursor: pointer; background: rgba(255,255,255,.18); color: #fff; }
+  .lrow .acts button:hover { background: rgba(255,255,255,.3); }
+  .lrow .acts button.stop { background: #fff; color: #ff453a; }
+  .lrow .acts svg { width: 12px; height: 12px; }
+  .lrow.dim { opacity: .35; pointer-events: none; }
+  .rec-dot2 { width: 8px; height: 8px; border-radius: 50%; background: #fff; flex: none; margin: 0 5px; animation: recPulse2 1.2s ease-in-out infinite; }
+  .rec-on.paused .rec-dot2 { animation: none; opacity: .5; }
+  @keyframes recPulse2 { 50% { opacity: .25; } }
+  .mic { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; margin-top: 4px; border: 1px solid rgba(244,248,233,.08); background: rgba(244,248,233,.03); }
+  .mic .lbl { font: 500 12px var(--sans); color: var(--ink-60); }
+  .mic canvas { flex: 1; height: 26px; min-width: 0; }
+  .mic .db { font: 400 11px var(--mono); color: var(--ink-50); width: 44px; text-align: right; }
+  .studio-tiles .tile { min-height: 70px; }
+  .foot2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(244,248,233,.08); }
+  .foot2 .rbtn .key { display: inline-flex !important; }
+  .quit-chip { position: absolute; top: 36px; right: 12px; display: none; align-items: center; gap: 10px; padding: 8px 12px; background: rgba(8,8,9,.92); border: 1px solid rgba(244,248,233,.12); font: 500 12.5px var(--sans); color: var(--ink-80); }
+  .quit-chip button { font: 500 12px var(--sans); background: var(--chalk); color: #000; border: 0; padding: 5px 10px; cursor: pointer; }
+  .quit-chip.show { display: flex; }
 </style>
 </head>
 <body>
@@ -105,13 +226,55 @@
   <nav><a href="menu-proposals.html">Menu proposals</a><a href="index.html">Brand study</a></nav>
 </header>
 <main class="wrap">
+  <div class="tabs" role="tablist" aria-label="Views">
+    <button role="tab" data-tab="final" aria-selected="true">Final</button>
+    <button role="tab" data-tab="proposals" aria-selected="false">Proposals</button>
+  </div>
+
+  <div class="tabpanel" data-panel="final">
+    <section class="intro">
+      <h1 class="display stretch">The menu, final</h1>
+      <p>The bigger list, finished. Rows twice the height of a system menu, Capture Area first, studios and library as tiles, and recording handled inside the row: it turns red, the shortcut gives way to Pause and Stop, and the mic level runs underneath. Try it on the right before it goes into the app.</p>
+    </section>
+  <section class="ba" id="before-after">
+    <h2>Before and after</h2>
+    <p>The menu as installed today, a flat list of 25 lines, next to the final one. Same actions, same shortcuts: the one you use most is first and biggest, the rest are grouped and named.</p>
+    <div class="ba-grid">
+      <div class="ba-col before">
+        <div class="tag"><b>Before</b><span>SYSTEM LIST · AS INSTALLED NOW</span></div>
+        <div class="desk"><div class="bar"><span>⌁</span><span class="sel"></span><span>Tue 6 Oct 11:04</span></div><div class="sysmenu" id="sysmenu"></div></div>
+        <div class="ba-stats"><div><b>25</b><span>lines</span></div><div><b>24 px</b><span>row height</span></div><div><b>0</b><span>named sections</span></div></div>
+      </div>
+      <div class="ba-col after">
+        <div class="tag"><b>After</b><span>BIGGER LIST · INTERACTIVE</span></div>
+        <div class="desk"><div class="bar"><span>⌁</span><span class="sel"></span><span>Tue 6 Oct 11:04</span></div><div class="panel" id="afterPanel"></div><div class="flash" id="flash"></div><div class="toast" id="toast"></div></div>
+        <span class="hint">Click the M in the menu bar to open and close it. Try Record Screen, then Pause and Stop.</span>
+        <div class="ba-stats"><div><b>15</b><span>actions in view</span></div><div><b>44 px</b><span>row height</span></div><div><b>3</b><span>named sections</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="anatomy">
+    <h2>What each part does</h2>
+    <div class="parts">
+      <div><h3>The header</h3><p>The mark and MATTER, then what Matter keeps for you: <span class="mono">449 MB · 267 FILES</span>. Clicking it opens the Wall. It replaces the dotted bar, which said the same thing less clearly.</p></div>
+      <div><h3>Capture</h3><p>Capture Area is the chalk row: one click from the menu bar. Markup, Fullscreen and Text follow; More captures opens the rest in place.</p></div>
+      <div><h3>Record</h3><p>Record Screen turns its row red with the running time. The shortcut gives way to Pause and Stop at the end of the row; under it, the mic level follows your voice.</p></div>
+      <div><h3>The foot</h3><p>Two labelled buttons, Settings and Quit. The keyboard-shortcuts button is gone: the shortcuts are in Settings, and next to every action.</p></div>
+    </div>
+  </section>
+  </div>
+
+  <div class="tabpanel" data-panel="proposals" hidden>
   <section class="intro">
     <h1 class="display">A panel, not a list</h1>
     <p>The status item opens a panel of big, hard-edged tiles. Every action has an icon drawn in dots, which light up on hover; the line that matters most is set in dot-matrix type. Hover the tiles. The first two are the same panel at rest and while recording; the third keeps a list, just bigger.</p>
   </section>
   <div class="board" id="board"></div>
+  </div>
 </main>
 
+<script src="keys.js"></script>
 <script>
   // 9 × 9 dot icons: "#" is a dot.
   const ICONS = {
@@ -156,14 +319,14 @@
   const BARMARK = '<svg viewBox="0 0 540 270"><path d="M0 0H220L270 95L320 0H540V270H320V231L270 270L220 231V270H0Z"/></svg>';
   const meter = (used = 0.4) => `<span class="dots-bar">${Array.from({ length: 16 }, (_, k) => `<i class="${k / 16 < used ? "on" : ""}"></i>`).join("")}</span>`;
   const head = `<div class="p-head">${MARK}<b>MATTER</b><span class="meter">${meter(0.38)}449 MB</span></div>`;
-  const tile = (icon, label, key = "", cls = "") => `<div class="tile ${cls}">${key ? `<span class="key">${key}</span>` : ""}${dotIcon(icon, cls.includes("big") ? 34 : 20)}<span class="lbl">${label}</span></div>`;
-  const rbtn = (icon, label, key = "", cls = "") => `<div class="rbtn ${cls}">${dotIcon(icon, 14)}<span>${label}</span>${key ? `<span class="key">${key}</span>` : ""}</div>`;
-  const foot = `<div class="p-foot"><div class="ibtn" title="Keyboard shortcuts">${dotIcon("keys", 14)}</div><div class="ibtn" title="Settings">${dotIcon("settings", 14)}</div><div class="ibtn" title="Quit Matter">${dotIcon("quit", 14)}</div><span>⌘, SETTINGS · ⌘Q QUIT</span></div>`;
+  const tile = (icon, label, key = "", cls = "") => `<div class="tile ${cls}">${key ? `<span class="key">${kbd(key)}</span>` : ""}${dotIcon(icon, cls.includes("big") ? 34 : 20)}<span class="lbl">${label}</span></div>`;
+  const rbtn = (icon, label, key = "", cls = "") => `<div class="rbtn ${cls}">${dotIcon(icon, 14)}<span>${label}</span>${key ? `<span class="key">${kbd(key)}</span>` : ""}</div>`;
+  const foot = `<div class="p-foot"><div class="ibtn" title="Keyboard shortcuts">${dotIcon("keys", 14)}</div><div class="ibtn" title="Settings">${dotIcon("settings", 14)}</div><div class="ibtn" title="Quit Matter">${dotIcon("quit", 14)}</div><span>${kbd("⌘,")} SETTINGS · ${kbd("⌘Q")} QUIT</span></div>`;
 
   const panelRest = `
     ${head}
     <div class="grid4">
-      <div class="tile big"><span class="key">⇧⌘4</span>${dotIcon("area", 34)}<span class="doto">CAPTURE<br>AREA</span></div>
+      <div class="tile big"><span class="key">${kbd("⇧⌘4")}</span>${dotIcon("area", 34)}<span class="doto">CAPTURE<br>AREA</span></div>
       ${tile("rec", "Record", "⇧⌘5", "wide")}
       ${tile("markup", "Markup", "⇧⌘7")}
       ${tile("full", "Fullscreen", "⇧⌘3")}
@@ -193,7 +356,7 @@
     <div class="row-btns">${rbtn("area", "Capture", "⇧⌘4")}${rbtn("voice", "Note", "ctrl")}${rbtn("clip", "Clipboard", "⌥⌘V")}</div>
     ${foot}`;
 
-  const lrow = (icon, label, key = "", cls = "") => `<div class="lrow ${cls}">${dotIcon(icon, 18, true)}<span class="lbl">${label}</span>${key ? `<span class="key">${key}</span>` : ""}</div>`;
+  const lrow = (icon, label, key = "", cls = "") => `<div class="lrow ${cls}">${dotIcon(icon, 18, true)}<span class="lbl">${label}</span>${key ? `<span class="key">${kbd(key)}</span>` : ""}</div>`;
   const panelList = `
     ${head}
     ${lrow("area", "Capture Area", "⇧⌘4", "primary")}
@@ -224,6 +387,216 @@
       <ul>${p.notes.map(n => `<li>${n}</li>`).join("")}</ul>
       <div class="desk"><div class="bar"><span>⌁</span>${p.bar}<span>Tue 6 Oct 11:04</span></div><div class="panel">${p.html}</div></div>
     </section>`).join("");
+
+  // Before / after
+  document.querySelectorAll(".ba .sel").forEach(el => el.innerHTML = BARMARK);
+  const SI = {
+    crop: '<path d="M6 2v14h14M2 6h14v14"/>', markup: '<path d="M4 16l9-9 3 3-9 9H4z"/><path d="M12 6l3 3"/>',
+    app: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>', full: '<rect x="3" y="5" width="18" height="14" rx="2" stroke-dasharray="3 2"/>',
+    win: '<rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h14v12"/>', scroll: '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>',
+    text: '<path d="M4 7V5h16v2M12 5v14M9 19h6"/>', smart: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="2"/>',
+    subject: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M7 19c1-3 3-4 5-4s4 1 5 4"/>',
+    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>', rec: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/>',
+    appRec: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="13" r="3" fill="currentColor"/>',
+    annotate: '<circle cx="12" cy="12" r="9"/><path d="M8 16l2-5 6-6"/>', combine: '<rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="7" rx="1"/><rect x="13" y="13" width="8" height="7" rx="1"/>',
+    film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+    history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>', keys: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h1M10 10h1M14 10h1M7 14h10"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', compress: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M10 6h2M10 9h2M10 12h2v3h-2z"/>',
+    browser: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M10 8l5 2-5 2zM8 21h8M12 17v4"/>', camera: '<path d="M23 7l-7 5 7 5z"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
+    sound: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/>',
+    prefs: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="2 2.2"/>',
+    quit: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/>', open: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
+  };
+  const TODAY = [
+    ["crop", "Capture Area", "⇧⌘4"], ["markup", "Capture Markup", "⇧⌘7"], ["app", "Application Capture", "⇧⌘4"],
+    ["full", "Capture Fullscreen", "⇧⌘3"], ["win", "Capture Active Window", "⇧⌘9"], ["scroll", "Scrolling Capture", "⇧⌘6"],
+    ["text", "Capture Text (OCR)", "⇧⌘2"], ["smart", "Smart Element Capture", "⌥⇧4"], ["subject", "Capture Subject", "⇧⌘1"], ["timer", "Delayed Capture (3s)", ""],
+    "-", ["rec", "Record Screen", "⇧⌘5"], ["appRec", "Application Recording", "⇧⌘5"], "-",
+    ["annotate", "Open Annotate", "⇧⌘A"], ["combine", "Combine Images", ""], ["film", "Edit Video…", "⇧⌘E"], ["open", "Open Matter", ""], ["history", "Open History", "⇧⌘H"],
+    ["keys", "Keyboard Shortcuts", "⇧⌘K"], ["edit", "Edit a File…", ""], ["compress", "Compress…", ""], ["browser", "Browser Studio…", ""], ["camera", "Camera Studio…", ""], ["sound", "Sound Studio…", ""],
+    "-", ["prefs", "Preferences…", "⌘,"], "-", ["quit", "Quit Matter", "⌘Q"],
+  ];
+  document.getElementById("sysmenu").innerHTML = TODAY.map(x => x === "-" ? '<div class="sep"></div>'
+    : `<div class="it"><svg viewBox="0 0 24 24">${SI[x[0]]}</svg><span>${x[1]}</span>${x[2] ? `<span class="k">${x[2]}</span>` : ""}</div>`).join("");
+
+  // ---- The final menu, working ----
+  const ap = document.getElementById("afterPanel");
+  const desk = ap.closest(".desk"), sel = desk.querySelector(".bar .sel"), toastEl = document.getElementById("toast");
+  const chip = document.createElement("div");
+  chip.className = "quit-chip";
+  chip.innerHTML = 'Matter is closed. <button type="button">Open Matter</button>';
+  desk.append(chip);
+  const st = { open: true, rec: false, paused: false, secs: 0, more: false, quit: false };
+  let toastTimer, recTimer, micRaf;
+
+  function toast(text, meta = "") {
+    toastEl.innerHTML = `${text}${meta ? `<span>${kbd(meta)}</span>` : ""}`;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+  }
+  const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  const SVG_PAUSE = '<svg viewBox="0 0 12 12" fill="currentColor"><path d="M2 1h3v10H2zM7 1h3v10H7z"/></svg>';
+  const SVG_PLAY = '<svg viewBox="0 0 12 12" fill="currentColor"><path d="M2 1l9 5-9 5z"/></svg>';
+  const SVG_STOP = '<svg viewBox="0 0 12 12" fill="currentColor"><path d="M1.5 1.5h9v9h-9z"/></svg>';
+
+  // Rows: [icon, label, shortcut, action, cls]
+  const row = (icon, label, key, act, cls = "") => `<div class="lrow ${cls}" data-act="${act}" tabindex="0" role="button">${dotIcon(icon, 18, true)}<span class="lbl">${label}</span>${key ? `<span class="key">${kbd(key)}</span>` : ""}</div>`;
+  const ftile = (icon, label, act) => `<div class="tile" data-act="${act}" tabindex="0" role="button">${dotIcon(icon, 20, true)}<span class="lbl">${label}</span></div>`;
+  const fbtn = (icon, label, key, act) => `<div class="rbtn" data-act="${act}" tabindex="0" role="button">${dotIcon(icon, 14, true)}<span>${label}</span>${key ? `<span class="key">${kbd(key)}</span>` : ""}</div>`;
+
+  function recRow() {
+    if (!st.rec) return row("rec", "Record Screen", "⇧⌘5", "rec");
+    return `<div class="lrow rec-on ${st.paused ? "paused" : ""}"><i class="rec-dot2"></i><span class="lbl">${st.paused ? "Paused" : "Recording"}</span><span class="time">${clock(st.secs)}</span>
+      <span class="acts"><button type="button" data-act="${st.paused ? "resume" : "pause"}" aria-label="${st.paused ? "Resume" : "Pause"}">${st.paused ? SVG_PLAY : SVG_PAUSE}</button><button type="button" class="stop" data-act="stop" aria-label="Stop and save">${SVG_STOP}</button></span></div>`;
+  }
+
+  // Shows or hides the panel with its animation; while it plays out the
+  // panel keeps its content, then hides.
+  let shown = true, closeTimer;
+  function animateVisibility(visible) {
+    clearTimeout(closeTimer);
+    if (visible === shown) return;
+    shown = visible;
+    ap.classList.remove("opening", "closing");
+    void ap.offsetWidth;
+    if (visible) { ap.hidden = false; ap.classList.add("opening"); }
+    else { ap.classList.add("closing"); closeTimer = setTimeout(() => { ap.hidden = true; ap.classList.remove("closing"); }, 140); }
+  }
+
+  function render() {
+    const visible = st.open && !st.quit;
+    sel.style.visibility = st.quit ? "hidden" : "";
+    chip.classList.toggle("show", st.quit);
+    sel.classList.toggle("closed", !st.open && !st.rec);
+    sel.classList.toggle("rec", st.rec);
+    sel.innerHTML = st.rec ? `REC ${clock(st.secs)}` : BARMARK;
+    cancelAnimationFrame(micRaf);
+    animateVisibility(visible);
+    if (!visible) return;
+    ap.innerHTML = `
+      <div class="p-head link" data-act="open" title="Open Matter">${MARK}<b>MATTER</b><span class="kept">449 MB · 267 FILES</span></div>
+      ${row("area", "Capture Area", "⇧⌘4", "area", "primary")}
+      ${row("markup", "Capture with Markup", "⇧⌘7", "markup")}
+      ${row("full", "Fullscreen", "⇧⌘3", "full")}
+      ${row("text", "Text from the screen", "⇧⌘2", "text")}
+      ${row("more", "More captures", "", "more", `more ${st.more ? "open" : ""}`)}
+      ${st.more ? `<div class="sub">${row("full", "Active window", "⇧⌘9", "window")}${row("markup", "Scrolling", "⇧⌘6", "scroll")}${row("area", "Subject", "⇧⌘1", "subject")}${row("history", "In 3 seconds", "", "delay")}</div>` : ""}
+      <div class="section">RECORD</div>
+      ${recRow()}
+      ${st.rec ? `<div class="mic"><span class="lbl">Mic</span><canvas id="micWave"></canvas><span class="db" id="micDb">−18 dB</span></div>` : row("app", "Record an App", "", "app")}
+      <div class="section">STUDIOS</div>
+      <div class="grid3 studio-tiles">${ftile("browser", "Browser", "browser")}${ftile("camera", "Camera", "camera")}${ftile("sound", "Sound", "sound")}</div>
+      <div class="section">LIBRARY</div>
+      <div class="row-btns">${fbtn("history", "History", "⇧⌘H", "history")}${fbtn("clip", "Clipboard", "⌥⌘V", "clipboard")}${fbtn("compress", "Compress", "", "compress")}</div>
+      <div class="foot2">${fbtn("settings", "Settings…", "⌘,", "settings")}${fbtn("quit", "Quit Matter", "⌘Q", "quit")}</div>`;
+    if (st.rec) drawMic();
+  }
+
+  // The mic level: a scrolling waveform from a voice-like reference signal;
+  // flat while paused.
+  function drawMic() {
+    const c = document.getElementById("micWave"); if (!c) return;
+    const dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+    c.width = w * dpr; c.height = h * dpr;
+    const g = c.getContext("2d"); g.scale(dpr, dpr);
+    const bars = Math.floor(w / 3), hist = new Array(bars).fill(0);
+    const voiceAt = (t) => Math.max(0, Math.sin(t * 2.3) * .45 + Math.sin(t * 5.1) * .3 + Math.sin(t * 11.7) * .15 + .25) * (Math.sin(t * .7) > -.6 ? 1 : .15);
+    let last = 0;
+    const tick = (now) => {
+      micRaf = requestAnimationFrame(tick);
+      if (now - last < 50) return;
+      last = now;
+      hist.shift(); hist.push(st.paused ? 0 : Math.min(1, voiceAt(now / 1000) * (0.75 + Math.random() * .35)));
+      g.clearRect(0, 0, w, h);
+      hist.forEach((v, i) => {
+        const bh = Math.max(1, v * h);
+        g.fillStyle = i > bars - 4 ? "#f4f8e9" : `rgba(244,248,233,${.25 + .55 * i / bars})`;
+        g.fillRect(i * 3, (h - bh) / 2, 2, bh);
+      });
+      const lvl = hist[bars - 1];
+      const db = document.getElementById("micDb");
+      if (db) db.textContent = st.paused ? "—" : `${Math.round(-40 + lvl * 34)} dB`;
+    };
+    micRaf = requestAnimationFrame(tick);
+  }
+
+  function marquee() {
+    const r = desk.getBoundingClientRect(), m = document.createElement("div");
+    m.className = "marquee";
+    const x = r.width * .12, y = 80, w = r.width * .42, h = 230;
+    Object.assign(m.style, { left: `${x}px`, top: `${y}px`, width: "0px", height: "0px" });
+    desk.append(m);
+    const t0 = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / 520), e = 1 - Math.pow(1 - k, 3);
+      m.style.width = `${w * e}px`; m.style.height = `${h * e}px`;
+      m.innerHTML = `<span>${Math.round(1280 * .42 * e)} × ${Math.round(600 * e)}</span>`;
+      if (k < 1) requestAnimationFrame(step);
+      else setTimeout(() => { m.remove(); flash(); toast("Saved.", "538 × 600 · 214 KB"); }, 220);
+    };
+    requestAnimationFrame(step);
+  }
+  function flash() { const f = document.getElementById("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); }
+  const close = () => { st.open = false; render(); };
+
+  const ACT = {
+    open: () => { close(); toast("Opening Matter."); },
+    area: () => { close(); setTimeout(marquee, 120); },
+    markup: () => { close(); setTimeout(() => { flash(); toast("Saved. Markup open.", "⇧⌘7"); }, 120); },
+    full: () => { close(); setTimeout(() => { flash(); toast("Saved.", "2880 × 1800 · 1.2 MB"); }, 120); },
+    text: () => { close(); toast("Text copied.", "38 WORDS"); },
+    more: () => { st.more = !st.more; render(); },
+    window: () => { close(); flash(); toast("Saved.", "WINDOW · 1440 × 900"); },
+    scroll: () => { close(); toast("Scroll the page. Click to finish.", "⇧⌘6"); },
+    subject: () => { close(); flash(); toast("Subject saved.", "PNG · TRANSPARENT"); },
+    delay: () => { close(); let n = 3; toast(`Capturing in ${n}`); const iv = setInterval(() => { n--; if (n) toast(`Capturing in ${n}`); else { clearInterval(iv); flash(); toast("Saved.", "2880 × 1800"); } }, 1000); },
+    rec: () => {
+      Object.assign(st, { rec: true, paused: false, secs: 0 });
+      clearInterval(recTimer);
+      recTimer = setInterval(() => {
+        if (st.paused) return;
+        st.secs++;
+        sel.innerHTML = `REC ${clock(st.secs)}`;
+        const t = ap.querySelector(".rec-on .time"); if (t) t.textContent = clock(st.secs);
+      }, 1000);
+      render();
+    },
+    pause: () => { st.paused = true; render(); },
+    resume: () => { st.paused = false; render(); },
+    stop: () => { clearInterval(recTimer); const len = st.secs; Object.assign(st, { rec: false, paused: false, open: false }); render(); toast("Recording saved.", `${clock(len)} · ${(len * 0.6 + 0.4).toFixed(1)} MB`); },
+    app: () => { close(); toast("Pick an app to record.", "⇧⌘5"); },
+    browser: () => { close(); toast("Opening Browser Studio."); },
+    camera: () => { close(); toast("Opening Camera Studio."); },
+    sound: () => { close(); toast("Opening Sound Studio."); },
+    history: () => { close(); toast("Opening History.", "⇧⌘H"); },
+    clipboard: () => { close(); toast("Opening Clipboard.", "⌥⌘V"); },
+    compress: () => { close(); toast("Choose files to compress."); },
+    settings: () => { close(); toast("Opening Settings.", "⌘,"); },
+    quit: () => { clearInterval(recTimer); Object.assign(st, { quit: true, open: false, rec: false, paused: false }); render(); },
+  };
+  // Clicks inside the panel stay there: it redraws, and the desktop must not
+  // read the click as "outside" and close it.
+  ap.addEventListener("click", (e) => { e.stopPropagation(); const el = e.target.closest("[data-act]"); if (el && ACT[el.dataset.act]) ACT[el.dataset.act](); });
+  ap.addEventListener("keydown", (e) => {
+    const el = e.target.closest("[data-act]");
+    if (el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); ACT[el.dataset.act]?.(); }
+    if (e.key === "Escape") close();
+  });
+  sel.addEventListener("click", (e) => { e.stopPropagation(); st.open = !st.open; render(); });
+  chip.querySelector("button").addEventListener("click", (e) => { e.stopPropagation(); st.quit = false; st.open = true; render(); });
+  desk.addEventListener("click", (e) => { if (st.open) close(); });
+  render();
+
+  // Tabs: Final and Proposals, remembered in the address (#proposals).
+  const tabs = [...document.querySelectorAll(".tabs [data-tab]")];
+  function showTab(name) {
+    tabs.forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === name)));
+    document.querySelectorAll(".tabpanel").forEach(p => { p.hidden = p.dataset.panel !== name; });
+    if (name === "final" && st.rec) drawMic();
+  }
+  tabs.forEach(t => t.addEventListener("click", () => { showTab(t.dataset.tab); history.replaceState(null, "", t.dataset.tab === "final" ? location.pathname : "#proposals"); }));
+  showTab(location.hash === "#proposals" ? "proposals" : "final");
 </script>
 </body>
 </html>

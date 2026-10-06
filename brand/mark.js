@@ -8,8 +8,8 @@
 // it comes in from the top and drops through.
 //
 // Responsive: the width is free (only the blocks stretch), the joint scales
-// with the HEIGHT, and below 28 px the tooth is dropped and the cuts open up
-// so the mark still reads. The distance between the V tip and the slot, the
+// with the HEIGHT, and below 28 px the cuts open up (a wider joint, a deeper
+// slot) so the V and the tooth still read. The tooth is never dropped. The distance between the V tip and the slot, the
 // edge, is the variable that carries state.
 //
 //   n   joint width       0.2175 h   (36 / 165.5 in the artwork)
@@ -18,20 +18,16 @@
 //   edge (default)        h − top − slot ≈ 0.50 h
 
 const RATIO = { n: 36 / 165.5, top: 58.5 / 165.5, bottom: 24 / 165.5 };
-const SMALL = 28; // px: below this height, the small cut
+const SMALL = 28; // px: below this height, the open cut
 
 /** SVG path for a w × h mark with the joint at `cx` (default: centre). */
-function slabPath({ w = 540, h = 270, n, top, bottom, cx, small } = {}) {
+function slabPath({ w = 540, h = 270, n, top, bottom, cx } = {}) {
   n ??= h * RATIO.n;
   top ??= h * RATIO.top;
   bottom ??= h * RATIO.bottom;
   cx ??= w / 2;
   const a = cx - n / 2, b = cx + n / 2;
   const f = (v) => +v.toFixed(2);
-  if (small) {
-    // Small cut: a plain slot, no tooth, so the bottom stays open.
-    return `M0 0H${f(a)}L${f(cx)} ${f(top)}L${f(b)} 0H${f(w)}V${f(h)}H${f(b)}V${f(h - bottom)}H${f(a)}V${f(h)}H0Z`;
-  }
   return `M0 0H${f(a)}L${f(cx)} ${f(top)}L${f(b)} 0H${f(w)}V${f(h)}H${f(b)}V${f(h - bottom)}L${f(cx)} ${f(h)}L${f(a)} ${f(h - bottom)}V${f(h)}H0Z`;
 }
 
@@ -40,8 +36,8 @@ function slabPath({ w = 540, h = 270, n, top, bottom, cx, small } = {}) {
 function responsive(w, h, overrides = {}) {
   const small = h < SMALL;
   const n = small ? Math.max(4, h * 0.3) : h * RATIO.n;
-  const top = small ? h * 0.45 : h * RATIO.top;
-  const bottom = small ? h * 0.24 : h * RATIO.bottom;
+  const top = small ? h * 0.42 : h * RATIO.top;
+  const bottom = small ? h * 0.3 : h * RATIO.bottom;
   return { w, h, n, top, bottom, small, ...overrides };
 }
 
@@ -72,6 +68,28 @@ function slabSVG(opts = {}, attrs = "") {
 }
 
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (!still) document.documentElement.classList.add("anim");
+
+/** Titles marked .stretch open from condensed to wide as they come into view. */
+addEventListener("DOMContentLoaded", () => {
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }, { threshold: 0.4 });
+  document.querySelectorAll(".stretch").forEach((el) => io.observe(el));
+});
+
+/** The mark split at the joint into its left and right halves, for bars
+ *  whose joint follows progress. */
+function splitPaths({ w, h, n, top, bottom, cx }) {
+  const a = cx - n / 2, b = cx + n / 2;
+  const f = (v) => +v.toFixed(2);
+  const low = `V${f(h)}L${f(a)} ${f(h - bottom)}`;
+  const lowR = `V${f(h - bottom)}L${f(cx)} ${f(h)}`;
+  return [
+    `M0 0H${f(a)}L${f(cx)} ${f(top)}${low}V${f(h)}H0Z`,
+    `M${f(cx)} ${f(top)}L${f(b)} 0H${f(w)}V${f(h)}H${f(b)}${lowR}Z`,
+  ];
+}
 
 /** A 30 fps loop that stops for reduced motion. */
 function loop(fn) {
@@ -95,9 +113,10 @@ const voice = (s) => Math.max(0, Math.min(1, Math.sin(s * 2.1) * 0.45 + Math.sin
  *   variant="solid|outline"   chalk slab with black text, or a hairline
  *   edge="0…1"                gap between V tip and slot, as a share of the height
  *   rec                       recording: a full red rectangle, text in white
+ *   progress="0…1"            the joint moves along the bar with the progress
  */
 class MSlab extends HTMLElement {
-  static observedAttributes = ["edge", "variant", "rec"];
+  static observedAttributes = ["edge", "variant", "rec", "progress"];
   connectedCallback() {
     if (!this.svg) {
       this.svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -119,12 +138,29 @@ class MSlab extends HTMLElement {
     const shape = responsive(w, h);
     if (edgeAttr !== null && !shape.small) Object.assign(shape, depthsForEdge(h, Math.max(0, Math.min(1, +edgeAttr)) * h));
     this.svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    this.path.setAttribute("d", slabPath(shape));
+    this.style.setProperty("--notch", `${shape.n}px`);
+    const prog = this.getAttribute("progress");
+    if (prog !== null) {
+      const p = Math.max(0, Math.min(1, +prog));
+      shape.cx = shape.n / 2 + p * (w - shape.n);
+      const [left, right] = splitPaths(shape);
+      this.path.setAttribute("d", left);
+      this.tip.setAttribute("d", right);
+      // The value rides just before the joint; when it would run into the
+      // first label it moves to just after it instead.
+      const [, first, value] = this.children;
+      if (value) {
+        const gap = 8, lw = value.offsetWidth;
+        let x = shape.cx - shape.n / 2 - gap - lw;
+        if (first && x < first.offsetLeft + first.offsetWidth + gap) x = Math.min(shape.cx + shape.n / 2 + gap, w - lw - 4);
+        this.style.setProperty("--value-x", `${x.toFixed(1)}px`);
+      }
+      return;
+    }
     // Recording: the cuts close into a full red rectangle (see .rec styles).
     if (this.hasAttribute("rec")) { shape.top = 0; shape.bottom = 0; }
     this.path.setAttribute("d", slabPath(shape));
     this.tip.setAttribute("d", "");
-    this.style.setProperty("--notch", `${shape.n}px`);
   }
 }
 if (!customElements.get("m-slab")) customElements.define("m-slab", MSlab);

@@ -44,9 +44,14 @@ img, svg { display: block; }
 
 .mono { font-family: var(--mono); font-size: 12px; letter-spacing: 0; }
 
-/* Display: Archivo condensed, heavy, set tight. Only for the few lines that
-   should hit hard; everything else is Instrument Sans. */
-.display { font-family: var(--display); font-stretch: 62%; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; line-height: 0.88; }
+/* Titles: Archivo wide (110–125), weight 600. Body is Instrument Sans,
+   anything technical and every number is Geist Mono. */
+.display { font-family: var(--display); font-stretch: 118%; font-weight: 600; text-transform: uppercase; letter-spacing: -0.01em; line-height: 0.92; text-wrap: balance; }
+
+/* Titles arrive condensed and open out to their width (html.anim is set
+   by mark.js when motion is allowed). */
+.anim .stretch { transition: font-stretch 1.3s cubic-bezier(.16, 1, .3, 1); }
+.anim .stretch:not(.in) { font-stretch: 62%; }
 
 /* <m-slab>: the mark as a container (see mark.js). Content hugs the tips. */
 m-slab {
@@ -62,6 +67,15 @@ m-slab > :nth-child(2) { justify-self: end; }
 m-slab > :nth-child(3) { justify-self: start; }
 m-slab[variant="outline"] { color: var(--ink-80); }
 m-slab[variant="outline"] > svg path:first-child { fill: rgba(0,0,0,.4); stroke: var(--control); stroke-width: 1; }
+
+/* progress="0…1": the joint rides the bar. Black (with a 10% hairline) to
+   its left, chalk to its right; the name sits at the start, the value rides
+   just before the joint, and both invert where they cross the chalk. */
+m-slab[progress] { grid-template-columns: auto; justify-content: start; color: var(--chalk); }
+m-slab[progress] > svg path:first-child { fill: var(--black); stroke: var(--hairline); stroke-width: 1; }
+m-slab[progress] > svg path:last-child { fill: var(--chalk); }
+m-slab[progress] > :nth-child(2) { justify-self: start; mix-blend-mode: difference; }
+m-slab[progress] > :nth-child(3) { position: absolute; left: 0; top: 50%; transform: translate(var(--value-x, 0), -50%); mix-blend-mode: difference; }
 
 /* The mark, inline: <svg class="mark" viewBox="0 0 540 270"><use href="#m"/></svg> */
 .mark { fill: currentColor; height: auto; }
@@ -111,3 +125,11 @@ m-slider .value, .m-row b { color: var(--ink-100); font-weight: 400; font-varian
 .m-row span { color: var(--ink-60); }
 .m-row::before { content: ""; position: absolute; left: 12px; top: 50%; width: 2px; height: 22px; margin-top: -11px; border-radius: 0; background: rgba(244,248,233,.35); }
 .sliders { display: grid; gap: 8px; }
+
+/* Keycaps (keys.js): one cap per key, tinted from the text colour so they
+   work on black, on chalk and on red. Hard edges, like everything else. */
+.kbd { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; font-family: -apple-system, "SF Pro Text", var(--sans); }
+.kbd kbd { display: inline-grid; place-items: center; min-width: 1.75em; height: 1.75em; padding: 0 .45em; font: 500 1em/1 -apple-system, "SF Pro Text", var(--sans);
+  color: inherit; background: color-mix(in srgb, currentColor 16%, transparent); border-radius: 0; }
+.kbd .plus { padding: 0 .2em; font-weight: 500; }
+.kbd .gap { width: .35em; }

@@ -25,7 +25,7 @@
   /* Hero: the headline lives inside the mark */
   .hero { padding: 40px var(--gutter) 72px; }
   .hero m-slab.big { width: 100%; height: clamp(180px, 30vw, 460px); padding: 0 clamp(20px, 3vw, 48px); }
-  .hero m-slab.big span { font-size: clamp(40px, 9.2vw, 150px); line-height: 0.9; }
+  .hero m-slab.big span { font-size: clamp(20px, 4.6vw, 92px); line-height: 0.95; }
   .hero .under { display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: end; margin-top: 28px; }
   .hero .under p { margin: 0; color: var(--ink-60); font-size: 18px; max-width: 34rem; }
   .hero .under .facts { font-family: var(--mono); font-size: 11.5px; color: var(--ink-40); text-align: right; line-height: 1.8; }
@@ -38,17 +38,20 @@
   /* Manifesto */
   .manifesto { border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); padding: 64px 0; }
   .manifesto .lines { display: grid; gap: 4px; }
-  .manifesto .lines div { font-size: clamp(44px, 8vw, 128px); }
+  .manifesto .lines div { font-size: clamp(28px, 5vw, 84px); }
   .manifesto .lines .off { color: var(--ink-40); text-decoration: line-through; text-decoration-thickness: 0.06em; text-decoration-color: rgba(255,69,58,.7); }
   .manifesto p { color: var(--ink-60); font-size: 17px; max-width: 36rem; margin: 28px 0 0; }
 
   /* Features */
   .feature { padding: 88px 0 0; }
   .feature m-slab.head { width: 100%; height: 64px; padding: 0 24px; }
-  .feature m-slab.head .display { font-size: 40px; }
+  .feature m-slab.head .display { font-size: clamp(20px, 2.4vw, 28px); }
   .feature m-slab.head span:last-child { font: 400 13px/1 var(--mono); }
+  .feature m-slab.head .keys { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--ink-60); }
+  .feature m-slab.head .keys .kbd { font-size: 12px; color: var(--ink-80); }
+  @media (max-width: 620px) { .feature m-slab.head .keys { gap: 8px; } .feature m-slab.head .keys .kbd { font-size: 10px; } .feature m-slab.head .keys > .kbd:nth-child(n+3) { display: none; } }
   .feature .body { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.3fr); gap: 48px; align-items: center; margin-top: 28px; }
-  .feature h2 { margin: 0; font-weight: 500; font-size: clamp(26px, 2.8vw, 36px); line-height: 1.1; letter-spacing: -0.025em; max-width: 16ch; }
+  .feature h2 { margin: 0; font-family: var(--display); font-stretch: 115%; font-weight: 600; font-size: clamp(26px, 2.8vw, 36px); line-height: 1.1; letter-spacing: -0.025em; max-width: 16ch; }
   .feature p { color: var(--ink-60); font-size: 16px; max-width: 30rem; margin: 14px 0 0; }
   .show { background: var(--card); border: 1px solid var(--hairline); border-radius: 0; padding: 28px; min-height: 320px; position: relative; overflow: hidden; display: grid; place-items: center; }
   @media (max-width: 900px) { .feature .body { grid-template-columns: 1fr; gap: 28px; } }
@@ -101,13 +104,13 @@
   .cz div { border-radius: 0; background: #0b0b0c; border: 1px solid var(--hairline); padding: 14px; }
   .cz div.pick { border-color: rgba(244,248,233,.4); }
   .cz span { font: 400 10.5px var(--mono); color: var(--ink-40); display: block; }
-  .cz b { display: block; font-size: 40px; margin-top: 10px; }
+  .cz b { display: block; font: 400 30px/1.1 var(--mono); letter-spacing: -0.03em; margin-top: 10px; }
   .cz em { font-style: normal; color: var(--ink-50); font-size: 12px; font-family: var(--mono); }
   @media (max-width: 520px) { .cz { grid-template-columns: 1fr; } }
 
   /* Library */
   .library { padding: 120px 0 0; }
-  .library h2, .local h2 { margin: 0; font-size: clamp(48px, 8vw, 120px); }
+  .library h2, .local h2 { margin: 0; font-size: clamp(32px, 5vw, 80px); }
   .library p, .local > p { color: var(--ink-60); font-size: 17px; max-width: 36rem; margin: 20px 0 32px; }
   .wall-big { border-radius: 0; border: 1px solid var(--hairline); background: #0a0a0b; overflow: hidden; }
   .wall-big .bar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--hairline); }
@@ -144,7 +147,7 @@
   /* End */
   .end { padding: 140px 0 40px; display: grid; gap: 24px; }
   .end m-slab { width: 100%; height: clamp(110px, 16vw, 220px); padding: 0 clamp(20px, 3vw, 48px); cursor: pointer; }
-  .end m-slab span { font-size: clamp(36px, 7vw, 110px); line-height: .9; }
+  .end m-slab span { font-size: clamp(22px, 4.2vw, 72px); line-height: .95; }
   .end small { font-family: var(--mono); font-size: 11.5px; color: var(--ink-40); }
   footer { border-top: 1px solid var(--hairline); padding: 28px 0 40px; margin-top: 64px; }
   footer .wrap { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; color: var(--ink-40); font-size: 13px; }
@@ -154,7 +157,7 @@
 </head>
 <body>
 <nav class="site" aria-label="Main">
-  <a class="brand" href="#top"><svg viewBox="0 0 540 270" aria-hidden="true"><path d="M0 0H241L270 95L299 0H540V270H299V231L270 270L241 231V270H0Z"/></svg><span class="display">Matter</span></a>
+  <a class="brand" href="#top"><svg viewBox="0 0 540 270" aria-hidden="true"><path d="M0 0H241L270 95L299 0H540V270H299V231L270 270L241 231V270H0Z"/></svg><span class="display stretch">Matter</span></a>
   <div class="links">
     <a href="#features">Features</a><a href="#library">Library</a><a href="#local">On your Mac</a>
     <a class="slab-link" href="#download"><m-slab class="hover-close" style="height:34px;padding:0 14px;font-size:13px"><span>Download</span><span style="font:400 11px/1 var(--mono)">MAC</span></m-slab></a>
@@ -162,7 +165,7 @@
 </nav>
 
 <header class="hero" id="top">
-  <m-slab class="big" id="heroSlab"><span class="display">Everything</span><span class="display">that matters.</span></m-slab>
+  <m-slab class="big" id="heroSlab"><span class="display stretch">Everything</span><span class="display stretch">that matters.</span></m-slab>
   <div class="under">
     <div>
       <p>Matter captures everything you see, say and show on your Mac, keeps what matters and finds it in a second. A control room, not a moodboard.</p>
@@ -177,9 +180,9 @@
 <section class="manifesto">
   <div class="wrap">
     <div class="lines">
-      <div class="display off">Not a moodboard.</div>
-      <div class="display off">Not a feed.</div>
-      <div class="display">A control room.</div>
+      <div class="display stretch off">Not a moodboard.</div>
+      <div class="display stretch off">Not a feed.</div>
+      <div class="display stretch">A control room.</div>
     </div>
     <p>Other tools collect what you save and ask you to slow down. Matter is for the other kind of day: fast, dense, on the edge. Everything is captured, counted, searchable, and yours.</p>
   </div>
@@ -187,7 +190,7 @@
 
 <main class="wrap" id="features">
   <article class="feature">
-    <m-slab class="head" variant="outline"><span class="display">Capture</span><span>⇧⌘4 &nbsp; ⇧⌘3 &nbsp; ⇧⌘2</span></m-slab>
+    <m-slab class="head" variant="outline"><span class="display stretch">Capture</span><span class="keys"><span data-kbd>⇧⌘4</span><span data-kbd>⇧⌘3</span><span data-kbd>⇧⌘2</span></span></m-slab>
     <div class="body">
       <div><h2>Take any part of the screen in a keystroke.</h2>
         <p>An area, a window, a whole page by scrolling, the text in it, one element cut out. The capture waits on the screen you are on: copy, save, mark up, move on.</p></div>
@@ -199,7 +202,7 @@
   </article>
 
   <article class="feature">
-    <m-slab class="head" variant="outline" rec><span class="display">Record</span><span>⇧⌘5</span></m-slab>
+    <m-slab class="head" variant="outline" rec><span class="display stretch">Record</span><span class="keys"><span data-kbd>⇧⌘5</span></span></m-slab>
     <div class="body">
       <div><h2>When a picture isn't enough, record it.</h2>
         <p>Your screen or one app, your voice, the Mac's sound and your face in a corner. Trim, zoom into what matters, export a video or a GIF.</p></div>
@@ -209,7 +212,7 @@
   </article>
 
   <article class="feature">
-    <m-slab class="head" variant="outline"><span class="display">Voice</span><span>HOLD CTRL</span></m-slab>
+    <m-slab class="head" variant="outline"><span class="display stretch">Voice</span><span class="keys">HOLD <span data-kbd>ctrl</span></span></m-slab>
     <div class="body">
       <div><h2>Talk instead of typing.</h2>
         <p>Hold Control and say it. Matter writes it in your own style, right where your cursor is. Pressed Esc by mistake? Undo. Nowhere to paste? The words wait for you.</p></div>
@@ -221,7 +224,7 @@
   </article>
 
   <article class="feature">
-    <m-slab class="head" variant="outline"><span class="display">Notes</span><span>ON EVERY CALL</span></m-slab>
+    <m-slab class="head" variant="outline"><span class="display stretch">Notes</span><span>ON EVERY CALL</span></m-slab>
     <div class="body">
       <div><h2>Every call, written down. No bot in the room.</h2>
         <p>When a call starts on Zoom, Google Meet, FaceTime, Slack, Webex or Discord, Matter offers to take notes. It listens on your Mac and writes the overview, the decisions and who does what.</p></div>
@@ -234,7 +237,7 @@
   </article>
 
   <article class="feature">
-    <m-slab class="head" variant="outline"><span class="display">Studio</span><span>9:16 &nbsp; 16:9 &nbsp; 1:1 &nbsp; 4:5</span></m-slab>
+    <m-slab class="head" variant="outline"><span class="display stretch">Studio</span><span>9:16 &nbsp; 16:9 &nbsp; 1:1 &nbsp; 4:5</span></m-slab>
     <div class="body">
       <div><h2>Talk to camera, read as you go.</h2>
         <p>Write the script in sections and read it from a prompter right under the lens. Vertical for Reels, wide for YouTube, background blurred, replaced or keyed.</p></div>
@@ -244,19 +247,19 @@
   </article>
 
   <article class="feature">
-    <m-slab class="head" variant="outline"><span class="display">Compress</span><span>RIGHT-CLICK ANY FILE</span></m-slab>
+    <m-slab class="head" variant="outline"><span class="display stretch">Compress</span><span>RIGHT-CLICK ANY FILE</span></m-slab>
     <div class="body">
       <div><h2>Make files light enough to send.</h2>
         <p>Drop a PDF or a stack of images. Matter tries every level and shows only the few worth choosing. JPEG for anywhere, AVIF for your site.</p></div>
       <div class="show"><div class="cz">
-        <div><span>QUALITY</span><b class="display">648 KB</b><em>−78%</em></div>
-        <div class="pick"><span>WEB</span><b class="display">363 KB</b><em>−88%</em></div>
-        <div><span>SMALLEST</span><b class="display">164 KB</b><em>−95%</em></div></div></div>
+        <div><span>QUALITY</span><b>648 KB</b><em>−78%</em></div>
+        <div class="pick"><span>WEB</span><b>363 KB</b><em>−88%</em></div>
+        <div><span>SMALLEST</span><b class="display stretch">164 KB</b><em>−95%</em></div></div></div>
     </div>
   </article>
 
   <section class="library" id="library">
-    <h2 class="display">One place.</h2>
+    <h2 class="display stretch">One place.</h2>
     <p>The Wall holds every capture, recording, dictation and file you drop in. Each image is described as it arrives, so you search for what was in it, not what it was called.</p>
     <div class="wall-big">
       <div class="bar"><div class="seg"><b class="on">All</b><b>Images</b><b>Videos</b><b>Docs</b></div><div class="search"></div>
@@ -266,7 +269,7 @@
   </section>
 
   <section class="local" id="local">
-    <h2 class="display">Yours. Local.</h2>
+    <h2 class="display stretch">Yours. Local.</h2>
     <p>Transcription, writing and image descriptions run on Apple silicon. Nothing leaves your Mac unless you send it to your own cloud storage. No account.</p>
     <div class="local-grid">
       <div><b>Your voice</b><p>Speech to text on device, in Italian, English and the other languages it hears.</p></div>
@@ -276,7 +279,7 @@
   </section>
 
   <section class="end">
-    <a class="slab-link" href="#download"><m-slab class="hover-close" id="endSlab"><span class="display">Download</span><span class="display">for Mac</span></m-slab></a>
+    <a class="slab-link" href="#download"><m-slab class="hover-close" id="endSlab"><span class="display stretch">Download</span><span class="display stretch">for Mac</span></m-slab></a>
     <small>Matter 2.1 beta, macOS 14 or later, Apple silicon</small>
   </section>
 </main>
@@ -287,7 +290,9 @@
 </div></footer>
 
 <script src="mark.js"></script>
+<script src="keys.js"></script>
 <script>
+  kbdify();
   // Wall tiles.
   const voiceBars = [6, 14, 22, 12, 18, 26, 10, 16, 8].map(h => `<i style="height:${h}px"></i>`).join("");
   const tiles = [["16/10","k-shot","dashboard.png"],["9/16","k-video","reel_v3.mov"],["4/3","k-dark",""],["3/2","k-voice","dictation",voiceBars],

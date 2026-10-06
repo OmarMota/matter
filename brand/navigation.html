@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App Navigation</title>
+<link rel="icon" href="mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Instrument+Sans:wght@400;500&family=Geist+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="brand.css">
+<style>
+  /* The Wall's navigation in the brand: one rail, closed to icons or open
+     to labels. Hard edges, black and chalk; where you are is a chalk block. */
+  header.top { display: flex; align-items: center; gap: 14px; padding: 14px var(--gutter); border-bottom: 1px solid var(--hairline); }
+  header.top > svg { width: 30px; fill: var(--chalk); }
+  header.top b { font-weight: 500; font-size: 14px; }
+  header.top nav { margin-left: auto; display: flex; gap: 2px; flex-wrap: wrap; }
+  header.top nav a { font-size: 13px; color: var(--ink-50); text-decoration: none; padding: 6px 10px; }
+  header.top nav a:hover, header.top nav a.on { color: var(--chalk); }
+  .intro { padding: 56px 0 8px; }
+  .intro h1 { margin: 0; font-size: clamp(36px, 5vw, 72px); }
+  .intro p { color: var(--ink-60); max-width: 44rem; margin: 16px 0 0; font-size: 16px; }
+  .switch { display: flex; gap: 8px; margin: 28px 0 14px; flex-wrap: wrap; }
+  .switch .pill.on { background: var(--chalk); color: #000; border-color: transparent; }
+
+  /* Window */
+  .win { display: grid; grid-template-columns: auto 1fr; height: 640px; border: 1px solid var(--hairline); background: #000; overflow: hidden; }
+  .rail { width: 60px; display: flex; flex-direction: column; gap: 2px; padding: 12px 10px; border-right: 1px solid var(--hairline); transition: width 220ms cubic-bezier(.2,.8,.2,1); overflow: hidden; }
+  .win.open .rail { width: 232px; }
+  .r-head { display: flex; align-items: center; height: 36px; margin-bottom: 10px; gap: 8px; }
+  .lights { display: flex; gap: 6px; padding: 0 4px; }
+  .lights i { width: 9px; height: 9px; background: rgba(244,248,233,.18); }
+  .win:not(.open) .lights { display: none; }
+  .brand { display: none; align-items: center; gap: 8px; margin-left: 4px; }
+  .win.open .brand { display: inline-flex; }
+  .brand svg { width: 26px; height: 13px; fill: var(--chalk); }
+  .wordmark { font: 600 16px/1 var(--display); letter-spacing: .01em; font-stretch: 62%; opacity: 0; }
+  .win.open .wordmark { animation: wordmark 560ms cubic-bezier(.16,1,.3,1) 80ms forwards; }
+  @keyframes wordmark { from { opacity: 0; font-stretch: 62%; } to { opacity: 1; font-stretch: 118%; } }
+  .toggle { margin-left: auto; width: 36px; height: 36px; flex: none; display: grid; place-items: center; background: none; border: 0; color: var(--ink-50); cursor: pointer; }
+  .win:not(.open) .toggle { margin: 0 auto; }
+  .toggle:hover { color: var(--chalk); background: rgba(244,248,233,.06); }
+
+  .heading { font: 400 10.5px var(--mono); letter-spacing: .08em; color: var(--ink-40); padding: 14px 10px 6px; white-space: nowrap; }
+  .win:not(.open) .heading { height: 1px; padding: 0; margin: 12px 6px; background: var(--hairline); font-size: 0; }
+  .item { position: relative; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 9px; border: 0; background: none; color: var(--ink-80); font: 400 13.5px var(--sans); text-align: left; cursor: pointer; white-space: nowrap; width: 100%; }
+  .item:hover { background: rgba(244,248,233,.06); color: var(--chalk); }
+  .item.on { background: var(--chalk); color: #000; }
+  .item svg.icon { width: 18px; height: 18px; flex: none; }
+  .item .lbl { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .item .n, .item .k { font: 400 11px var(--mono); color: var(--ink-40); }
+  .item.on .n, .item.on .k { color: rgba(0,0,0,.55); }
+  .item .k { display: none; font-size: 10px; }
+  .item:hover .k { display: inline; } .item:hover .n { display: none; }
+  .item .ext { width: 12px; height: 12px; color: var(--ink-40); }
+  .letter { width: 18px; height: 18px; flex: none; display: grid; place-items: center; font: 600 10px var(--display); font-stretch: 115%; background: rgba(244,248,233,.1); color: var(--chalk); }
+  .item.on .letter { background: #000; }
+  .win:not(.open) .item { width: 40px; justify-content: center; padding: 0; }
+  .win:not(.open) .item > :not(svg.icon):not(.letter) { display: none; }
+  .bottom { margin-top: auto; }
+
+  /* Closed: the label flies out as a chalk flag with its shortcut. */
+  .flag { position: fixed; z-index: 30; pointer-events: none; display: flex; gap: 10px; align-items: center; height: 28px; padding: 0 10px; background: var(--chalk); color: #000; font: 500 12.5px var(--sans); white-space: nowrap; transform: translateY(-50%); }
+  .flag span { font: 400 11px var(--mono); color: rgba(0,0,0,.55); }
+  .flag[hidden] { display: none; }
+
+  /* Content */
+  .main { display: grid; grid-template-rows: auto auto 1fr; min-width: 0; }
+  .tb { display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 16px; border-bottom: 1px solid var(--hairline); }
+  .seg { display: flex; border: 1px solid var(--control); }
+  .seg button { font: 500 12px var(--sans); padding: 6px 11px; background: none; border: 0; color: var(--ink-60); cursor: pointer; }
+  .seg button.on { background: var(--chalk); color: #000; }
+  .search { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 1px solid var(--control); color: var(--ink-40); font-size: 13px; min-width: 0; width: 220px; }
+  .search svg { width: 14px; height: 14px; flex: none; }
+  .search .sk { margin-left: auto; font-size: 10px; }
+  m-slab.m-chip { height: 30px; font: 400 11px/1 var(--mono); margin-left: auto; }
+  .crumb { display: flex; align-items: baseline; gap: 14px; padding: 22px 20px 14px; }
+  .crumb h2 { margin: 0; font: 600 30px/1 var(--display); font-stretch: 118%; letter-spacing: -0.02em; text-transform: uppercase; }
+  .crumb span { font: 400 12px var(--mono); color: var(--ink-40); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; padding: 0 20px 20px; align-content: start; overflow: hidden; }
+  .tiles i { aspect-ratio: 4 / 3; background: var(--raised); border: 1px solid var(--hairline); }
+  .tool { display: grid; place-items: center; align-content: center; gap: 12px; padding: 40px; color: var(--ink-60); text-align: center; }
+  .tool svg { width: 30px; height: 30px; color: var(--chalk); }
+
+  .notes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gutter); padding: 48px 0 120px; }
+  .notes div { border-top: 1px solid var(--hairline); padding-top: 14px; }
+  .notes h3 { margin: 0; font: 600 18px/1.2 var(--display); font-stretch: 115%; }
+  .notes p { color: var(--ink-60); font-size: 14px; margin: 8px 0 0; }
+  .notes p .mono { color: var(--ink-80); }
+  @media (max-width: 980px) { .notes { grid-template-columns: 1fr 1fr; } .search { display: none; } }
+  @media (max-width: 620px) { .notes { grid-template-columns: 1fr; } .win.open .rail { width: 200px; } .tb .seg { display: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <svg viewBox="0 0 540 270" aria-hidden="true"><path d="M0 0H241L270 95L299 0H540V270H299V231L270 270L241 231V270H0Z"/></svg>
+  <b>Matter brand study</b>
+  <nav aria-label="Pages"><a href="index.html">Study</a><a href="clip.html">Clip</a><a href="navigation.html" class="on">Navigation</a><a href="menu-panel.html">Menu panel</a></nav>
+</header>
+
+<main class="wrap">
+  <div class="intro">
+    <h1 class="display stretch">Finding your way</h1>
+    <p>The Wall has one rail. Closed, it is a column of icons that says where you are with a chalk block; open, the mark and MATTER widen in at the top and every place gets its name, its count and its shortcut. Click through it, or press <span data-kbd>⌘1</span> to <span data-kbd>⌘5</span> and <span data-kbd>⌘\</span> to open and close.</p>
+  </div>
+
+  <div class="switch"><button class="pill on" data-open="1">Open</button><button class="pill" data-open="0">Closed</button></div>
+
+  <div class="win open" id="win">
+    <aside class="rail" id="rail" aria-label="Navigation">
+      <div class="r-head">
+        <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="brand" aria-label="Matter"><svg viewBox="0 0 540 270"><path d="M0 0H241L270 95L299 0H540V270H299V231L270 270L241 231V270H0Z"/></svg><span class="wordmark">MATTER</span></span>
+        <button class="toggle" id="toggle" aria-label="Close the sidebar"></button>
+      </div>
+      <div id="lib"></div>
+      <div class="heading">COLLECTIONS</div>
+      <div id="cols"></div>
+      <div class="heading">TOOLS</div>
+      <div id="tools"></div>
+      <div class="bottom" id="util"></div>
+    </aside>
+    <section class="main">
+      <div class="tb">
+        <div class="seg" id="kind"><button class="on">All</button><button>Images</button><button>Videos</button><button>Doc</button></div>
+        <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search<span class="sk" data-kbd>⌘F</span></div>
+        <m-slab class="m-chip"><span>MATTER</span><span>430 MB</span></m-slab>
+      </div>
+      <div class="crumb"><h2 id="title">All</h2><span id="count">251 FILES</span></div>
+      <div id="body"></div>
+    </section>
+  </div>
+
+  <div class="notes">
+    <div><h3>One chalk block</h3><p>Where you are is the only solid thing in the rail. Hover is a 6% wash; nothing else lights up.</p></div>
+    <div><h3>Closed, then open</h3><p>Closed, each icon flies its name out as a chalk flag with its shortcut. Open, the shortcut replaces the count while you hover. <span data-kbd>⌘\</span> toggles.</p></div>
+    <div><h3>Places, then tools</h3><p>The library and your collections change what the Wall shows. Tools open their own window, so they carry an arrow out.</p></div>
+    <div><h3>Numbers in mono</h3><p>Counts, sizes and shortcuts are Geist Mono; names are Instrument Sans; the place you are in is titled in Archivo.</p></div>
+  </div>
+</main>
+
+<div class="flag" id="flag" hidden></div>
+
+<script src="../Matter/Resources/WebUI/icons.js"></script>
+<script src="mark.js"></script>
+<script src="keys.js"></script>
+<script>
+  const ic = (name) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter">${(typeof ICONS !== "undefined" ? ICONS : {})[name] || ""}</svg>`;
+  const EXT = '<svg class="ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M8 7h9v9"/></svg>';
+  const LIB = [
+    { id: "all", icon: "grid-3x3", label: "All", n: 251, k: "⌘1" },
+    { id: "fav", icon: "star", label: "Favorites", n: 18, k: "⌘2" },
+    { id: "unorg", icon: "shapes", label: "Unorganized", n: 64, k: "⌘3" },
+    { id: "cols", icon: "folder-open", label: "Collections", n: 6, k: "⌘4" },
+    { id: "voice", icon: "mic", label: "Voice", n: 32, k: "⌘5" },
+  ];
+  const COLS = [
+    { id: "c1", letter: "B", label: "Brand review", n: 41 },
+    { id: "c2", letter: "T", label: "Taxes 2026", n: 12 },
+    { id: "c3", letter: "O", label: "Onboarding film", n: 27 },
+  ];
+  const TOOLS = [
+    { id: "studio", icon: "monitor-play", label: "Browser Studio", tool: true },
+    { id: "camera", icon: "camera", label: "Camera Studio", tool: true },
+    { id: "sound", icon: "circle-dot", label: "Sound Studio", tool: true },
+  ];
+  const UTIL = [
+    { id: "compress", icon: "file-archive", label: "Compress", tool: true },
+    { id: "history", icon: "history", label: "History", n: 9 },
+  ];
+  const ALL = [...LIB, ...COLS, ...TOOLS, ...UTIL];
+  const item = (it) => `<button class="item" data-id="${it.id}" aria-label="${it.label}">${it.letter ? `<span class="letter">${it.letter}</span>` : ic(it.icon)}<span class="lbl">${it.label}</span>${it.tool ? EXT : ""}${it.n != null ? `<span class="n">${it.n}</span>` : ""}${it.k ? `<span class="k">${kbd(it.k)}</span>` : ""}</button>`;
+  for (const [id, list] of [["lib", LIB], ["cols", COLS], ["tools", TOOLS], ["util", UTIL]]) document.getElementById(id).innerHTML = list.map(item).join("");
+
+  const win = document.getElementById("win"), flag = document.getElementById("flag");
+  function select(id) {
+    const it = ALL.find(x => x.id === id);
+    document.querySelectorAll(".item").forEach(b => b.classList.toggle("on", b.dataset.id === id));
+    document.getElementById("title").textContent = it.label;
+    document.getElementById("count").textContent = it.tool ? "OPENS IN ITS OWN WINDOW" : `${it.n} FILES`;
+    document.getElementById("body").innerHTML = it.tool
+      ? `<div class="tool">${ic(it.icon)}<span>${it.label} opens in its own window.</span></div>`
+      : `<div class="tiles">${"<i></i>".repeat(Math.min(24, it.n))}</div>`;
+  }
+  function setOpen(open) {
+    win.classList.toggle("open", open);
+    const t = document.getElementById("toggle");
+    t.innerHTML = ic(open ? "panel-left-close" : "panel-left-open");
+    t.setAttribute("aria-label", open ? "Close the sidebar" : "Open the sidebar");
+    document.querySelectorAll(".switch .pill").forEach(p => p.classList.toggle("on", (p.dataset.open === "1") === open));
+    flag.hidden = true;
+  }
+  document.getElementById("rail").addEventListener("click", (e) => {
+    const b = e.target.closest(".item");
+    if (b) select(b.dataset.id);
+    if (e.target.closest("#toggle")) setOpen(!win.classList.contains("open"));
+  });
+  document.querySelector(".switch").addEventListener("click", (e) => {
+    const p = e.target.closest(".pill"); if (p) setOpen(p.dataset.open === "1");
+  });
+  document.getElementById("rail").addEventListener("pointerover", (e) => {
+    const b = e.target.closest(".item");
+    if (!b || win.classList.contains("open")) { flag.hidden = true; return; }
+    const it = ALL.find(x => x.id === b.dataset.id), r = b.getBoundingClientRect();
+    flag.innerHTML = `${it.label}${it.k ? `<span>${kbd(it.k)}</span>` : it.n != null ? `<span>${it.n}</span>` : ""}`;
+    flag.style.left = `${r.right + 8}px`; flag.style.top = `${r.top + r.height / 2}px`;
+    flag.hidden = false;
+  });
+  document.getElementById("rail").addEventListener("pointerleave", () => { flag.hidden = true; });
+  addEventListener("scroll", () => { flag.hidden = true; }, { passive: true });
+  addEventListener("keydown", (e) => {
+    if (!e.metaKey) return;
+    const n = +e.key;
+    if (n >= 1 && n <= 5) { e.preventDefault(); select(LIB[n - 1].id); }
+    if (e.key === "\\") { e.preventDefault(); setOpen(!win.classList.contains("open")); }
+  });
+  document.getElementById("kind").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    document.querySelectorAll("#kind button").forEach(x => x.classList.toggle("on", x === b));
+  });
+  kbdify();
+  setOpen(true);
+  select("all");
+</script>
+</body>
+</html>

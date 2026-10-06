@@ -17,13 +17,15 @@
   header.top nav { margin-left: auto; display: flex; gap: 2px; flex-wrap: wrap; }
   header.top nav a { font-size: 13px; color: var(--ink-50); text-decoration: none; padding: 6px 10px; border-radius: 0; }
   header.top nav a:hover { color: var(--ink-100); background: rgba(244,248,233,.06); }
+  header.top nav a.on { color: var(--chalk); }
 
   section { padding: 120px 0 0; }
   section.last { padding-bottom: 140px; }
-  h2 { font-weight: 500; font-size: clamp(28px, 3.4vw, 42px); line-height: 1.08; letter-spacing: -0.028em; margin: 0 0 12px; max-width: 22ch; }
+  h2 { font-family: var(--display); font-weight: 600; font-stretch: 115%; font-size: clamp(26px, 3vw, 40px); line-height: 1.04; letter-spacing: -0.012em; margin: 0 0 14px; max-width: 24ch; text-wrap: balance; }
   h3 { font-weight: 500; font-size: 15px; margin: 0; }
   p.note { color: var(--ink-50); font-size: 15px; max-width: 36rem; margin: 0 0 40px; }
   .grid { display: grid; gap: var(--gutter); }
+  .grid > * { min-width: 0; }
   .g2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .g3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
   .g4 { grid-template-columns: repeat(4, minmax(0,1fr)); }
@@ -32,9 +34,11 @@
 
   /* Opening */
   .opening { min-height: calc(100svh - 60px); display: grid; grid-template-rows: 1fr auto; }
-  .opening .big { display: grid; place-items: center; }
-  .opening .big svg { width: min(820px, 92vw); fill: var(--chalk); }
-  .opening h1 { margin: 40px 0 0; font-size: clamp(64px, 13vw, 210px); }
+  /* The mark is as tall as the capitals and as wide as the longest line:
+     resize the title and the slab stretches with it. */
+  .opening .big { display: flex; align-items: flex-end; }
+  .opening .big svg { fill: var(--chalk); overflow: visible; }
+  .opening h1 { margin: 0.2em 0 0; font-size: clamp(44px, 8.4vw, 136px); text-wrap: balance; }
   .opening .sub { display: flex; justify-content: space-between; gap: 32px; flex-wrap: wrap; align-items: end; margin-top: 22px; color: var(--ink-60); font-size: 17px; }
   .opening .sub p { margin: 0; max-width: 32rem; }
 
@@ -44,25 +48,11 @@
   @media (max-width: 760px) { .vf-controls { grid-template-columns: 1fr; } }
   .vf-readout { margin-top: 10px; color: var(--ink-40); }
 
-  /* Positioning */
-  .bench { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: var(--gutter); }
-  .bench > div { border-top: 1px solid var(--hairline); padding-top: 18px; }
-  .bench .vis { height: 180px; border-radius: 0; margin-bottom: 18px; display: grid; place-items: center; overflow: hidden; position: relative; }
-  .bench h3 { font-size: 20px; letter-spacing: -0.01em; }
-  .bench .who { font-size: 13px; color: var(--ink-40); margin-top: 2px; }
-  .bench p { color: var(--ink-60); font-size: 14px; margin: 10px 0 0; }
-  .vis-soft { background: #efe9e1; }
-  .vis-soft i { position: absolute; border-radius: 0; filter: blur(18px); }
-  .bench .vis-grid { background: #141414; padding: 14px; grid-template-columns: repeat(5, 1fr); gap: 8px; place-items: stretch; }
-  .vis-grid i { border-radius: 0; background: #2a2a2a; }
-  .vis-sharp { background: #000; border: 1px solid var(--hairline); }
-  .vis-sharp svg { width: 64%; fill: var(--chalk); }
-  @media (max-width: 860px) { .bench { grid-template-columns: 1fr; } }
-
   /* Character */
   .traits { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: var(--gutter); }
-  .traits div { border-top: 1px solid var(--hairline); padding-top: 16px; }
-  .traits b { display: block; font-size: clamp(34px, 3.6vw, 52px); }
+  .traits div { border-top: 1px solid var(--hairline); padding-top: 16px; container-type: inline-size; }
+  /* One line each, one size for all four: sized to fit the longest word. */
+  .traits b { display: block; white-space: nowrap; letter-spacing: -0.02em; font-size: min(48px, 10.5cqi); }
   .traits p { color: var(--ink-60); font-size: 14px; margin: 10px 0 0; }
   @media (max-width: 860px) { .traits { grid-template-columns: repeat(2, minmax(0,1fr)); } }
   .voice { margin-top: 40px; border-radius: 0; border: 1px solid var(--hairline); overflow: hidden; }
@@ -80,7 +70,7 @@
   .anatomy text.on { fill: rgba(0,0,0,.6); }
   .facts { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: var(--gutter); margin-top: 28px; }
   .facts div { border-top: 1px solid var(--hairline); padding-top: 12px; }
-  .facts b { display: block; font-weight: 500; font-size: 22px; letter-spacing: -0.02em; }
+  .facts b { display: block; font: 400 20px/1.3 var(--mono); letter-spacing: -0.02em; }
   .facts span { color: var(--ink-50); font-size: 13px; }
   @media (max-width: 760px) { .facts { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 
@@ -93,10 +83,11 @@
   .rs-readout b { color: var(--ink-100); font-weight: 400; }
   .presets { padding: 28px; display: flex; flex-wrap: wrap; gap: 28px 36px; align-items: flex-end; }
   .presets figure { margin: 0; display: grid; gap: 10px; }
-  .presets svg { fill: var(--chalk); display: block; }
+  .presets svg { fill: var(--chalk); display: block; max-width: 100%; height: auto; }
+  .presets figure { min-width: 0; max-width: 100%; }
   .presets figcaption { font-family: var(--mono); font-size: 11px; color: var(--ink-40); }
   .widths { display: grid; gap: 14px; padding: 28px; align-content: start; }
-  .widths .row { display: flex; align-items: center; gap: 18px; min-width: 0; }
+  .widths .row { display: flex; align-items: center; gap: 18px; min-width: 0; overflow: hidden; }
   .widths .row span { width: 64px; flex: none; font-family: var(--mono); font-size: 11px; color: var(--ink-40); }
   .widths svg { height: 48px; fill: var(--chalk); flex: none; }
   .containers { padding: 28px; display: grid; gap: 22px; align-content: start; }
@@ -105,6 +96,10 @@
   m-slab.m-chip { height: 30px; font: 400 11px/1 var(--mono); }
   m-slab.m-btn { height: 44px; padding: 0 22px; font-size: 14px; }
   m-slab.m-bar { width: 100%; max-width: 560px; height: 22px; font: 500 10.5px/1 var(--mono); }
+  m-slab.m-bar[progress] { height: 30px; padding: 0 12px; }
+  m-slab .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .rec-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #fff; margin-right: 8px; vertical-align: 1px; animation: recPulse 1.2s ease-in-out infinite; }
+  @keyframes recPulse { 50% { opacity: .25; transform: scale(.7); } }
   m-slab.m-title { width: 100%; max-width: 560px; height: 64px; padding: 0 24px; }
   m-slab.m-title b { font-weight: 500; font-size: 15px; }
   m-slab.m-title span { font: 400 11px var(--mono); }
@@ -128,7 +123,7 @@
   .spec .cap p { margin: 4px 0 0; font-size: 13.5px; color: var(--ink-50); }
 
   /* In-app */
-  .menubar { height: 32px; display: flex; align-items: center; justify-content: flex-end; gap: 18px; padding: 0 14px; background: rgba(30,30,32,.92); font-size: 12.5px; color: var(--ink-80); border-radius: 0; }
+  .menubar { overflow: hidden; height: 32px; display: flex; align-items: center; justify-content: flex-end; gap: 18px; padding: 0 14px; background: rgba(30,30,32,.92); font-size: 12.5px; color: var(--ink-80); border-radius: 0; }
   .menubar .sel { background: rgba(244,248,233,.16); border-radius: 0; padding: 4px 6px; display: flex; }
   .menubar .sel svg { width: 26px; fill: var(--chalk); }
   .winmock { width: 100%; border: 1px solid var(--hairline); border-radius: 0; overflow: hidden; background: #0a0a0b; }
@@ -140,12 +135,30 @@
   .winmock .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 10px; }
   .winmock .tiles i { aspect-ratio: 4/3; border-radius: 0; background: var(--raised); border: 1px solid var(--hairline); }
 
-  /* Icons */
-  .icon { width: 70%; aspect-ratio: 1; border-radius: 22.5%; overflow: hidden; }
-  .icon svg { width: 100%; height: 100%; }
-  .dock { display: flex; gap: 12px; align-items: flex-end; padding: 12px 14px; border-radius: 24px; background: rgba(40,40,40,.45); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
-  .dock .icon, .dock .other { width: 48px; flex: none; }
-  .dock .other { aspect-ratio: 1; border-radius: 22.5%; }
+  /* Icon: the one solution, alone and on a desktop with the app open */
+  .icon-solo { display: grid; place-items: center; }
+  .icon-solo img { width: min(78%, 300px); height: auto; }
+  .desktop { position: relative; aspect-ratio: 16 / 10; overflow: hidden; display: grid; grid-template-rows: 1fr auto; justify-items: center;
+    background: radial-gradient(120% 90% at 30% 10%, #3a4a5e 0%, #12161c 55%, #050607 100%); }
+  .desktop .winmock { width: 74%; align-self: center; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+  .dock { display: flex; gap: 14px; align-items: flex-end; margin-bottom: 14px; padding: 12px 16px; border-radius: 28px; background: rgba(40,40,40,.45); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+  .dock > * { width: 72px; flex: none; }
+  .dock .other { aspect-ratio: 1; border-radius: 22.5%; transform: scale(.82); }
+  .dock .me { position: relative; }
+  .dock .me img { width: 100%; height: auto; transform: scale(1.22); }
+  .dock .me::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: rgba(255,255,255,.7); }
+  @media (max-width: 760px) { .dock > * { width: 44px; } .desktop .winmock { width: 90%; } }
+
+  /* Blue on trial */
+  .trial { display: grid; grid-template-columns: 1fr 1fr; }
+  .trial > div { padding: 24px; display: grid; gap: 18px; align-content: start; }
+  .trial > div + div { border-left: 1px solid var(--hairline); }
+  .trial .pill.ring { outline: 2px solid var(--ring); outline-offset: 3px; }
+  .trial input { font: 400 22px/1.3 var(--sans); color: var(--ink-100); caret-color: var(--ring); background: transparent; border: 0; border-bottom: 1px solid var(--hairline); padding: 4px 0; width: 100%; max-width: 320px; outline: none; }
+  .trial input:focus { border-bottom-color: var(--ring); }
+  .trial .measure { height: 46px; position: relative; }
+  .trial .measure svg { width: 100%; height: 100%; }
+  @media (max-width: 760px) { .trial { grid-template-columns: 1fr; } .trial > div + div { border-left: 0; border-top: 1px solid var(--hairline); } }
 
   .type-row { display: grid; grid-template-columns: 170px 1fr; gap: 24px; align-items: baseline; padding: 22px 0; border-top: 1px solid var(--hairline); }
   .type-row .mono { color: var(--ink-40); }
@@ -167,23 +180,23 @@
   <svg class="mark" viewBox="0 0 540 270"><use href="#m"/></svg>
   <b>Matter brand study</b>
   <nav aria-label="Sections">
-    <a href="#position">Position</a><a href="#character">Character</a><a href="#mark">Mark</a><a href="#system">System</a>
-    <a href="#responsive">Responsive</a><a href="#states">States</a><a href="#app">In the app</a><a href="#icon">Icon</a><a href="#type">Type</a>
-    <a href="system.html">Playground</a><a href="landing.html">Landing</a>
+    <a href="#character">Character</a><a href="#mark">Mark</a><a href="#system">System</a>
+    <a href="#responsive">Responsive</a><a href="#states">States</a><a href="#app">In the app</a><a href="#icon">Icon</a><a href="#type">Type and colour</a>
+    <a href="system.html">Playground</a><a href="clip.html">Clip</a><a href="navigation.html">Navigation</a><a href="menu-panel.html">Menu panel</a><a href="menu-proposals.html">Menu proposals</a><a href="landing.html">Landing</a>
   </nav>
 </header>
 
 <main class="wrap">
   <section class="opening" style="padding-top:48px">
-    <div class="big"><svg viewBox="0 0 540 270" role="img" aria-label="The Matter mark"><path id="openPath" d="M0 0H241L270 95L299 0H540V270H299V231L270 270L241 231V270H0Z"/></svg></div>
+    <div class="big"><svg id="openMark" viewBox="0 0 540 270" role="img" aria-label="The Matter mark"><path id="openPath" d="M0 0H241L270 95L299 0H540V270H299V231L270 270L241 231V270H0Z"/></svg></div>
     <div>
-      <h1 class="display vf-title" id="vfTitle" contenteditable="true" spellcheck="false" title="Type your own line; move the pointer to play with width and weight">Everything that matters.</h1>
+      <h1 class="display vf-title" id="vfTitle" contenteditable="true" spellcheck="false" title="Type your own line">Everything that matters.</h1>
       <div class="vf-controls">
         <m-slider id="vfWidth" label="Width" min="62" max="125" step="1" value="62"></m-slider>
-        <m-slider id="vfWeight" label="Weight" min="100" max="900" step="10" value="800"></m-slider>
+        <m-slider id="vfWeight" label="Weight" min="100" max="900" step="10" value="600"></m-slider>
         <m-slider id="vfSize" label="Size" min="40" max="220" step="1" value="180" unit=" px"></m-slider>
       </div>
-      <div class="vf-readout mono">Archivo is a variable font: width and weight are axes, not separate files. Type over the line to try your own.</div>
+      <div class="vf-readout mono">Archivo is a variable font: width and weight are axes, not separate files. Titles sit at 110 to 125 width, weight 600. The mark above is as tall as the capitals and as wide as the longest line. Type over the line to try your own.</div>
       <div class="sub">
         <p>Matter is the control room for everything you capture on a Mac. Not a calm place to drift through your thoughts: a sharp tool for people who want every screenshot, recording, word and meeting under control.</p>
         <span class="mono" style="color:var(--ink-40)">Brand study, second pass, 5 Oct 2026</span>
@@ -191,36 +204,14 @@
     </div>
   </section>
 
-  <section id="position">
-    <h2>Where Matter stands</h2>
-    <p class="note">Two products already collect what you save. One is soft, one is neutral. Matter takes the other side: hard edges, density, speed, control.</p>
-    <div class="bench">
-      <div>
-        <div class="vis vis-soft" aria-hidden="true"><i style="width:180px;height:140px;background:#e8b9a6;left:12%;top:18%"></i><i style="width:160px;height:160px;background:#b9c9e2;right:10%;top:8%"></i><i style="width:140px;height:110px;background:#d9d2a8;left:38%;bottom:-6%"></i></div>
-        <h3>mymind</h3><div class="who">Soft. A calm extension of your mind.</div>
-        <p>Serif type, pastels, slow transitions, no folders. Saving feels meditative; finding things is left to serendipity.</p>
-      </div>
-      <div>
-        <div class="vis vis-grid" id="cosmosGrid" aria-hidden="true"></div>
-        <h3>Cosmos</h3><div class="who">Neutral. A feed of things you liked.</div>
-        <p>A clean grid of images, like a quieter Pinterest. Pleasant and generic: it could hold anyone's taste.</p>
-      </div>
-      <div>
-        <div class="vis vis-sharp" aria-hidden="true"><svg viewBox="0 0 540 270"><use href="#m"/></svg></div>
-        <h3>Matter</h3><div class="who">Sharp. Everything under control.</div>
-        <p>Straight cuts, black, dense information, keyboard first. It captures everything, keeps what matters and finds it in a second. For people working at the edge of their day.</p>
-      </div>
-    </div>
-  </section>
-
   <section id="character">
-    <h2>Character</h2>
+    <h2 class="stretch">Character</h2>
     <p class="note">Four words to check every decision against, from a button label to the speed of an animation.</p>
     <div class="traits">
-      <div><b class="display">Sharp</b><p>Straight cuts, points instead of curves, nothing soft for its own sake.</p></div>
-      <div><b class="display">In control</b><p>You decide what stays. Everything is in sight, counted and findable.</p></div>
-      <div><b class="display">On the edge</b><p>Built for the limit of a workday: fast, dense, keyboard first.</p></div>
-      <div><b class="display">Direct</b><p>Short words that say what happened. No apologies, no cheerleading.</p></div>
+      <div><b class="display stretch">Sharp</b><p>Straight cuts, points instead of curves, nothing soft for its own sake.</p></div>
+      <div><b class="display stretch">In control</b><p>You decide what stays. Everything is in sight, counted and findable.</p></div>
+      <div><b class="display stretch">On the edge</b><p>Built for the limit of a workday: fast, dense, keyboard first.</p></div>
+      <div><b class="display stretch">Direct</b><p>Short words that say what happened. No apologies, no cheerleading.</p></div>
     </div>
     <div class="voice">
       <div class="r h"><div>Matter says</div><div>Not</div></div>
@@ -232,7 +223,7 @@
   </section>
 
   <section id="mark">
-    <h2>The mark: two blocks, one joint</h2>
+    <h2 class="stretch">The mark: two blocks, one joint</h2>
     <p class="note">Two blocks held by a joint. The joint has a V cut down from the top and, at the bottom, a slot with a tooth hanging in it, its tip on the baseline. Both points aim down: things come in from the top and drop through. The space between the V and the slot is the edge, where Matter sits.</p>
     <div class="card anatomy">
       <svg viewBox="-80 -70 700 420" aria-label="Construction of the mark">
@@ -266,8 +257,8 @@
   </section>
 
   <section id="responsive">
-    <h2>Responsive: drag the corner</h2>
-    <p class="note">The mark recalibrates to any box. The blocks take the width; the joint follows the height; under 28 px the tooth goes and the cuts open up so it still reads.</p>
+    <h2 class="stretch">Responsive: drag the corner</h2>
+    <p class="note">The mark recalibrates to any box. The blocks take the width; the joint follows the height; under 28 px the cuts open up, a wider joint and a deeper slot, so the V and the tooth still read. The tooth never goes.</p>
     <div class="card" style="padding:20px">
       <div class="resizer" id="resizer"><svg id="rsSvg"><path id="rsPath"/></svg><span class="grip" aria-hidden="true"></span></div>
       <div class="rs-readout" id="rsReadout"></div>
@@ -276,7 +267,7 @@
   </section>
 
   <section id="system">
-    <h2>A system, not a picture</h2>
+    <h2 class="stretch">A system, not a picture</h2>
     <p class="note">The points are sized by the height only, so the slab can be as wide as it needs to be. The same mark is the logo, a chip in the toolbar, a button, a progress bar and the head of a window.</p>
     <div class="grid g2">
       <div class="card widths" id="widths"></div>
@@ -287,10 +278,10 @@
           <m-slab class="m-btn"><span>Capture</span><span>⇧⌘4</span></m-slab>
           <m-slab class="m-btn" variant="outline"><span>Record</span><span>⇧⌘5</span></m-slab></div>
         <div class="line"><span class="k">Recording</span>
-          <m-slab class="m-btn" rec><span>REC</span><span>02:14</span></m-slab></div>
+          <m-slab class="m-btn" rec><span><i class="rec-dot" aria-hidden="true"></i>REC</span><span class="num" id="recTime">02:00</span></m-slab></div>
         <div class="line" style="align-items:flex-start"><span class="k">Progress</span>
-          <div style="flex:1;display:grid;gap:6px;min-width:200px"><m-slab class="m-bar" id="progBar"><span>DOWNLOADING</span><span id="progR">0%</span></m-slab>
-            <span class="mono" style="color:var(--ink-40)">the edge closes as it fills</span></div></div>
+          <div style="flex:1;display:grid;gap:6px;min-width:200px"><m-slab class="m-bar" id="progBar" progress="0"><span>DOWNLOADING</span><span id="progR">0%</span></m-slab>
+            <span class="mono" style="color:var(--ink-40)">the V and the tooth ride the download</span></div></div>
         <div class="line"><span class="k">Window head</span>
           <m-slab class="m-title" variant="outline"><b>Brand review</b><span>31 MIN, GOOGLE MEET</span></m-slab></div>
       </div>
@@ -299,13 +290,13 @@
   </section>
 
   <section id="states">
-    <h2>The edge tells you what Matter is doing</h2>
-    <p class="note">Each state changes one thing: the gap between the points. Nothing else moves. Every mark rests at the base shape; press play (or the card) to run a state once, with its Matter sound.</p>
+    <h2 class="stretch">The edge tells you what Matter is doing</h2>
+    <p class="note">Each state moves the joint only: the V and the tooth. The blocks stay where they are. Idle is the mark at rest; press play (or the card) on the others to run them once, with their Matter sound.</p>
     <div class="grid g3 states" id="states-grid"></div>
   </section>
 
   <section id="app">
-    <h2>In the app</h2>
+    <h2 class="stretch">In the app</h2>
     <p class="note">Small and working in the chrome; large only where Matter introduces itself.</p>
     <div class="grid g2">
       <div class="card spec"><div class="stage" style="aspect-ratio:auto;display:block;padding:0">
@@ -313,7 +304,8 @@
           <div style="padding:22px 18px;display:grid;justify-items:end">
             <m-slab class="m-chip" variant="outline"><span>LISTENING</span><span>0:07</span></m-slab>
           </div></div>
-        <div class="cap"><h3>Menu bar</h3><p>The status item is the mark, and it shows state: the edge listens, works, records.</p></div></div>
+        <div class="cap"><h3>Menu bar</h3><p>The status item is the mark, and it shows state: the joint listens, works, records. Click it for the panel.</p>
+          <div class="links-out" style="margin-top:14px"><a class="pill" href="menu-panel.html">Menu panel</a><a class="pill" href="menu-proposals.html">Menu proposals</a></div></div></div>
       <div class="card spec"><div class="stage" style="aspect-ratio:auto;padding:14px;display:block">
           <div class="winmock"><div class="tb"><i></i><i></i><i></i><div class="seg"><b class="on">All</b><b>Images</b><b>Videos</b></div>
             <span style="flex:1"></span><m-slab class="m-chip"><span>MATTER</span><span>430 MB</span></m-slab></div>
@@ -322,8 +314,8 @@
       <div class="card spec"><div class="stage" style="aspect-ratio:auto;padding:28px;display:grid;gap:16px;justify-items:center">
           <svg viewBox="0 0 540 270" style="width:140px;fill:var(--chalk)"><path id="setupPath"/></svg>
           <span style="font-size:13px;color:var(--ink-60)">Getting the dictation model ready</span>
-          <m-slab class="m-bar" id="setupBar" style="max-width:260px"><span>1.2 GB</span><span id="setupR">38%</span></m-slab></div>
-        <div class="cap"><h3>Setup</h3><p>The mark and the bar close their edges together as the models download.</p></div></div>
+          <m-slab class="m-bar" id="setupBar" progress="0" style="max-width:260px"><span>1.2 GB</span><span id="setupR">0%</span></m-slab></div>
+        <div class="cap"><h3>Setup</h3><p>The joint rides the bar as the models download: black behind it, chalk still to come.</p></div></div>
       <div class="card spec"><div class="stage" style="aspect-ratio:auto;padding:28px;display:grid;gap:12px;justify-items:center;text-align:center">
           <svg viewBox="0 0 540 270" style="width:120px;fill:var(--chalk)"><use href="#m"/></svg>
           <b style="font-weight:500;font-size:17px">Matter</b><span class="mono" style="color:var(--ink-40)">2.1.0-beta.1, Apple M4 Pro, 24 GB</span>
@@ -333,35 +325,49 @@
   </section>
 
   <section id="icon">
-    <h2>App icon</h2>
-    <p class="note">The Dock icon is part of the system too: it can show state, like the menu bar. It is the one rounded shape here: macOS cuts every app icon to its own rounded square, so the tiles are shown as they will appear.</p>
-    <div class="grid g4">
-      <div class="card spec"><div class="stage" style="aspect-ratio:1"><div class="icon" id="iconA"></div></div>
-        <div class="cap"><h3>Black tile</h3><p>The slab in chalk across a black room.</p></div></div>
-      <div class="card spec"><div class="stage" style="aspect-ratio:1"><div class="icon" id="iconB"></div></div>
-        <div class="cap"><h3>Cut tile</h3><p>The tile is the mark: the joint cut straight into it.</p></div></div>
-      <div class="card spec"><div class="stage" style="aspect-ratio:1"><div class="icon" id="iconC"></div></div>
-        <div class="cap"><h3>Cut tile, recording</h3><p>While Matter records, the tooth in the icon turns red.</p></div></div>
-      <div class="card spec"><div class="stage" style="aspect-ratio:1;background:radial-gradient(120% 90% at 30% 10%, #3a4a5e 0%, #12161c 55%, #050607 100%)">
-          <div class="dock"><div class="other" style="background:linear-gradient(#5ac8fa,#007aff)"></div><div class="icon" id="iconD1"></div><div class="icon" id="iconD2"></div></div></div>
-        <div class="cap"><h3>In the Dock</h3><p>At 48 points the points still read.</p></div></div>
+    <h2 class="stretch">App icon</h2>
+    <p class="note">One icon: the chalk slab on black, on Apple's template. It is the one rounded shape here, because macOS cuts every app icon to its own rounded square.</p>
+    <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)">
+      <div class="card spec"><div class="stage icon-solo" style="aspect-ratio:auto;flex:1"><img src="app-icon-1024.png" alt="The Matter app icon"></div>
+        <div class="cap"><h3>The icon</h3><p class="mono" style="color:var(--ink-40)">1024 × 1024, app-icon-1024.png</p></div></div>
+      <div class="card spec"><div class="stage desktop">
+          <div class="winmock"><div class="tb"><i></i><i></i><i></i><div class="seg"><b class="on">All</b><b>Images</b><b>Videos</b></div>
+            <span style="flex:1"></span><m-slab class="m-chip"><span>MATTER</span><span>430 MB</span></m-slab></div>
+            <div class="tiles"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+          <div class="dock"><div class="other" style="background:linear-gradient(#5ac8fa,#007aff)"></div><div class="other" style="background:linear-gradient(#f2f2f7,#c7c7cc)"></div><div class="me"><img src="app-icon-1024.png" alt=""></div><div class="other" style="background:linear-gradient(#ffd60a,#ff9f0a)"></div></div></div>
+        <div class="cap"><h3>With the app open</h3><p>The Wall on the desktop, the icon in a full-size Dock with its running dot.</p></div></div>
     </div>
+    <style>@media (max-width: 860px) { #icon .grid { grid-template-columns: 1fr !important; } }</style>
   </section>
 
   <section id="type" class="last">
-    <h2>Type and colour</h2>
-    <p class="note">One heavy condensed voice for the few lines that hit, a quiet grotesque for everything else. Black and chalk; colour only for state.</p>
+    <h2 class="stretch">Type and colour</h2>
+    <p class="note">Three faces, each with one job. Archivo, wide, for titles. Instrument Sans for everything you read. Geist Mono for anything technical and every number. Black and chalk; colour only for state.</p>
     <div class="card" style="padding:8px 24px">
-      <div class="type-row" style="border-top:0"><span class="mono">Archivo 62% width, 800</span><span class="display" style="font-size:clamp(48px,8vw,112px)">Keep what matters.</span></div>
-      <div class="type-row"><span class="mono">Instrument Sans 500</span><span style="font-weight:500;font-size:32px;letter-spacing:-0.025em">Every capture, under control.</span></div>
-      <div class="type-row"><span class="mono">Instrument Sans 400, ink 60</span><span style="color:var(--ink-60);max-width:34rem">Screenshots, recordings, dictation and meeting notes land in one library you can search in a second.</span></div>
-      <div class="type-row"><span class="mono">Geist Mono, data only</span><span class="mono" style="color:var(--ink-60);font-size:13px">⇧⌘4 · 2.9 MB → 363 KB · 251 FILES</span></div>
+      <div class="type-row" style="border-top:0"><span class="mono">Titles. Archivo 118 width, 600</span><span class="display stretch" style="font-size:clamp(44px,7vw,100px)">Keep what matters.</span></div>
+      <div class="type-row"><span class="mono">Section titles. Archivo 115, 600</span><span style="font-family:var(--display);font-stretch:115%;font-weight:600;font-size:32px;letter-spacing:-0.012em">Every capture, under control.</span></div>
+      <div class="type-row"><span class="mono">Body. Instrument Sans 400 and 500</span><span style="color:var(--ink-60);max-width:34rem">Screenshots, recordings, dictation and meeting notes land in one library you can <span style="color:var(--ink-100);font-weight:500">search in a second</span>.</span></div>
+      <div class="type-row"><span class="mono">Technical and numbers. Geist Mono</span><span class="mono" style="color:var(--ink-60);font-size:13px">⇧⌘4 · 2.9 MB → 363 KB · 251 FILES · 02:14</span></div>
     </div>
     <div class="grid g4" style="margin-top:var(--gutter)">
       <div class="card swatch"><div class="c" style="background:#000"></div><div class="cap"><h3>Black</h3><p class="mono">#000000, the room</p></div></div>
       <div class="card swatch"><div class="c" style="background:#f4f8e9"></div><div class="cap"><h3>Chalk</h3><p class="mono">#F4F8E9, mark and text</p></div></div>
       <div class="card swatch"><div class="c" style="background:#ff453a"></div><div class="cap"><h3>Record</h3><p class="mono">#FF453A, only while recording</p></div></div>
-      <div class="card swatch"><div class="c" style="background:#2d8bff"></div><div class="cap"><h3>Focus</h3><p class="mono">#2D8BFF, focus ring</p></div></div>
+      <div class="card swatch"><div class="c" style="background:#2d8bff"></div><div class="cap"><h3>Focus, on trial</h3><p class="mono">#2D8BFF, see below</p></div></div>
+    </div>
+    <h3 style="margin:56px 0 6px">Where the blue is used</h3>
+    <p class="note" style="margin-bottom:20px">Three places only, all invisible until you use the keyboard or look at a drawing: the focus ring, the text caret, and the construction lines on the mark. Left as it is, right with chalk instead. Without it the palette is black, chalk and red.</p>
+    <div class="card trial">
+      <div style="--ring:#2d8bff"><span class="mono" style="color:var(--ink-40)">WITH BLUE · #2D8BFF</span>
+        <div><a class="pill ring" href="#type">Focused button</a></div>
+        <input type="text" placeholder="Type here" aria-label="Try the caret">
+        <div class="measure"><svg viewBox="0 0 300 46"><g stroke="var(--ring)" fill="none" stroke-width="1.2"><path d="M10 23H290M10 15V31M290 15V31"/></g><text x="150" y="14" text-anchor="middle" font-family="Geist Mono" font-size="11" fill="rgba(244,248,233,.5)">n = 0.2175 h</text></svg></div>
+      </div>
+      <div style="--ring:#f4f8e9"><span class="mono" style="color:var(--ink-40)">WITHOUT · CHALK</span>
+        <div><a class="pill ring" href="#type">Focused button</a></div>
+        <input type="text" placeholder="Type here" aria-label="Try the caret">
+        <div class="measure"><svg viewBox="0 0 300 46"><g stroke="rgba(244,248,233,.55)" fill="none" stroke-width="1.2" stroke-dasharray="3 3"><path d="M10 23H290M10 15V31M290 15V31"/></g><text x="150" y="14" text-anchor="middle" font-family="Geist Mono" font-size="11" fill="rgba(244,248,233,.5)">n = 0.2175 h</text></svg></div>
+      </div>
     </div>
   </section>
 </main>
@@ -371,7 +377,21 @@
 <script src="mark.js"></script>
 <script>
 
-  document.getElementById("cosmosGrid").innerHTML = Array.from({ length: 15 }, () => "<i></i>").join("");
+
+  // The nav lights up the section you are reading: the last one whose top
+  // has passed just under the header.
+  const navLinks = [...document.querySelectorAll('header.top nav a[href^="#"]')];
+  const spied = navLinks.map(a => document.querySelector(a.getAttribute("href")));
+  function spy() {
+    const line = 120;
+    let cur = -1;
+    spied.forEach((sec, i) => { if (sec.getBoundingClientRect().top <= line) cur = i; });
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) cur = spied.length - 1;
+    navLinks.forEach((a, i) => a.classList.toggle("on", i === cur));
+  }
+  addEventListener("scroll", spy, { passive: true });
+  addEventListener("resize", spy);
+  spy();
 
   // Responsive: a resizable box redraws the mark for its exact size.
   const rs = document.getElementById("resizer");
@@ -381,11 +401,11 @@
     const svg = document.getElementById("rsSvg");
     svg.setAttribute("viewBox", `0 0 ${w} ${hh}`);
     document.getElementById("rsPath").setAttribute("d", slabPath(m));
-    document.getElementById("rsReadout").innerHTML = `<span>box <b>${w} × ${hh}</b></span><span>ratio <b>${(w / hh).toFixed(2)} : 1</b></span><span>joint <b>${m.n.toFixed(1)} px</b></span><span>V <b>${m.top.toFixed(1)}</b></span><span>slot <b>${m.bottom.toFixed(1)}</b></span><span>cut <b>${m.small ? "small (no tooth)" : "full"}</b></span>`;
+    document.getElementById("rsReadout").innerHTML = `<span>box <b>${w} × ${hh}</b></span><span>ratio <b>${(w / hh).toFixed(2)} : 1</b></span><span>joint <b>${m.n.toFixed(1)} px</b></span><span>V <b>${m.top.toFixed(1)}</b></span><span>slot <b>${m.bottom.toFixed(1)}</b></span><span>cut <b>${m.small ? "open (under 28 px)" : "full"}</b></span>`;
   }).observe(rs);
 
   // The same rules at the sizes Matter uses.
-  const presets = [[14, 2, "menu bar 14"], [20, 2, "favicon 20"], [28, 2, "28: full cut starts"], [48, 2, "48"], [72, 1.3, "72, compact"], [96, 2, "96"], [64, 6, "64, banner 6 : 1"]];
+  const presets = [[14, 2, "menu bar 14"], [20, 2, "favicon 20"], [28, 2, "28: full proportions start"], [48, 2, "48"], [72, 1.3, "72, compact"], [96, 2, "96"], [64, 6, "64, banner 6 : 1"]];
   document.getElementById("presets").innerHTML = presets.map(([hh, r, label]) => {
     const w = Math.round(hh * r);
     return `<figure><svg viewBox="0 0 ${w} ${hh}" width="${w}" height="${hh}"><path d="${slabPath(responsive(w, hh))}"/></svg><figcaption>${label}</figcaption></figure>`;
@@ -398,65 +418,115 @@
   }
   widths.insertAdjacentHTML("beforeend", `<span class="mono" style="color:var(--ink-40)">same height, the points never change</span>`);
 
-  // App icons, from the same rules.
-  const blackTile = `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#000"/><path transform="translate(14 32)" d="${slabPath({ w: 72, h: 36 })}" fill="#f4f8e9"/></svg>`;
-  const cutTile = (rec) => {
-    const tip = rec ? `<path d="${toothPath({ w: 100, h: 100 })}" fill="#ff453a"/>` : "";
-    return `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#f4f8e9"/><path d="${cutsPath({ w: 100, h: 100 })}" fill="#000"/>${tip}</svg>`;
-  };
-  document.getElementById("iconA").innerHTML = blackTile;
-  document.getElementById("iconA").style.boxShadow = "inset 0 0 0 1px rgba(244,248,233,.14)";
-  document.getElementById("iconB").innerHTML = cutTile(false);
-  document.getElementById("iconC").innerHTML = cutTile(true);
-  document.getElementById("iconD1").innerHTML = blackTile;
-  document.getElementById("iconD2").innerHTML = cutTile(false);
-
   // Live states: the edge is the only thing that moves.
   const h = 270, rest = h * 0.50;
   const set = (id, edge) => document.getElementById(id).setAttribute("d", slabPath(depthsForEdge(h, edge)));
   const progBar = document.getElementById("progBar"), setupBar = document.getElementById("setupBar");
-  // Variable title: three sliders drive Archivo's width and weight axes and the size.
+  // Variable title: three sliders drive Archivo's width and weight axes and
+  // the size. The mark above is as tall as the capitals and as wide as the
+  // longest line, so it stretches with the text.
   const vf = document.getElementById("vfTitle");
   const vfWidth = document.getElementById("vfWidth"), vfWeight = document.getElementById("vfWeight"), vfSize = document.getElementById("vfSize");
   vfSize.value = Math.round(parseFloat(getComputedStyle(vf).fontSize));
+  let capRatio = 0.72;
+  function measureCaps() {
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.font = `600 100px Archivo`;
+    const m = ctx.measureText("H");
+    if (m.actualBoundingBoxAscent > 0) capRatio = m.actualBoundingBoxAscent / 100;
+  }
+  function fitMark() {
+    const range = document.createRange();
+    range.selectNodeContents(vf);
+    const lines = new Map();
+    for (const r of range.getClientRects()) {
+      if (!r.width) continue;
+      const k = Math.round(r.top);
+      const l = lines.get(k) || { a: Infinity, b: -Infinity };
+      lines.set(k, { a: Math.min(l.a, r.left), b: Math.max(l.b, r.right) });
+    }
+    const w = Math.max(40, ...[...lines.values()].map(l => l.b - l.a));
+    const hh = Math.max(8, parseFloat(getComputedStyle(vf).fontSize) * capRatio);
+    const svg = document.getElementById("openMark");
+    svg.setAttribute("viewBox", `0 0 ${w.toFixed(1)} ${hh.toFixed(1)}`);
+    svg.setAttribute("width", w.toFixed(1)); svg.setAttribute("height", hh.toFixed(1));
+    document.getElementById("openPath").setAttribute("d", slabPath(responsive(w, hh)));
+  }
   function drawTitle() {
     vf.style.fontVariationSettings = `'wdth' ${vfWidth.value}, 'wght' ${vfWeight.value}`;
     vf.style.fontSize = `${vfSize.value}px`;
+    fitMark();
   }
   for (const el of [vfWidth, vfWeight, vfSize]) el.addEventListener("input", drawTitle);
+  vf.addEventListener("input", fitMark);
+  new ResizeObserver(fitMark).observe(vf);
+  // On arrival the title opens from condensed to 118, and the mark with it.
+  document.fonts.load("600 100px Archivo").then(() => {
+    measureCaps();
+    if (still) { vfWidth.value = 118; drawTitle(); return; }
+    const t0 = performance.now(), dur = 1600;
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 4);
+      vfWidth.value = 62 + (118 - 62) * e;
+      drawTitle();
+      if (k < 1) requestAnimationFrame(step);
+    };
+    setTimeout(() => requestAnimationFrame(step), 250);
+  });
+  drawTitle();
+
   const ramp = (p, a, b) => { const t = Math.max(0, Math.min(1, (p - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const lerp = (a, b, k) => a + (b - a) * k;
+  // Overshoots and settles: the "woop".
+  const backOut = (k) => { const c = 2.2; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+  const mixHex = (x, y, k) => "#" + [0, 2, 4].map(i => Math.round(lerp(parseInt(x.substr(i + 1, 2), 16), parseInt(y.substr(i + 1, 2), 16), k)).toString(16).padStart(2, "0")).join("");
 
   // Each state is a function of its own time t (seconds), so one can start
-  // over without touching the others. `sound` plays at `cue` seconds when a
-  // state is played; at rest every mark shows the base shape.
-  const mark = (edge) => slabPath(depthsForEdge(h, Math.max(0, edge)));
+  // over without touching the others. Only the joint moves: its position
+  // (cx), its width (n) and the depth of the V and the slot.
+  const N = h * RATIO.n, D = depthsForEdge(h, rest);
+  const joint = ({ cx = 270, n = N, top = D.top, bottom = D.bottom } = {}) => slabPath({ w: 540, h, cx, n, top, bottom });
+  // Squeeze toward the centre: the joint narrows to a hairline and opens again.
+  const squeeze = (k) => Math.sin(Math.PI * k);
   const STATES = [
-    { id: "idle", title: "Idle", text: "The edge at rest, 0.50 h. Waiting for you.", period: 4,
-      draw: () => ({ d: mark(rest) }) },
-    { id: "listen", title: "Listening", text: "The V and the slot lean in and back with your voice.", period: 6,
-      sound: "dictation-start", cue: 0, draw: (t) => ({ d: mark(rest - voice(t + 1) * 70) }) },
-    { id: "work", title: "Working", text: "The edge closes as the task advances.", period: 5.6,
-      sound: "dictation-done", cue: 5, draw: (t) => { const q = Math.min(1, t / 5); return { d: mark(rest * (1 - q)), readout: `${Math.round(q * 100)}%` }; } },
-    { id: "captured", title: "Captured", text: "The V drops onto the slot for an instant, then lets go.", period: 2.2,
-      sound: "capture", cue: 0.26, draw: (t) => { const c = t / 2.2; return { d: mark(c < 0.12 ? rest * (1 - c / 0.12) : c < 0.3 ? 0 : rest * Math.min(1, (c - 0.3) / 0.18)) }; } },
-    { id: "rec", title: "Recording", text: "The mark turns red, the cuts close into a full block and REC rises in. The only colour the mark takes.", period: 4,
+    { id: "idle", title: "Idle", text: "The mark at rest. Nothing moves: Matter is waiting for you.", still: true,
+      draw: () => ({ d: joint() }) },
+    { id: "listen", title: "Listening", text: "The V and the tooth swoop to the right, back to the left and settle, overshooting each stop. Matter hears you.", period: 2.6,
+      sound: "dictation-start", cue: 0, draw: (t) => {
+        const legs = [[270, 400], [400, 140], [140, 270]], leg = Math.min(2, Math.floor(t / 0.8)), k = Math.min(1, (t - leg * 0.8) / 0.8);
+        const [from, to] = legs[leg];
+        return { d: joint({ cx: lerp(from, to, backOut(k)) }) };
+      } },
+    { id: "work", title: "Working", text: "The V and the tooth stretch and shrink in height, three slow lifts, like something heavy going up. Matter is on it.", period: 3.9,
+      sound: "dictation-done", cue: 3.6, draw: (t) => {
+        const lift = Math.pow(Math.sin(Math.PI * Math.min(1, (t % 1.3) / 1.3)), 2);
+        return { d: joint({ top: D.top * (1 - 0.55 * lift), bottom: D.bottom * (1 + 0.9 * lift) }) };
+      } },
+    { id: "captured", title: "Captured", text: "The joint swells, then squeezes into the centre and opens back. Got it.", period: 1.5,
+      sound: "capture", cue: 0.35, draw: (t) => {
+        const grow = ramp(t, 0, 0.3) * (1 - ramp(t, 0.3, 0.6)), sq = t < 0.3 ? 0 : t < 0.6 ? ramp(t, 0.3, 0.6) : 1 - ramp(t, 0.75, 1.3);
+        return { d: joint({ n: N * (1 + 0.9 * grow) * (1 - 0.94 * sq), top: D.top * (1 + 0.25 * grow), bottom: D.bottom * (1 + 0.25 * grow) }) };
+      } },
+    { id: "rec", title: "Recording", text: "The M closes into a solid rectangle as it turns from chalk to red, then REC rises in from below, wide 125, weight 700. The only colour the mark takes.", period: 4,
       sound: "record-start", cue: 0.05, draw: (t) => {
         const rc = t / 4, rp = rc < 0.6 ? rc / 0.6 : rc < 0.85 ? 1 : 1 - (rc - 0.85) / 0.15;
-        const d0 = depthsForEdge(h, rest), closed = 1 - ramp(rp, 0.1, 0.65);
-        const rise = ramp(rp, 0.6, 0.85);
-        return { d: slabPath({ ...d0, top: d0.top * closed, bottom: d0.bottom * closed }), fill: rp > 0.02 ? "#ff453a" : null,
-                 rec: rise > 0 ? 1 : 0, recY: 178 + (1 - rise) * 200, recW: 125 - 63 * rise };
+        const close = ramp(rp, 0.05, 0.6), rise = ramp(rp, 0.6, 0.9);
+        return { d: joint({ top: D.top * (1 - close), bottom: D.bottom * (1 - close) }), fill: mixHex("#f4f8e9", "#ff453a", close),
+                 rec: rise > 0 ? 1 : 0, recY: 178 + (1 - rise) * 200 };
       } },
-    { id: "refused", title: "Refused", text: "The edge flinches open, twice. Something needs you.", period: 3,
-      sound: "error", cue: 0, draw: (t) => { const e = t / 3; return { d: mark(rest + (e < 0.3 ? Math.abs(Math.sin((e / 0.3) * Math.PI * 2)) : 0) * 60) }; } },
+    { id: "refused", title: "Refused", text: "The joint squeezes into the centre twice and comes back. Something needs you.", period: 1.3,
+      sound: "error", cue: 0, draw: (t) => {
+        const k = Math.min(1, t / 1.1), s2 = squeeze((k * 2) % 1);
+        return { d: joint({ n: N * (1 - 0.94 * s2) }) };
+      } },
   ];
 
   const grid = document.getElementById("states-grid");
   grid.innerHTML = STATES.map(st => `
-    <div class="card spec" data-state="${st.id}">
-      <button class="play-btn" data-play="${st.id}" aria-label="Play ${st.title}">▶</button>
-      <div class="stage"><svg viewBox="0 -20 540 310"><path class="sp"/><text class="st" x="270" y="178" clip-path="url(#recClip)" text-anchor="middle" font-family="Archivo" font-size="120" fill="#fff" letter-spacing="6" opacity="0">REC</text></svg></div>
-      <div class="cap"><h3>${st.title}</h3><p>${st.text}</p>${st.id === "work" ? '<span class="readout">0%</span>' : ""}<span class="sound">${st.sound ? `sound: Matter-${st.sound}` : "silent"}</span></div>
+    <div class="card spec"${st.still ? ' style="cursor:default"' : ""} data-state="${st.id}">
+      ${st.still ? "" : `<button class="play-btn" data-play="${st.id}" aria-label="Play ${st.title}">▶</button>`}
+      <div class="stage"><svg viewBox="0 -20 540 310"><path class="sp"/><text class="st" x="270" y="178" clip-path="url(#recClip)" text-anchor="middle" font-family="Archivo" font-size="120" fill="#fff" letter-spacing="4" opacity="0">REC</text></svg></div>
+      <div class="cap"><h3>${st.title}</h3><p>${st.text}</p><span class="sound">${st.sound ? `sound: Matter-${st.sound}` : "silent, static"}</span></div>
     </div>`).join("");
   const born = performance.now() / 1000;
   const cards = STATES.map(st => ({ st, el: grid.querySelector(`[data-state="${st.id}"]`), t0: born, playing: false, timer: null }));
@@ -467,8 +537,7 @@
     path.setAttribute("fill", frame.fill || "#f4f8e9");
     text.setAttribute("opacity", (frame.rec || 0).toFixed(2));
     text.setAttribute("y", (frame.recY || 178).toFixed(1));
-    // Archivo is variable: REC comes in wide and tightens as it locks in.
-    text.style.fontVariationSettings = `'wdth' ${(frame.recW || 62).toFixed(1)}, 'wght' 800`;
+    text.style.fontVariationSettings = `'wdth' 125, 'wght' 700`;
   }
 
   const sounds = {};
@@ -499,10 +568,10 @@
   }
   grid.addEventListener("click", (e) => {
     const card = e.target.closest("[data-state]");
-    if (card) play(cards.find(c => c.st.id === card.dataset.state));
+    if (card && card.querySelector(".play-btn")) play(cards.find(c => c.st.id === card.dataset.state));
   });
 
-  const base = { d: mark(rest), readout: "0%" };
+  const base = { d: joint() };
   function drawStates(isStill) {
     const now = performance.now() / 1000;
     for (const c of cards) {
@@ -512,20 +581,23 @@
         if (t >= c.st.period) stop(c); else frame = c.st.draw(t);
       }
       paint(c.el.querySelector("svg"), frame);
-      if (c.st.id === "work") c.el.querySelector(".readout").textContent = frame.readout || "0%";
     }
   }
+  // Downloads: the joint rides the bar, 0 to 100% then a beat at full.
+  const ride = (s, period) => Math.min(1, (s % period) / (period - 1.2));
+  // REC counts 02:00 to 02:30 and starts over.
+  const recTime = document.getElementById("recTime");
+  let recS = 0;
+  if (!still) setInterval(() => { recS = (recS + 1) % 31; recTime.textContent = `02:${String(recS).padStart(2, "0")}`; }, 1000);
   loop((s, isStill) => {
-    set("openPath", rest);
-    const p = 0.62;
+    const p = isStill ? 0.62 : ride(s, 7), sp = isStill ? 0.38 : ride(s + 2.3, 9);
     drawStates(isStill);
     set("mbPath", rest);
-    const sp = 0.38;
-    set("setupPath", rest * (1 - sp));
-    setupBar.setAttribute("edge", (0.50 * (1 - sp)).toFixed(3));
-    document.getElementById("setupR").textContent = `${Math.round(sp * 100)}%`;
-    progBar.setAttribute("edge", (0.50 * (1 - p)).toFixed(3));
+    set("setupPath", rest);
+    progBar.setAttribute("progress", p.toFixed(4));
+    setupBar.setAttribute("progress", sp.toFixed(4));
     document.getElementById("progR").textContent = `${Math.round(p * 100)}%`;
+    document.getElementById("setupR").textContent = `${Math.round(sp * 100)}%`;
   });
 </script>
 </body>
