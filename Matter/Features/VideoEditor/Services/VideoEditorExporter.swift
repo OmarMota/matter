@@ -56,6 +56,83 @@ enum VideoEditorExporter {
       return
     }
 
+    if state.exportSettings.format.isGIF {
+      try await exportGIF(state: state, to: scopedOutputURL, progress: progress)
+      return
+    }
+
+    try await exportVideo(state: state, to: scopedOutputURL, progress: progress)
+  }
+
+  /// Share of the progress bar given to rendering the video before the GIF is made.
+  /// Making the GIF (decoding every frame, then encoding) is the slower half.
+  nonisolated static let gifRenderProgressShare: Float = 0.4
+
+  /// Video → GIF: render the whole edit (clips, trims, spaces, crop, zoom, speed,
+  /// background) to a silent MP4 in a private temp folder, convert that to a GIF, and
+  /// move the GIF to `outputURL`. The temp folder goes whatever happens.
+  private static func exportGIF(
+    state: VideoEditorExportSnapshot,
+    to outputURL: URL,
+    progress: @escaping (Float) -> Void
+  ) async throws {
+    let workDirectory = FileManager.default.temporaryDirectory
+      .appendingPathComponent("VideoEditorGIF-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: workDirectory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: workDirectory) }
+
+    var intermediate = state
+    intermediate.exportSettings = VideoEditorGIFOutput.intermediateSettings(from: state.exportSettings)
+    let videoURL = workDirectory.appendingPathComponent("render.mp4")
+    let renderShare = gifRenderProgressShare
+
+    try await exportVideo(state: intermediate, to: videoURL) { value in
+      progress(min(max(value, 0), 1) * renderShare)
+    }
+    try Task.checkCancellation()
+
+    let renderedSize = try await renderedPixelSize(of: videoURL)
+    let options = VideoEditorGIFOutput.converterOptions(
+      quality: state.exportSettings.quality,
+      videoSize: renderedSize
+    )
+    DiagnosticLogger.shared.log(.info, .export, "GIF export converting", context: [
+      "renderedSize": "\(Int(renderedSize.width))x\(Int(renderedSize.height))",
+      "fps": "\(options.fps)",
+      "maxWidth": "\(Int(options.maxWidth))",
+    ])
+
+    var isFinished = false
+    let gifURL = try await GIFConverter.convert(videoURL: videoURL, options: options) { value in
+      // The converter reports on hops that can land after it returns; ignore those.
+      guard !isFinished else { return }
+      progress(renderShare + Float(min(max(value, 0), 1)) * (1 - renderShare))
+    }
+    isFinished = true
+
+    try? FileManager.default.removeItem(at: outputURL)
+    try FileManager.default.moveItem(at: gifURL, to: outputURL)
+    progress(1)
+    DiagnosticLogger.shared.log(.info, .export, "GIF export completed", context: [
+      "output": outputURL.lastPathComponent,
+    ])
+  }
+
+  private static func renderedPixelSize(of url: URL) async throws -> CGSize {
+    guard let track = try await AVURLAsset(url: url).loadTracks(withMediaType: .video).first else {
+      throw ExportError.exportFailed
+    }
+    let size = try await track.load(.naturalSize).applying(track.load(.preferredTransform))
+    return CGSize(width: abs(size.width), height: abs(size.height))
+  }
+
+  /// The picture paths: composition (effects, sequence edits, crop, speed, custom
+  /// audio), video only (muted, untouched), or a straight export.
+  private static func exportVideo(
+    state: VideoEditorExportSnapshot,
+    to scopedOutputURL: URL,
+    progress: @escaping (Float) -> Void
+  ) async throws {
     let hasCameraEffects = state.zoomSegments.contains { $0.isEnabled }
     let hasBackground = state.backgroundStyle != .none && state.backgroundPadding > 0
     let hasCustomAudio = state.exportSettings.audioMode == .custom

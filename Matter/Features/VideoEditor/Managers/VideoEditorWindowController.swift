@@ -281,9 +281,13 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
   private func showSaveConfirmation() {
     guard let window, let state else { return }
 
-    // Audio only turns the capture into a different kind of file, so it is always a new
-    // file beside it, never a replacement of the video.
-    if !state.isGIF, state.exportSettings.format.isAudioOnly {
+    // Audio only and GIF turn the capture into a different kind of file, so they are
+    // always a new file beside it, never a replacement of the video.
+    if !state.isGIF, state.exportSettings.format.makesSeparateFile {
+      if state.exportSettings.format.isGIF, let reason = state.gifUnavailability {
+        showGIFUnavailableAlert(reason, in: window)
+        return
+      }
       performSaveAsCopy()
       return
     }
@@ -331,6 +335,16 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
   }
 
   // MARK: - GIF Export
+
+  /// GIF was chosen, then the edit grew past the limit (or the file has no picture).
+  private func showGIFUnavailableAlert(_ reason: VideoEditorGIFOutput.Unavailability, in window: NSWindow) {
+    let alert = NSAlert()
+    alert.messageText = L10n.VideoEditor.gifUnavailableTitle
+    alert.informativeText = reason.message
+    alert.alertStyle = .informational
+    alert.addButton(withTitle: L10n.Common.ok)
+    alert.beginSheetModal(for: window)
+  }
 
   private func showGIFSaveConfirmation() {
     guard let window, let state else { return }
@@ -586,7 +600,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
 
     // Show save panel to let user choose destination
     let savePanel = NSSavePanel()
-    savePanel.title = L10n.VideoEditor.saveVideoCopyTitle
+    savePanel.title = state.isMakingGIF ? L10n.VideoEditor.saveGIFTitle : L10n.VideoEditor.saveVideoCopyTitle
     savePanel.message = L10n.VideoEditor.chooseWhereToSaveEditedVideo
     savePanel.nameFieldLabel = L10n.VideoEditor.fileNameLabel
     let outputExtension = state.exportSettings.format.fileExtension(sourceExtension: state.fileExtension)
@@ -608,7 +622,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
   private func exportToCopy(outputURL: URL) {
     guard let state else { return }
 
-    let progressOperation: VideoEditorProgressOperation = .exportVideo
+    let progressOperation: VideoEditorProgressOperation = state.isMakingGIF ? .makeGIF : .exportVideo
     state.progressOperation = progressOperation
     state.isExporting = true
     state.exportProgress = 0
@@ -727,7 +741,17 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     for progress: Float,
     operation: VideoEditorProgressOperation = .exportVideo
   ) -> String {
-    switch progress {
+    // Video → GIF: the render, then the GIF made from it.
+    if operation == .makeGIF {
+      let renderShare = VideoEditorExporter.gifRenderProgressShare
+      switch progress {
+      case ..<0.02: return operation.initialStatusMessage
+      case ..<renderShare: return L10n.VideoEditor.processingVideo
+      case ..<0.98: return L10n.VideoEditor.makingGIF
+      default: return L10n.VideoEditor.finalizing
+      }
+    }
+    return switch progress {
     case 0 ..< 0.1:
       operation.initialStatusMessage
     case 0.1 ..< 0.3:

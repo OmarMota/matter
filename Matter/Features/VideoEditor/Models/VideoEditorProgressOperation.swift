@@ -12,6 +12,8 @@ enum VideoEditorProgressOperation: Equatable {
   case exportVideo
   case saveGIF
   case exportGIF
+  /// A video edit saved as a GIF.
+  case makeGIF
   case uploadToCloud
 
   var title: String {
@@ -24,6 +26,8 @@ enum VideoEditorProgressOperation: Equatable {
       L10n.VideoEditor.saveGIFTitle
     case .exportGIF:
       L10n.VideoEditor.saveResizedGIFTitle
+    case .makeGIF:
+      L10n.VideoEditor.saveGIFTitle
     case .uploadToCloud:
       L10n.PreferencesHistory.uploadingToCloud
     }
@@ -37,6 +41,8 @@ enum VideoEditorProgressOperation: Equatable {
       L10n.VideoEditor.preparingExport
     case .saveGIF, .exportGIF:
       L10n.VideoEditor.resizingGIF
+    case .makeGIF:
+      L10n.VideoEditor.preparingExport
     case .uploadToCloud:
       L10n.PreferencesHistory.uploadingToCloud
     }

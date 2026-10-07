@@ -369,7 +369,8 @@ private struct FormatSection: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 6) {
-        ForEach(ExportFormat.allCases) { format in
+        // GIF lives in the output bar, where its length limit is explained.
+        ForEach(ExportFormat.allCases.filter { !$0.isGIF }) { format in
           ExportOptionPill(
             title: format == .original ? formatSummaryLabel : format.localizedLabel,
             icon: format.icon,

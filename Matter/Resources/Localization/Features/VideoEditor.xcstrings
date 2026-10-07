@@ -11337,68 +11337,464 @@
         }
       }
     },
-    "video-editor.gif-format-unavailable-hint": {
-      "comment": "Tooltip on the disabled GIF format while editing a video",
+    "video-editor.gif-format-hint": {
+      "comment": "Tooltip on the GIF output format when it can be chosen. %d is the longest edit, in seconds, that can be a GIF.",
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "GIF-Ausgabe gibt es für GIF-Aufnahmen"
+            "value": "Animiertes GIF der Bearbeitung, ohne Ton. Geht bis %d s."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "GIF output is for GIF captures"
+            "value": "Animated GIF of the edit, no sound. Works up to %d s."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "La salida GIF es para capturas GIF"
+            "value": "GIF animado de la edición, sin sonido. Funciona hasta %d s."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La sortie GIF est réservée aux captures GIF"
+            "value": "GIF animé du montage, sans son. Jusqu’à %d s."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "GIF出力はGIFキャプチャ用です"
+            "value": "編集内容のアニメーションGIF（音声なし）。%d秒まで作成できます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "GIF 출력은 GIF 캡처용입니다"
+            "value": "편집본의 애니메이션 GIF(소리 없음). 최대 %d초까지 가능합니다."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вывод в GIF доступен для GIF-записей"
+            "value": "Анимированный GIF из монтажа, без звука. До %d с."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Xuất GIF dành cho bản chụp GIF"
+            "value": "GIF động từ bản chỉnh sửa, không có âm thanh. Tối đa %d giây."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "GIF 输出适用于 GIF 捕获"
+            "value": "将剪辑制作成动态 GIF，无声音。最长 %d 秒。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "GIF 輸出適用於 GIF 擷取"
+            "value": "將剪輯製作成動態 GIF，無聲音。最長 %d 秒。"
+          }
+        }
+      }
+    },
+    "video-editor.gif-too-long-hint": {
+      "comment": "Tooltip on the unavailable GIF format, and alert text. %1$d is the GIF limit in seconds; %2$@ is the edit's length as m:ss.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF geht bis %1$d s. Diese Bearbeitung ist %2$@ lang – kürze sie, um GIF zu nutzen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF works up to %1$d s. This edit is %2$@ — cut it down to use GIF."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF funciona hasta %1$d s. Esta edición dura %2$@: recórtala para usar GIF."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le GIF va jusqu’à %1$d s. Ce montage dure %2$@ : raccourcissez-le pour utiliser GIF."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIFは%1$d秒までです。この編集は%2$@あります。GIFにするには短くしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF는 최대 %1$d초까지 가능합니다. 이 편집본은 %2$@입니다. GIF로 만들려면 길이를 줄이세요."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF — не длиннее %1$d с. Этот монтаж длится %2$@: сократите его, чтобы сохранить в GIF."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF chỉ tối đa %1$d giây. Bản chỉnh sửa này dài %2$@ — hãy cắt ngắn để dùng GIF."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF 最长 %1$d 秒。此剪辑时长 %2$@，请剪短后再使用 GIF。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF 最長 %1$d 秒。此剪輯長度為 %2$@，請剪短後再使用 GIF。"
+          }
+        }
+      }
+    },
+    "video-editor.gif-no-video-hint": {
+      "comment": "Tooltip on the unavailable GIF format when the file has no video track",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF braucht ein Bild, und diese Datei hat nur Ton."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF needs a picture, and this file only has sound."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF necesita imagen, y este archivo solo tiene sonido."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le GIF a besoin d’une image, et ce fichier ne contient que du son."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIFには映像が必要ですが、このファイルには音声しかありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF에는 영상이 필요하지만 이 파일에는 소리만 있습니다."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для GIF нужно изображение, а в этом файле только звук."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF cần có hình ảnh, nhưng tệp này chỉ có âm thanh."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF 需要画面，而此文件只有声音。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF 需要畫面，而此檔案只有聲音。"
+          }
+        }
+      }
+    },
+    "video-editor.gif-frame-rate-hint": {
+      "comment": "Tooltip on a quality option while the output is a GIF. %d is the GIF's frame rate.",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF mit %d Bildern pro Sekunde"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF at %d frames per second"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF a %d fotogramas por segundo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF à %d images par seconde"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "毎秒%dフレームのGIF"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초당 %d프레임 GIF"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF с частотой %d кадров в секунду"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF %d khung hình mỗi giây"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每秒 %d 帧的 GIF"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每秒 %d 格的 GIF"
+          }
+        }
+      }
+    },
+    "video-editor.gif-unavailable-title": {
+      "comment": "Alert title when Save is pressed with GIF chosen but the edit can't be a GIF",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als GIF sichern nicht möglich"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't save as GIF"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede guardar como GIF"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible d’enregistrer en GIF"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIFとして保存できません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF로 저장할 수 없음"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удаётся сохранить в GIF"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể lưu dưới dạng GIF"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法存储为 GIF"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法儲存為 GIF"
+          }
+        }
+      }
+    },
+    "video-editor.making-gif": {
+      "comment": "Progress message while a video edit is turned into a GIF",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF wird erstellt..."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Making the GIF..."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creando el GIF..."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Création du GIF..."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIFを作成中..."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GIF 만드는 중..."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создание GIF..."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang tạo GIF..."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在制作 GIF..."
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在製作 GIF..."
+          }
+        }
+      }
+    },
+    "video-editor.audio-has-no-picture-hint": {
+      "comment": "Tooltip on the size and quality options while the output format is Audio",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio hat kein Bild, daher gelten Größe und Qualität nicht"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio has no picture, so size and quality don't apply"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El audio no tiene imagen, así que el tamaño y la calidad no se aplican"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’audio n’a pas d’image : la taille et la qualité ne s’appliquent pas"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音声には映像がないため、サイズと画質は適用されません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오디오에는 영상이 없어 크기와 품질이 적용되지 않습니다"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У звука нет изображения, поэтому размер и качество не применяются"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Âm thanh không có hình ảnh nên kích thước và chất lượng không áp dụng"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音频没有画面，因此尺寸和质量不适用"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音訊沒有畫面，因此尺寸和品質不適用"
           }
         }
       }

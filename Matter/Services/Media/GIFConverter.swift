@@ -188,8 +188,17 @@ final class GIFConverter {
         }
 
         if completedCount >= expectedCount {
-          // Reconstruct frames in correct temporal order
-          let sorted = (0..<expectedCount).compactMap { frameMap[$0] }
+          // Reconstruct frames in correct temporal order. A slot with no frame of its
+          // own (a source slower than the GIF's rate, or a variable-rate screen
+          // recording that only writes frames when something changes) holds the
+          // previous picture, so every frame keeps its delay and the GIF its length.
+          var sorted: [CGImage] = []
+          sorted.reserveCapacity(expectedCount)
+          var held: CGImage? = (0..<expectedCount).lazy.compactMap { frameMap[$0] }.first
+          for index in 0..<expectedCount {
+            if let frame = frameMap[index] { held = frame }
+            if let held { sorted.append(held) }
+          }
           if sorted.isEmpty {
             DiagnosticLogger.shared.log(.error, .recording, "GIF conversion generated no frames", context: [
               "file": videoURL.lastPathComponent,

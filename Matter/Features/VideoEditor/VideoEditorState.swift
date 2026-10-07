@@ -369,6 +369,8 @@ final class VideoEditorState: ObservableObject {
 
   @Published private(set) var duration: CMTime = .zero
   @Published private(set) var naturalSize: CGSize = .zero
+  /// False once loading finds the file has sound but no picture.
+  @Published private(set) var hasVideoTrack = true
   /// Frames per second of the recording, for one-frame steps.
   @Published private(set) var frameRate: Double = 30
   @Published private(set) var audioTrackRoles: [VideoEditorAudioTrackRole] = []
@@ -850,6 +852,27 @@ final class VideoEditorState: ObservableObject {
     fileExtension == "gif"
   }
 
+  /// Why this video edit can't be saved as a GIF right now (no picture, or longer
+  /// than the GIF limit), or nil when it can. Not used for GIF captures.
+  var gifUnavailability: VideoEditorGIFOutput.Unavailability? {
+    VideoEditorGIFOutput.unavailability(
+      hasVideoTrack: hasVideoTrack,
+      outputDuration: CMTimeGetSeconds(effectiveOutputDuration)
+    )
+  }
+
+  /// A video edit headed for a GIF (not a GIF capture being resized).
+  var isMakingGIF: Bool {
+    !isGIF && exportSettings.format.isGIF
+  }
+
+  /// What the rendered video's frame measures: the output size plus the background.
+  var outputCanvasSize: CGSize {
+    let size = exportSettings.exportSize(from: naturalSize)
+    let padding = backgroundStyle != .none ? backgroundPadding * 2 : 0
+    return CGSize(width: size.width + padding, height: size.height + padding)
+  }
+
   var formattedDuration: String {
     formatTime(duration)
   }
@@ -1068,7 +1091,9 @@ final class VideoEditorState: ObservableObject {
       let loadedDuration = try await asset.load(.duration)
       duration = loadedDuration
 
-      if let track = try await asset.loadTracks(withMediaType: .video).first {
+      let videoTrack = try await asset.loadTracks(withMediaType: .video).first
+      hasVideoTrack = videoTrack != nil
+      if let track = videoTrack {
         let size = try await track.load(.naturalSize)
         let transform = try await track.load(.preferredTransform)
         let nominalFrameRate = try await track.load(.nominalFrameRate)
@@ -3178,6 +3203,15 @@ final class VideoEditorState: ObservableObject {
 
     // Whole sequence after trim, deletions, and speed scaling.
     let outputSeconds = sequenceMap.outputDuration
+
+    // GIF: driven by its own pixels and frame count, not the source's bitrate.
+    if exportSettings.format.isGIF {
+      return VideoEditorGIFOutput.estimatedFileSize(
+        videoSize: outputCanvasSize,
+        duration: outputSeconds,
+        quality: exportSettings.quality
+      )
+    }
 
     // Audio only: AAC from the M4A preset runs near 256 kbit/s whatever the picture was.
     if exportSettings.format.isAudioOnly {

@@ -6930,10 +6930,50 @@ nonisolated enum L10n {
       defaultValue: "Small",
       comment: "Output quality option: smallest file"
     )
-    static let gifFormatUnavailableHint = string(
-      "video-editor.gif-format-unavailable-hint",
-      defaultValue: "GIF output is for GIF captures",
-      comment: "Tooltip on the disabled GIF format while editing a video"
+    static func gifFormatHint(_ limitSeconds: Int) -> String {
+      format(
+        "video-editor.gif-format-hint",
+        defaultValue: "Animated GIF of the edit, no sound. Works up to %d s.",
+        comment: "Tooltip on the GIF output format when it can be chosen. %d is the longest edit, in seconds, that can be a GIF.",
+        limitSeconds
+      )
+    }
+    static func gifTooLongHint(_ limitSeconds: Int, _ editLength: String) -> String {
+      format(
+        "video-editor.gif-too-long-hint",
+        defaultValue: "GIF works up to %1$d s. This edit is %2$@ — cut it down to use GIF.",
+        comment: "Tooltip on the unavailable GIF format, and alert text. %1$d is the GIF limit in seconds; %2$@ is the edit's length as m:ss.",
+        limitSeconds,
+        editLength
+      )
+    }
+    static let gifNoVideoHint = string(
+      "video-editor.gif-no-video-hint",
+      defaultValue: "GIF needs a picture, and this file only has sound.",
+      comment: "Tooltip on the unavailable GIF format when the file has no video track"
+    )
+    static func gifFrameRateHint(_ framesPerSecond: Int) -> String {
+      format(
+        "video-editor.gif-frame-rate-hint",
+        defaultValue: "GIF at %d frames per second",
+        comment: "Tooltip on a quality option while the output is a GIF. %d is the GIF's frame rate.",
+        framesPerSecond
+      )
+    }
+    static let gifUnavailableTitle = string(
+      "video-editor.gif-unavailable-title",
+      defaultValue: "Can't save as GIF",
+      comment: "Alert title when Save is pressed with GIF chosen but the edit can't be a GIF"
+    )
+    static let makingGIF = string(
+      "video-editor.making-gif",
+      defaultValue: "Making the GIF...",
+      comment: "Progress message while a video edit is turned into a GIF"
+    )
+    static let audioHasNoPictureHint = string(
+      "video-editor.audio-has-no-picture-hint",
+      defaultValue: "Audio has no picture, so size and quality don't apply",
+      comment: "Tooltip on the size and quality options while the output format is Audio"
     )
     static let saveHint = string(
       "video-editor.save-hint",

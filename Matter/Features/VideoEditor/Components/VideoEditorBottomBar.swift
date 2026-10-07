@@ -5,7 +5,9 @@
 //  The output bar at the bottom of the editor (brand/editor.html): FORMAT, SIZE and
 //  QUALITY side by side, the size it will be in big mono with the output pixels and
 //  length under it, and the chalk Save slab. Save keeps the Save as Copy / Replace
-//  choice behind it. Audio disables size and quality; a GIF keeps its own format.
+//  choice behind it. Audio disables size and quality. GIF makes an animated GIF of the
+//  edit (Quality is its frame rate) up to `VideoEditorGIFOutput.maximumDuration`; a
+//  GIF capture keeps its own format. Anything unavailable says why on hover.
 //
 
 import SwiftUI
@@ -99,19 +101,30 @@ struct VideoEditorBottomBar: View {
   // MARK: - Format
 
   private var formatItems: [EditorSegmented<FormatChoice>.Item] {
-    let gifHelp = state.isGIF ? nil : L10n.VideoEditor.gifFormatUnavailableHint
-    return [
+    [
       .init(option: .mp4, title: "MP4", isEnabled: !state.isGIF),
       .init(option: .mov, title: "MOV", isEnabled: !state.isGIF),
-      .init(option: .gif, title: "GIF", isEnabled: state.isGIF, help: gifHelp),
+      .init(option: .gif, title: "GIF", isEnabled: isGIFEnabled, help: gifHelp),
       .init(option: .audio, title: L10n.Common.audio, isEnabled: !state.isGIF),
     ]
+  }
+
+  private var isGIFEnabled: Bool {
+    state.isGIF || state.gifUnavailability == nil
+  }
+
+  /// Why GIF is off (and what to do), or what it makes when it is on.
+  private var gifHelp: String? {
+    if state.isGIF { return nil }
+    if let reason = state.gifUnavailability { return reason.message }
+    return L10n.VideoEditor.gifFormatHint(Int(VideoEditorGIFOutput.maximumDuration))
   }
 
   /// What the written file will be, `original` resolved against the source.
   private var formatSelection: FormatChoice {
     if state.isGIF { return .gif }
     switch settings.format {
+    case .gif: return .gif
     case .audioM4A: return .audio
     case .movH264: return .mov
     case .mp4H264, .mp4HEVC: return .mp4
@@ -127,7 +140,7 @@ struct VideoEditorBottomBar: View {
     case .mp4: next.format = .mp4H264
     case .mov: next.format = .movH264
     case .audio: next.format = .audioM4A
-    case .gif: return
+    case .gif: next.format = .gif
     }
     state.updateExportSettings(next)
   }
@@ -159,16 +172,17 @@ struct VideoEditorBottomBar: View {
 
   private var sizeItems: [EditorSegmented<SizeChoice>.Item] {
     let enabled = !isAudio
+    let help = isAudio ? L10n.VideoEditor.audioHasNoPictureHint : nil
     return [
-      .init(option: .original, title: L10n.VideoEditor.sizeOriginal, isEnabled: enabled),
-      .init(option: .p720, title: "720p", isEnabled: enabled),
-      .init(option: .p1080, title: "1080p", isEnabled: enabled),
-      .init(option: .p2160, title: "4K", isEnabled: enabled),
+      .init(option: .original, title: L10n.VideoEditor.sizeOriginal, isEnabled: enabled, help: help),
+      .init(option: .p720, title: "720p", isEnabled: enabled, help: help),
+      .init(option: .p1080, title: "1080p", isEnabled: enabled, help: help),
+      .init(option: .p2160, title: "4K", isEnabled: enabled, help: help),
       .init(
         option: .custom,
         title: L10n.Common.custom,
         isEnabled: enabled && !state.isGIF,
-        help: L10n.VideoEditor.customSizeHint
+        help: help ?? L10n.VideoEditor.customSizeHint
       ),
     ]
   }
@@ -200,10 +214,17 @@ struct VideoEditorBottomBar: View {
   private var qualityItems: [EditorSegmented<ExportQuality>.Item] {
     let enabled = !isAudio && !state.isGIF
     return [
-      .init(option: .high, title: L10n.VideoEditor.qualityBest, isEnabled: enabled),
-      .init(option: .medium, title: L10n.VideoEditor.qualityBalanced, isEnabled: enabled),
-      .init(option: .low, title: L10n.VideoEditor.qualitySmall, isEnabled: enabled),
+      .init(option: .high, title: L10n.VideoEditor.qualityBest, isEnabled: enabled, help: frameRateHelp(.high)),
+      .init(option: .medium, title: L10n.VideoEditor.qualityBalanced, isEnabled: enabled, help: frameRateHelp(.medium)),
+      .init(option: .low, title: L10n.VideoEditor.qualitySmall, isEnabled: enabled, help: frameRateHelp(.low)),
     ]
+  }
+
+  /// For a GIF, Quality is the frame rate: say which.
+  private func frameRateHelp(_ quality: ExportQuality) -> String? {
+    if isAudio { return L10n.VideoEditor.audioHasNoPictureHint }
+    guard state.isMakingGIF else { return nil }
+    return L10n.VideoEditor.gifFrameRateHint(VideoEditorGIFOutput.framesPerSecond(for: quality))
   }
 
   // MARK: - Estimate
@@ -234,6 +255,11 @@ struct VideoEditorBottomBar: View {
   private var specText: String {
     let length = state.isGIF ? state.formattedTrimmedDuration : state.formattedOutputDuration
     if isAudio { return "M4A · \(length)" }
+    if state.isMakingGIF {
+      let gif = VideoEditorGIFOutput.pixelSize(forVideoSize: state.outputCanvasSize)
+      guard gif.width > 0, gif.height > 0 else { return length }
+      return "GIF · \(Int(gif.width)) × \(Int(gif.height)) · \(length)"
+    }
     let size = settings.exportSize(from: state.naturalSize)
     let padding = state.backgroundStyle != .none ? state.backgroundPadding * 2 : 0
     guard size.width > 0, size.height > 0 else { return length }

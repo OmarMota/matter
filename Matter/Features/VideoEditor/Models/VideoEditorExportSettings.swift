@@ -163,12 +163,15 @@ nonisolated enum ExportQuality: String, CaseIterable, Identifiable, Codable {
 /// Output container and codec. `original` keeps the source's container (the old
 /// behaviour); the rest convert. MP3 is not offered: AVFoundation has no MP3 encoder
 /// and the app ships no LAME/FFmpeg, so audio-only exports are AAC in M4A.
+/// `gif` renders the edit to a silent MP4 first and turns that into an animated GIF
+/// (`VideoEditorGIFOutput`); like audio only, it never replaces the original.
 nonisolated enum ExportFormat: String, CaseIterable, Identifiable, Codable {
   case original = "Original"
   case mp4H264 = "MP4 H.264"
   case mp4HEVC = "MP4 HEVC"
   case movH264 = "MOV H.264"
   case audioM4A = "M4A"
+  case gif = "GIF"
 
   var id: String {
     rawValue
@@ -181,6 +184,7 @@ nonisolated enum ExportFormat: String, CaseIterable, Identifiable, Codable {
     case .mp4HEVC: "MP4 · HEVC"
     case .movH264: "MOV · H.264"
     case .audioM4A: L10n.VideoEditor.formatAudioOnlyM4A
+    case .gif: "GIF"
     }
   }
 
@@ -190,12 +194,23 @@ nonisolated enum ExportFormat: String, CaseIterable, Identifiable, Codable {
     case .mp4H264, .movH264: "film"
     case .mp4HEVC: "film.stack"
     case .audioM4A: "waveform"
+    case .gif: "photo.stack"
     }
   }
 
   /// Drops the picture and writes the (trimmed, mixed, speed-scaled) audio only.
   var isAudioOnly: Bool {
     self == .audioM4A
+  }
+
+  /// An animated GIF made from the rendered edit: no sound, a frame rate from Quality.
+  var isGIF: Bool {
+    self == .gif
+  }
+
+  /// Audio only and GIF make a different kind of file, so Save always writes a copy.
+  var makesSeparateFile: Bool {
+    isAudioOnly || isGIF
   }
 
   /// Extension of the written file. `original` keeps whatever the source uses.
@@ -205,6 +220,7 @@ nonisolated enum ExportFormat: String, CaseIterable, Identifiable, Codable {
     case .mp4H264, .mp4HEVC: "mp4"
     case .movH264: "mov"
     case .audioM4A: "m4a"
+    case .gif: "gif"
     }
   }
 
@@ -221,7 +237,7 @@ nonisolated enum ExportFormat: String, CaseIterable, Identifiable, Codable {
   /// Quality setting exactly as the source-container export always has.
   func exportPreset(quality: ExportQuality) -> String {
     switch self {
-    case .original, .mp4H264, .movH264: quality.exportPreset
+    case .original, .mp4H264, .movH264, .gif: quality.exportPreset
     case .mp4HEVC: AVAssetExportPresetHEVCHighestQuality
     case .audioM4A: AVAssetExportPresetAppleM4A
     }

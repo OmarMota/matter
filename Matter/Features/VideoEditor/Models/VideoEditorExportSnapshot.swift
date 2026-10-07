@@ -17,7 +17,8 @@ struct VideoEditorExportSnapshot {
   let zoomSegments: [ZoomSegment]
   let speedSegments: [SpeedSegment]
   let recordingMetadata: RecordingMetadata?
-  let exportSettings: ExportSettings
+  /// Settable so a GIF export can render its silent intermediate from the same recipe.
+  var exportSettings: ExportSettings
   let audioTrackRoles: [VideoEditorAudioTrackRole]
   let zoomTransitionDuration: TimeInterval
   let backgroundStyle: BackgroundStyle

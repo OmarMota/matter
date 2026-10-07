@@ -136,6 +136,8 @@ private struct EditorSlabBody: View {
 // MARK: - Segmented
 
 /// A row of options in one hairline box; the chosen one is chalk with black text.
+/// An unavailable option stays readable (ink 40) and keeps its tooltip, which should
+/// say why; it just doesn't take a click.
 struct EditorSegmented<Option: Hashable>: View {
   struct Item: Identifiable {
     let option: Option
@@ -175,8 +177,21 @@ private struct EditorSegmentButton<Option: Hashable>: View {
   let action: () -> Void
   @State private var isHovered = false
 
+  /// Plain text for available options; unavailable ones read clearly but quieter, and
+  /// never brighten on hover.
+  private var labelColor: Color {
+    if isOn { return Color.black }
+    guard item.isEnabled else { return EditorBrand.ink40 }
+    return isHovered ? EditorBrand.chalk : EditorBrand.ink60
+  }
+
   var body: some View {
-    Button(action: action) {
+    // Not `.disabled`: a disabled view shows no tooltip, and the tooltip is how an
+    // unavailable option explains itself. The click is simply ignored instead.
+    Button {
+      guard item.isEnabled else { return }
+      action()
+    } label: {
       HStack(spacing: 8) {
         if let icon = item.icon {
           Image(systemName: icon)
@@ -189,23 +204,20 @@ private struct EditorSegmentButton<Option: Hashable>: View {
           KeyCaps(
             combo: KeyCombo([keycap]),
             size: 9.5,
-            color: isOn ? Color.black : EditorBrand.ink60
+            color: isOn ? Color.black : (item.isEnabled ? EditorBrand.ink60 : EditorBrand.ink40)
           )
         }
       }
-      .foregroundStyle(
-        isOn ? Color.black : (isHovered && item.isEnabled ? EditorBrand.chalk : EditorBrand.ink60)
-      )
+      .foregroundStyle(labelColor)
       .padding(.horizontal, 12)
       .frame(height: height)
       .background(isOn ? EditorBrand.chalk : Color.clear)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .disabled(!item.isEnabled)
-    .opacity(item.isEnabled ? 1 : 0.3)
     .onHover { isHovered = $0 }
     .help(item.help ?? "")
+    .accessibilityHint(item.help ?? "")
   }
 }
 
