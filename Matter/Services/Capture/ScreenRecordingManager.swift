@@ -1175,36 +1175,40 @@ final class ScreenRecordingManager: NSObject, ObservableObject {
       DiagnosticLogger.shared.log(.debug, .recording, "resumeRecording ignored", context: ["state": "\(state)"])
       return
     }
-    pausedDuration += Date().timeIntervalSince(pauseStart)
-    pauseStartTime = nil
-    keepCueOutOfMicrophone(SoundManager.playTimed(.recordResume))
+    // The resume cue plays while still paused; capture resumes once it is over.
+    let cue = SoundManager.playTimed(.recordResume)
+    let delay = cue > 0 ? cue + Self.cueTail : 0
+    DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+      guard let self, self.state == .paused, self.pauseStartTime == pauseStart else { return }
+      self.pausedDuration += Date().timeIntervalSince(pauseStart)
+      self.pauseStartTime = nil
 
-    // Set accumulated pause offset in CoreMedia time before resuming capture
-    let offset = CMTime(seconds: pausedDuration, preferredTimescale: 1_000_000)
-    session.setAccumulatedPauseOffset(offset)
+      // Set accumulated pause offset in CoreMedia time before resuming capture
+      let offset = CMTime(seconds: self.pausedDuration, preferredTimescale: 1_000_000)
+      self.session.setAccumulatedPauseOffset(offset)
 
-    session.isCapturing = true
-    mouseTracker?.resume()
-    audioLevelMeter.unfreeze()
-    state = .recording
-    DiagnosticLogger.shared.log(.info, .recording, "Recording resumed", context: [
-      "pauseOffsetSeconds": String(format: "%.3f", pausedDuration)
-    ])
+      self.session.isCapturing = true
+      self.mouseTracker?.resume()
+      self.audioLevelMeter.unfreeze()
+      self.state = .recording
+      DiagnosticLogger.shared.log(.info, .recording, "Recording resumed", context: [
+        "pauseOffsetSeconds": String(format: "%.3f", self.pausedDuration)
+      ])
+    }
   }
 
-  /// Play the record-start sound once capture is running. System audio already
-  /// excludes Matter's own process; the mic would still hear it from the speakers.
-  func playStartSound() {
-    keepCueOutOfMicrophone(SoundManager.playRecordingStarted())
+  /// Plays the start cue and returns once it has finished, plus a margin for
+  /// output latency, so the recording starts after it. Keeping the cue out
+  /// of the stream (excludesCurrentProcessAudio) and out of the mic was not
+  /// enough on every setup: the system-audio track still caught it.
+  func playStartCueThenWait() async {
+    let duration = SoundManager.playRecordingStarted()
+    guard duration > 0 else { return }
+    try? await Task.sleep(nanoseconds: UInt64((duration + Self.cueTail) * 1_000_000_000))
   }
 
-  /// Drop mic samples while a cue sound of `duration` plays, plus a short tail
-  /// for output latency and room echo.
-  private func keepCueOutOfMicrophone(_ duration: TimeInterval) {
-    guard captureMicrophone, duration > 0 else { return }
-    let now = CMClockGetTime(CMClockGetHostTimeClock())
-    session.muteMicrophone(until: CMTimeAdd(now, CMTime(seconds: duration + 0.15, preferredTimescale: 1_000_000)))
-  }
+  /// Silence after a cue before capture (re)starts.
+  private static let cueTail: TimeInterval = 0.25
 
   /// Toggle pause/resume
   func togglePause() {

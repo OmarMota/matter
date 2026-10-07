@@ -938,6 +938,7 @@ function linkProvider(domain) {
   return "generic";
 }
 
+let gridSignature = "";
 function renderGrid() {
   const grid = document.getElementById("grid");
   const empty = document.getElementById("emptyState");
@@ -980,9 +981,15 @@ function renderGrid() {
   }
   grid.hidden = false; empty.hidden = true;
   pruneSelection(visible);
-  grid.innerHTML = "";
   const gap = 2;
   const count = Math.max(1, Math.floor((grid.clientWidth + gap) / (state.cardWidth + gap)));
+  // The poll calls this every few seconds: rebuild only when what the cards
+  // show changed, so a hover preview that is playing keeps playing.
+  const signature = JSON.stringify([count, state.cardWidth, [...state.selected],
+    visible.map(i => [i.id, i.version, i.title, i.isFavorite, i.isArchived, i.hasThumbnail])]);
+  if (signature === gridSignature && grid.childElementCount) return;
+  gridSignature = signature;
+  grid.innerHTML = "";
   const columns = Array.from({ length: count }, () => document.createElement("div"));
   columns.forEach(col => { col.className = "masonry-col"; grid.appendChild(col); });
   visible.forEach((item, i) => columns[i % count].appendChild(buildCard(item)));
@@ -1476,6 +1483,10 @@ async function refreshDetail() {
 
 function closeDetail() {
   overlay.hidden = true;
+  // Closing stops the media and lets the next open build it fresh.
+  const media = document.getElementById("detailMedia");
+  media.innerHTML = "";
+  delete media.dataset.key;
   state.selectedID = null;
   state.detail = null;
 }
@@ -1509,24 +1520,31 @@ function renderDetail() {
   document.getElementById("detailPrev").disabled = i <= 0;
   document.getElementById("detailNext").disabled = i < 0 || i >= ids.length - 1;
 
+  // The detail refreshes with every poll; rebuild the media only when it is a
+  // different file (another asset, or a new version after an edit), so a
+  // video that is playing keeps playing.
   const media = document.getElementById("detailMedia");
-  media.innerHTML = "";
-  if (d.kind === "video") {
-    const video = document.createElement("video");
-    video.src = `/media/original/${d.id}?v=${d.version}`;
-    video.controls = true; video.autoplay = false;
-    media.appendChild(video);
-  } else if (d.kind === "document") {
-    // WebKit renders PDFs inline; other documents show their Quick Look page.
-    const isPDF = (d.facts?.format || "").toUpperCase() === "PDF";
-    const el = document.createElement(isPDF ? "iframe" : "img");
-    el.src = isPDF ? `/media/original/${d.id}?v=${d.version}` : `/media/thumbnail/${d.id}?v=${d.version}`;
-    el.className = isPDF ? "detail-document" : "";
-    media.appendChild(el);
-  } else {
-    const img = document.createElement("img");
-    img.src = `/media/original/${d.id}?v=${d.version}`;
-    media.appendChild(img);
+  const mediaKey = `${d.id}:${d.version}:${d.kind}`;
+  if (media.dataset.key !== mediaKey) {
+    media.dataset.key = mediaKey;
+    media.innerHTML = "";
+    if (d.kind === "video") {
+      const video = document.createElement("video");
+      video.src = `/media/original/${d.id}?v=${d.version}`;
+      video.controls = true; video.autoplay = false;
+      media.appendChild(video);
+    } else if (d.kind === "document") {
+      // WebKit renders PDFs inline; other documents show their Quick Look page.
+      const isPDF = (d.facts?.format || "").toUpperCase() === "PDF";
+      const el = document.createElement(isPDF ? "iframe" : "img");
+      el.src = isPDF ? `/media/original/${d.id}?v=${d.version}` : `/media/thumbnail/${d.id}?v=${d.version}`;
+      el.className = isPDF ? "detail-document" : "";
+      media.appendChild(el);
+    } else {
+      const img = document.createElement("img");
+      img.src = `/media/original/${d.id}?v=${d.version}`;
+      media.appendChild(img);
+    }
   }
 
   const panel = document.getElementById("detailPanel");

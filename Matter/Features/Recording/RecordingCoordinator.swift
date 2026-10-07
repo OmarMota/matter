@@ -645,12 +645,11 @@ final class RecordingCoordinator: ObservableObject {
           enabled: savedCaptureCamera,
           deviceID: savedCameraDeviceID
         )
+        // The start cue plays first and capture begins after it, so it is not recorded.
+        await recorder.playStartCueThenWait()
         try await recorder.startRecording()
         removeEscapeMonitors()
         DiagnosticLogger.shared.log(.info, .recording, "Recording restart completed")
-
-        // Play sound to indicate restart
-        recorder.playStartSound()
 
       } catch let error as RecordingError {
         DiagnosticLogger.shared.logError(.recording, error, "Recording restart failed")
@@ -778,9 +777,10 @@ final class RecordingCoordinator: ObservableObject {
           enabled: captureCamera,
           deviceID: cameraDeviceID
         )
+        // The start cue plays first and capture begins after it, so it is not recorded.
+        await recorder.playStartCueThenWait()
         try await recorder.startRecording()
         removeEscapeMonitors()
-        recorder.playStartSound()
 
         // Hide border on overlay (would appear in video), disable interaction, and
         // apply the dim preference — off keeps non-selected windows fully visible.
@@ -932,9 +932,10 @@ final class RecordingCoordinator: ObservableObject {
           enabled: captureCamera,
           deviceID: cameraDeviceID
         )
+        // The start cue plays first and capture begins after it, so it is not recorded.
+        await recorder.playStartCueThenWait()
         try await recorder.startRecording()
         removeEscapeMonitors()
-        recorder.playStartSound()
 
         let dimNonSelectedArea = RecordingToolbarPreferences.dimNonSelectedArea()
         for overlay in regionOverlayWindows {
