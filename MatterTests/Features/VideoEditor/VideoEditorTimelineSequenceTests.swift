@@ -123,20 +123,24 @@ final class VideoEditorTimelineSequenceTests: XCTestCase {
     XCTAssertEqual(reExtended.duration, 10, accuracy: eps)
   }
 
-  func testClip_keepsStructuralSlotWhenTrimmed() {
-    let trimmed = TimelineClip(
-      source: .primary,
-      sourceDuration: 20,
-      sourceStart: 5,
-      sourceEnd: 15,
-      slotStart: 0,
-      slotEnd: 20
-    )
+  func testClip_decodesRecipesSavedWithSlotsAsContiguous() throws {
+    // The slot model wrote `slotStart`/`slotEnd` and no position.
+    let json = """
+    {"id":"11111111-1111-1111-1111-111111111111","source":{"primary":{}},
+     "sourceDuration":20,"sourceStart":5,"sourceEnd":15,"slotStart":0,"slotEnd":20}
+    """
+    let clip = try JSONDecoder().decode(TimelineClip.self, from: Data(json.utf8))
+    XCTAssertNil(clip.timelineStart)
+    XCTAssertEqual(clip.duration, 10, accuracy: eps)
+    let second = TimelineClip(source: .primary, sourceDuration: 20, sourceStart: 0, sourceEnd: 5)
+    XCTAssertEqual(TimelineSequence.layout([clip, second]).map(\.start), [0, 10])
+  }
 
-    XCTAssertEqual(trimmed.duration, 10, accuracy: eps)
-    XCTAssertEqual(trimmed.slotDuration, 20, accuracy: eps)
-    XCTAssertEqual(trimmed.slotRange.lowerBound, 0, accuracy: eps)
-    XCTAssertEqual(trimmed.slotRange.upperBound, 20, accuracy: eps)
+  func testClip_roundTripsItsPosition() throws {
+    let clip = TimelineClip(source: .primary, sourceDuration: 20, sourceStart: 5, sourceEnd: 15, timelineStart: 3)
+    let decoded = try JSONDecoder().decode(TimelineClip.self, from: JSONEncoder().encode(clip))
+    XCTAssertEqual(decoded, clip)
+    XCTAssertEqual(decoded.timelineStart ?? -1, 3, accuracy: eps)
   }
 
   // MARK: - TimelineSequence.layout
@@ -166,43 +170,97 @@ final class VideoEditorTimelineSequenceTests: XCTestCase {
     XCTAssertEqual(placements[1].index, 1)
   }
 
-  func testLayout_retainsTrimmedSlotAndMarksOnlyItsActiveMiddle() throws {
-    let clip = primary(sourceDuration: 20, 5, 15)
-    let placement = try XCTUnwrap(TimelineSequence.layout([
-      TimelineClip(
-        source: clip.source,
-        sourceDuration: clip.sourceDuration,
-        sourceStart: clip.sourceStart,
-        sourceEnd: clip.sourceEnd,
-        slotStart: 0,
-        slotEnd: 20
-      ),
-    ]).first)
+  func testLayout_placesPiecesAtTheirPositionsWithSpaceBetween() throws {
+    let clips = [
+      TimelineClip(source: .primary, sourceDuration: 20, sourceStart: 2, sourceEnd: 6, timelineStart: 1),
+      TimelineClip(source: .primary, sourceDuration: 20, sourceStart: 10, sourceEnd: 12, timelineStart: 8),
+    ]
+    let placements = TimelineSequence.layout(clips)
 
-    XCTAssertEqual(placement.start, 0, accuracy: eps)
-    XCTAssertEqual(placement.end, 20, accuracy: eps)
-    XCTAssertEqual(placement.activeStart, 5, accuracy: eps)
-    XCTAssertEqual(placement.activeEnd, 15, accuracy: eps)
-    XCTAssertFalse(placement.containsActive(2))
-    XCTAssertTrue(placement.containsActive(10))
-    XCTAssertFalse(placement.containsActive(18))
+    XCTAssertEqual(placements.map(\.start), [1, 8])
+    XCTAssertEqual(placements.map(\.end), [5, 10])
+    XCTAssertEqual(placements[0].sourceTime(at: 2), 3, accuracy: eps)
+    XCTAssertEqual(TimelineSequence.duration(clips), 10, accuracy: eps)
+    XCTAssertEqual(
+      TimelineSequence.gaps(clips),
+      [
+        TimelineSequence.Gap(start: 0, end: 1, nextIndex: 0),
+        TimelineSequence.Gap(start: 5, end: 8, nextIndex: 1),
+      ]
+    )
+    XCTAssertNil(TimelineSequence.activePlacement(at: 6, in: placements))
+    XCTAssertNil(TimelineSequence.placement(at: 6, in: placements))
   }
 
-  func testPlayableLayout_collapsesInactiveTrimSlot() throws {
-    let clip = TimelineClip(
-      source: .primary,
-      sourceDuration: 20,
-      sourceStart: 5,
-      sourceEnd: 15,
-      slotStart: 0,
-      slotEnd: 20
-    )
-    let placement = try XCTUnwrap(TimelineSequence.playableLayout([clip]).first)
+  func testLayout_neverOverlapsAPieceThatClaimsAnEarlierStart() {
+    let clips = [
+      TimelineClip(source: .primary, sourceDuration: 10, sourceStart: 0, sourceEnd: 4, timelineStart: 0),
+      TimelineClip(source: .primary, sourceDuration: 10, sourceStart: 4, sourceEnd: 6, timelineStart: 2),
+    ]
+    XCTAssertEqual(TimelineSequence.layout(clips).map(\.start), [0, 4])
+    XCTAssertTrue(TimelineSequence.gaps(clips).isEmpty)
+  }
 
-    XCTAssertEqual(placement.start, 0, accuracy: eps)
-    XCTAssertEqual(placement.end, 10, accuracy: eps)
-    XCTAssertEqual(placement.sourceTime(at: 0), 5, accuracy: eps)
-    XCTAssertEqual(placement.sourceTime(at: 10), 15, accuracy: eps)
+  // MARK: - Space edits
+
+  private func spaced() -> [TimelineClip] {
+    // [space 0–1][A 1–5][space 5–8][B 8–10]
+    [
+      TimelineClip(source: .primary, sourceDuration: 20, sourceStart: 2, sourceEnd: 6, timelineStart: 1),
+      TimelineClip(source: .primary, sourceDuration: 20, sourceStart: 10, sourceEnd: 12, timelineStart: 8),
+    ]
+  }
+
+  func testRemovingGap_movesEverythingAfterItLeft() throws {
+    let clips = spaced()
+    let gap = try XCTUnwrap(TimelineSequence.gaps(clips).last)
+    let result = TimelineSequence.removingGap(gap, from: clips)
+
+    XCTAssertEqual(TimelineSequence.layout(result).map(\.start), [1, 5])
+    XCTAssertEqual(TimelineSequence.duration(result), 7, accuracy: eps)
+    XCTAssertEqual(TimelineSequence.gaps(result).count, 1)
+  }
+
+  func testRemovingAllGaps_closesUpFromZero() {
+    let result = TimelineSequence.removingAllGaps(from: spaced())
+    XCTAssertEqual(TimelineSequence.layout(result).map(\.start), [0, 4])
+    XCTAssertTrue(TimelineSequence.gaps(result).isEmpty)
+    XCTAssertEqual(TimelineSequence.duration(result), 6, accuracy: eps)
+  }
+
+  func testRemovingClip_closesUpButKeepsTheSpaceBeforeIt() {
+    let result = TimelineSequence.removingClip(at: 0, from: spaced())
+    // A goes (4 s); B moves left by 4 s, the space before A stays.
+    XCTAssertEqual(TimelineSequence.layout(result).map(\.start), [4])
+    XCTAssertEqual(TimelineSequence.gaps(result).map(\.start), [0])
+  }
+
+  func testInserting_takesThePlaceAndPushesTheRestRight() {
+    let intro = inserted("intro", sourceDuration: 3)
+    let result = TimelineSequence.inserting(intro, at: 1, into: spaced())
+    XCTAssertEqual(TimelineSequence.layout(result).map(\.start), [1, 8, 11])
+    XCTAssertEqual(result[1].id, intro.id)
+  }
+
+  func testMoving_keepsEachSpaceInItsSlot() {
+    let clips = spaced()
+    let result = TimelineSequence.moving(from: 1, to: 0, in: clips)
+    XCTAssertEqual(result.map(\.id), [clips[1].id, clips[0].id])
+    // Lead spaces [1, 3] stay with the slots: B at 1–3, then 3 s of space, A at 6–10.
+    XCTAssertEqual(TimelineSequence.layout(result).map(\.start), [1, 6])
+    XCTAssertEqual(TimelineSequence.moving(from: 0, to: 1, in: result).map(\.timelineStart), clips.map(\.timelineStart))
+  }
+
+  func testTrimBounds_stopAtTheNeighboursAndTheSource() throws {
+    let clips = spaced()
+    let first = try XCTUnwrap(TimelineSequence.trimBounds(forClipAt: 0, in: clips))
+    // A starts 1 s into the timeline at source 2: its in-point can reach source 1.
+    XCTAssertEqual(first.minSourceStart, 1, accuracy: eps)
+    // 3 s of space after A (source 6): its out-point can reach source 9.
+    XCTAssertEqual(first.maxSourceEnd, 9, accuracy: eps)
+    let second = try XCTUnwrap(TimelineSequence.trimBounds(forClipAt: 1, in: clips))
+    XCTAssertEqual(second.minSourceStart, 7, accuracy: eps)
+    XCTAssertEqual(second.maxSourceEnd, 20, accuracy: eps)
   }
 
   func testPlacement_mapsSequenceTimeToSourceTimeAcrossACut() {
@@ -231,62 +289,6 @@ final class VideoEditorTimelineSequenceTests: XCTestCase {
     let clips = [primary(sourceDuration: 10, 0, 4), primary(sourceDuration: 10, 6, 10)]
     let placements = TimelineSequence.layout(clips)
     XCTAssertEqual(TimelineSequence.placement(at: 8, in: placements)?.index, 1)
-  }
-
-  // MARK: - Structural effect projection
-
-  func testProjectTimelineRange_staysAtAuthoredPositionAfterReorder() {
-    let first = primary(sourceDuration: 10, 0, 5)
-    let second = primary(sourceDuration: 10, 5, 10)
-    let timeline = TimelineSequence.layout([second, first])
-    let playable = TimelineSequence.playableLayout([second, first])
-
-    let pieces = TimelineSequence.project(
-      timelineRange: 1 ... 3,
-      from: timeline,
-      to: playable
-    )
-
-    XCTAssertEqual(pieces, [1 ... 3])
-  }
-
-  func testProjectTimelineRange_canTargetInsertedClip() {
-    let clips = [
-      primary(sourceDuration: 10, 0, 5),
-      inserted("intro", sourceDuration: 2),
-      primary(sourceDuration: 10, 5, 10),
-    ]
-    let timeline = TimelineSequence.layout(clips)
-    let playable = TimelineSequence.playableLayout(clips)
-
-    let pieces = TimelineSequence.project(
-      timelineRange: 5.25 ... 6.75,
-      from: timeline,
-      to: playable
-    )
-
-    XCTAssertEqual(pieces, [5.25 ... 6.75])
-  }
-
-  func testProjectTimelineRange_collapsesTrimmedSlotsOnlyAtPlayback() {
-    let clip = TimelineClip(
-      source: .primary,
-      sourceDuration: 20,
-      sourceStart: 5,
-      sourceEnd: 15,
-      slotStart: 0,
-      slotEnd: 20
-    )
-    let timeline = TimelineSequence.layout([clip])
-    let playable = TimelineSequence.playableLayout([clip])
-
-    let pieces = TimelineSequence.project(
-      timelineRange: 3 ... 8,
-      from: timeline,
-      to: playable
-    )
-
-    XCTAssertEqual(pieces, [0 ... 3])
   }
 
   // MARK: - TimelineSequenceMap identity
@@ -404,8 +406,8 @@ final class VideoEditorTimelineSequenceTests: XCTestCase {
   // MARK: - Trim window clipping & offset
 
   func testTrimmedClip_offsetsSpeedSegmentsOntoSequenceCoordinates() {
-    // Structural slot [0,10] keeps its own coordinate; segment [7,11] projects to
-    // the active/playable source portion [7,10] → playable [7,10].
+    // The trimmed piece sits at [0,10] on the timeline; segment [7,11] is clipped
+    // to the timeline's end → [7,10].
     let clip = primary(sourceDuration: 20, 5, 15)
     let m = map([clip], [SpeedSegment(startTime: 7, duration: 4, rate: 2)])
     XCTAssertEqual(m.sequenceDuration, 10, accuracy: eps)
@@ -414,21 +416,17 @@ final class VideoEditorTimelineSequenceTests: XCTestCase {
     XCTAssertEqual(m.toOutput(10), 8.5, accuracy: eps)
   }
 
-  func testTrimmedSlot_speedMapUsesOnlyActiveMaterial() {
-    let clip = TimelineClip(
-      source: .primary,
-      sourceDuration: 20,
-      sourceStart: 5,
-      sourceEnd: 15,
-      slotStart: 0,
-      slotEnd: 20
-    )
-    let m = map([clip], [SpeedSegment(startTime: 9, duration: 2, rate: 2)])
-
-    XCTAssertEqual(m.sequenceDuration, 10, accuracy: eps)
-    XCTAssertEqual(m.outputDuration, 9, accuracy: eps)
-    XCTAssertEqual(m.toOutput(4), 4, accuracy: eps)
-    XCTAssertEqual(m.toOutput(6), 5, accuracy: eps)
+  func testSpace_isPartOfTheSequenceAndSpeedScalesIt() {
+    // [A 0–4][space 4–6][B 6–8]: the sequence is 8 s; a 2x block over 3–7 covers
+    // part of A, the space and part of B.
+    let clips = [
+      TimelineClip(source: .primary, sourceDuration: 10, sourceStart: 0, sourceEnd: 4, timelineStart: 0),
+      TimelineClip(source: .primary, sourceDuration: 10, sourceStart: 6, sourceEnd: 8, timelineStart: 6),
+    ]
+    XCTAssertEqual(map(clips).sequenceDuration, 8, accuracy: eps)
+    let m = map(clips, [SpeedSegment(startTime: 3, duration: 4, rate: 2)])
+    XCTAssertEqual(m.rate(atSequence: 5), 2.0, accuracy: eps)
+    XCTAssertEqual(m.outputDuration, 6, accuracy: eps)
   }
 
   func testSegmentExtendingPastClip_isClippedToTheSequence() {

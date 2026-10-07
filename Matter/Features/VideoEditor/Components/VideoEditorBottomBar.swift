@@ -2,7 +2,10 @@
 //  VideoEditorBottomBar.swift
 //  Matter
 //
-//  Bottom bar for the video editor: Cancel + primary (Convert / Save) action.
+//  The output bar at the bottom of the editor (brand/editor.html): FORMAT, SIZE and
+//  QUALITY side by side, the size it will be in big mono with the output pixels and
+//  length under it, and the chalk Save slab. Save keeps the Save as Copy / Replace
+//  choice behind it. Audio disables size and quality; a GIF keeps its own format.
 //
 
 import SwiftUI
@@ -13,58 +16,228 @@ struct VideoEditorBottomBar: View {
   var onCancel: () -> Void
   var onConvert: () -> Void
 
-  @State private var expandedSettingsTab: VideoEditorExportSettingsTab?
+  /// The four formats in the bar, mapped onto `ExportFormat`.
+  enum FormatChoice: Hashable {
+    case mp4, mov, gif, audio
+  }
 
-  var body: some View {
-    VStack(spacing: 0) {
-      Divider()
+  enum SizeChoice: Hashable {
+    case original, p720, p1080, p2160, custom
 
-      VStack(spacing: 0) {
-        // Settings drawer — expands above the pill row. It renders OUTSIDE the row's
-        // glass group: a conditional insert inside a `GlassEffectContainer` re-composites
-        // the merged glass pass and erases the sibling buttons' labels during the animation.
-        // Top gap matches the row's bottom padding so the block is vertically balanced.
-        if let settingsTab = expandedSettingsTab {
-          VideoEditorExportSettingsDrawer(
-            state: state,
-            tab: settingsTab,
-            onClose: {
-              withAnimation(LiquidGlassTokens.settleSpring) {
-                expandedSettingsTab = nil
-              }
-            }
-          )
-          .padding(.horizontal, WindowSpacingConfiguration.default.toolbarHPadding)
-          .padding(.top, 12)
-          .transition(
-            .opacity
-              .combined(with: .move(edge: .bottom))
-          )
-        }
-
-        HStack(spacing: 12) {
-          // Cancel button (left)
-          Button(L10n.Common.cancel, action: onCancel)
-            .buttonStyle(.liquidGlass(emphasis: .secondary, capsule: true))
-
-          // Export settings pills (Quality / Dimensions / Audio for video,
-          // Dimensions / GIF Info for GIF) — each toggles its drawer section.
-          VideoEditorExportSettingsBar(state: state, expandedTab: $expandedSettingsTab)
-
-          Spacer()
-
-          // Primary action button (right) - always enabled
-          Button(primaryActionTitle, action: onConvert)
-            .buttonStyle(.liquidGlass(emphasis: .primary, capsule: true))
-            .keyboardShortcut("s", modifiers: [.command])
-        }
-        .padding(.horizontal, WindowSpacingConfiguration.default.toolbarHPadding)
-        .padding(.vertical, 12)
-        // One effect container for the row, so the glass is evaluated in a single pass.
-        // Stable content only — the drawer stays outside it (see comment above).
-        .liquidGlassGroup(spacing: Spacing.sm)
+    var preset: ExportDimensionPreset {
+      switch self {
+      case .original: .original
+      case .p720: .p720
+      case .p1080: .p1080
+      case .p2160: .p2160
+      case .custom: .crop
       }
     }
+  }
+
+  private var settings: ExportSettings { state.exportSettings }
+  private var isAudio: Bool { !state.isGIF && settings.format.isAudioOnly }
+
+  var body: some View {
+    HStack(alignment: .bottom, spacing: 14) {
+      option(L10n.Common.format) {
+        EditorSegmented(items: formatItems, selection: formatSelection) { choose($0) }
+          .contextMenu { codecMenu }
+      }
+
+      option(L10n.VideoEditor.sizeLabel) {
+        EditorSegmented(items: sizeItems, selection: sizeSelection) { choose($0) }
+      }
+
+      option(L10n.Common.quality) {
+        EditorSegmented(items: qualityItems, selection: isAudio || state.isGIF ? nil : settings.quality) { quality in
+          var next = settings
+          next.quality = quality
+          state.updateExportSettings(next)
+        }
+      }
+
+      estimate
+        .padding(.leading, 4)
+        .padding(.bottom, 2)
+
+      Spacer(minLength: 0)
+
+      Button(L10n.Common.cancel, action: onCancel)
+        .buttonStyle(.plain)
+        .font(EditorBrand.sans(12.5))
+        .foregroundStyle(EditorBrand.ink60)
+        .padding(.horizontal, 8)
+        .frame(height: 32)
+
+      Button(action: onConvert) {
+        HStack(spacing: 10) {
+          Text(primaryActionTitle)
+          KeyCaps(combo: KeyCombo(["⌘", "S"]), size: 9.5, color: .black)
+        }
+      }
+      .buttonStyle(EditorSlabButtonStyle())
+      .keyboardShortcut("s", modifiers: [.command])
+      .help(L10n.VideoEditor.saveHint)
+    }
+    .padding(.horizontal, 16)
+    .padding(.top, 12)
+    .padding(.bottom, 14)
+    .background(EditorBrand.black)
+    .overlay(alignment: .top) {
+      Rectangle().fill(EditorBrand.hairline).frame(height: 1)
+    }
+  }
+
+  private func option<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      EditorCaption(text: title)
+      content()
+    }
+  }
+
+  // MARK: - Format
+
+  private var formatItems: [EditorSegmented<FormatChoice>.Item] {
+    let gifHelp = state.isGIF ? nil : L10n.VideoEditor.gifFormatUnavailableHint
+    return [
+      .init(option: .mp4, title: "MP4", isEnabled: !state.isGIF),
+      .init(option: .mov, title: "MOV", isEnabled: !state.isGIF),
+      .init(option: .gif, title: "GIF", isEnabled: state.isGIF, help: gifHelp),
+      .init(option: .audio, title: L10n.Common.audio, isEnabled: !state.isGIF),
+    ]
+  }
+
+  /// What the written file will be, `original` resolved against the source.
+  private var formatSelection: FormatChoice {
+    if state.isGIF { return .gif }
+    switch settings.format {
+    case .audioM4A: return .audio
+    case .movH264: return .mov
+    case .mp4H264, .mp4HEVC: return .mp4
+    case .original:
+      return settings.format.fileExtension(sourceExtension: state.fileExtension) == "mov" ? .mov : .mp4
+    }
+  }
+
+  private func choose(_ choice: FormatChoice) {
+    guard !state.isGIF, choice != formatSelection else { return }
+    var next = settings
+    switch choice {
+    case .mp4: next.format = .mp4H264
+    case .mov: next.format = .movH264
+    case .audio: next.format = .audioM4A
+    case .gif: return
+    }
+    state.updateExportSettings(next)
+  }
+
+  /// Right-click on FORMAT: the codec inside MP4.
+  @ViewBuilder
+  private var codecMenu: some View {
+    if !state.isGIF {
+      Button {
+        var next = settings
+        next.format = .mp4H264
+        state.updateExportSettings(next)
+      } label: {
+        if settings.format == .mp4H264 { Image(systemName: "checkmark") }
+        Text(ExportFormat.mp4H264.localizedLabel)
+      }
+      Button {
+        var next = settings
+        next.format = .mp4HEVC
+        state.updateExportSettings(next)
+      } label: {
+        if settings.format == .mp4HEVC { Image(systemName: "checkmark") }
+        Text(ExportFormat.mp4HEVC.localizedLabel)
+      }
+    }
+  }
+
+  // MARK: - Size
+
+  private var sizeItems: [EditorSegmented<SizeChoice>.Item] {
+    let enabled = !isAudio
+    return [
+      .init(option: .original, title: L10n.VideoEditor.sizeOriginal, isEnabled: enabled),
+      .init(option: .p720, title: "720p", isEnabled: enabled),
+      .init(option: .p1080, title: "1080p", isEnabled: enabled),
+      .init(option: .p2160, title: "4K", isEnabled: enabled),
+      .init(
+        option: .custom,
+        title: L10n.Common.custom,
+        isEnabled: enabled && !state.isGIF,
+        help: L10n.VideoEditor.customSizeHint
+      ),
+    ]
+  }
+
+  private var sizeSelection: SizeChoice? {
+    guard !isAudio else { return nil }
+    switch settings.dimensionPreset {
+    case .original: return .original
+    case .p720: return .p720
+    case .p1080: return .p1080
+    case .p2160: return .p2160
+    case .crop: return .custom
+    default: return nil // a preset from the old settings drawer: honoured, not offered
+    }
+  }
+
+  private func choose(_ choice: SizeChoice) {
+    var next = settings
+    next.dimensionPreset = choice.preset
+    if choice == .custom, next.cropRect == nil {
+      next.cropRect = CGRect(origin: .zero, size: state.naturalSize)
+    }
+    guard next != settings else { return }
+    state.updateExportSettings(next)
+  }
+
+  // MARK: - Quality
+
+  private var qualityItems: [EditorSegmented<ExportQuality>.Item] {
+    let enabled = !isAudio && !state.isGIF
+    return [
+      .init(option: .high, title: L10n.VideoEditor.qualityBest, isEnabled: enabled),
+      .init(option: .medium, title: L10n.VideoEditor.qualityBalanced, isEnabled: enabled),
+      .init(option: .low, title: L10n.VideoEditor.qualitySmall, isEnabled: enabled),
+    ]
+  }
+
+  // MARK: - Estimate
+
+  private var estimate: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(estimatedSizeText)
+        .font(EditorBrand.mono(16))
+        .foregroundStyle(EditorBrand.chalk)
+        .lineLimit(1)
+      Text(specText)
+        .font(EditorBrand.mono(10.5))
+        .foregroundStyle(EditorBrand.ink40)
+        .lineLimit(1)
+    }
+    .fixedSize()
+  }
+
+  private var estimatedSizeText: String {
+    guard state.estimatedFileSize > 0 else { return "—" }
+    let megabytes = Double(state.estimatedFileSize) / 1_000_000
+    return megabytes < 10
+      ? String(format: "≈ %.1f MB", max(0.1, megabytes))
+      : String(format: "≈ %.0f MB", megabytes)
+  }
+
+  /// Output pixels (background padding included) and length.
+  private var specText: String {
+    let length = state.isGIF ? state.formattedTrimmedDuration : state.formattedOutputDuration
+    if isAudio { return "M4A · \(length)" }
+    let size = settings.exportSize(from: state.naturalSize)
+    let padding = state.backgroundStyle != .none ? state.backgroundPadding * 2 : 0
+    guard size.width > 0, size.height > 0 else { return length }
+    return "\(Int(size.width + padding)) × \(Int(size.height + padding)) · \(length)"
   }
 }
 
@@ -76,6 +249,6 @@ struct VideoEditorBottomBar: View {
     onCancel: {},
     onConvert: {}
   )
-  .frame(width: 600)
-  .background(Color(NSColor.windowBackgroundColor))
+  .frame(width: 1100)
+  .background(Color.black)
 }

@@ -101,7 +101,10 @@ final class VideoEditorCutAndCommitTests: XCTestCase {
     state.setTrimStart(CMTime(seconds: 0.5, preferredTimescale: 600))
 
     XCTAssertEqual(state.clips[0].sourceStart, 1.5, accuracy: 0.001)
-    XCTAssertEqual(state.sequenceDuration, 2.5, accuracy: 0.001)
+    // The piece keeps its right edge: the half second it gave up is space before it.
+    XCTAssertEqual(state.clips[0].duration, 2.5, accuracy: 0.001)
+    XCTAssertEqual(state.sequenceDuration, 3, accuracy: 0.001)
+    XCTAssertEqual(state.gaps.map(\.duration), [0.5])
   }
 
   // MARK: - Rendered Length
@@ -121,6 +124,9 @@ final class VideoEditorCutAndCommitTests: XCTestCase {
   func testSaveAsCopy_singleTrimmedClipHonoursTheTrim() async throws {
     let state = try await makeState()
     state.updateClip(id: state.clips[0].id, sourceStart: 1)
+    // The trim left a second of space before the piece; removing it closes up.
+    XCTAssertTrue(state.hasSequenceEdits)
+    state.removeAllGaps()
     XCTAssertFalse(state.hasSequenceEdits)
     let output = directory.appendingPathComponent("trimmed.mov")
 

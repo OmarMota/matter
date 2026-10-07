@@ -2,8 +2,9 @@
 //  VideoEditorClipStripInteractionTests.swift
 //  MatterTests
 //
-//  Clicks on the timeline's clip strip: the scissors cut without a hover event
-//  having armed them first, and the delete chip removes a piece.
+//  Clicks and keys on the timeline's clip strip: the Cut tool cuts without a hover
+//  event having armed it first, the Select tool only selects, and the editor's
+//  single keys map to their commands.
 //
 
 import AppKit
@@ -31,26 +32,26 @@ final class VideoEditorClipStripInteractionTests: XCTestCase {
 
   // MARK: - Hit Test
 
-  func testCutTime_mapsThePointerToTheTimelineAndSkipsEdgesAndHandles() async throws {
+  func testCutTime_onlyUnderTheCutToolAndNeverAtAnEdge() async throws {
     let state = try await makeState()
 
+    // Select is the default tool: a click selects and seeks, it never cuts.
+    XCTAssertEqual(state.timelineTool, .select)
+    XCTAssertNil(cutTime(at: 200))
+
+    state.timelineTool = .cut
     // Middle of a 4 s clip on a 400 pt strip.
     XCTAssertEqual(try XCTUnwrap(cutTime(at: 200)), 2.0, accuracy: 0.001)
-    // The selected clip's trim handles reach 22 pt inward from each edge.
-    XCTAssertNil(cutTime(at: 10))
-    XCTAssertNil(cutTime(at: 390))
-    XCTAssertEqual(try XCTUnwrap(cutTime(at: 40)), 0.4, accuracy: 0.001)
+    // The Cut tool has no trim handles, so it cuts right up to the minimum length.
+    XCTAssertEqual(try XCTUnwrap(cutTime(at: 10)), 0.1, accuracy: 0.001)
+    XCTAssertNil(cutTime(at: 5))
+    XCTAssertNil(cutTime(at: 397))
 
-    // After a cut the second piece is selected: its handles now sit on the seam.
+    // Over a space there is nothing to cut.
     XCTAssertTrue(state.split(atTimeline: 2))
-    XCTAssertNil(cutTime(at: 205))
-    XCTAssertEqual(try XCTUnwrap(cutTime(at: 100)), 1.0, accuracy: 0.001)
-
-    // An unselected piece has no handles: a cut just inside its edge is fine, but
-    // never closer than the minimum clip length.
-    state.selectClip(id: nil)
-    XCTAssertNotNil(cutTime(at: 188))
-    XCTAssertNil(cutTime(at: 199))
+    state.updateClip(id: state.clips[1].id, sourceStart: 3)
+    XCTAssertNil(cutTime(at: 250))
+    XCTAssertNotNil(cutTime(at: 350))
 
     func cutTime(at x: CGFloat) -> TimeInterval? {
       VideoEditorClipStripView.cutTime(at: CGPoint(x: x, y: 40), timelineWidth: Self.width, state: state)
@@ -59,6 +60,7 @@ final class VideoEditorClipStripInteractionTests: XCTestCase {
 
   func testCutTime_agreesWithSplitAcrossTheStrip() async throws {
     let state = try await makeState()
+    state.timelineTool = .cut
     state.selectClip(id: nil)
 
     for x in stride(from: CGFloat(0), through: Self.width, by: 7) {
@@ -68,12 +70,36 @@ final class VideoEditorClipStripInteractionTests: XCTestCase {
     }
   }
 
-  func testDeleteChip_onlyOnceThereArePiecesAndWhereItFits() {
-    let clip = TimelineClip(source: .primary, sourceDuration: 4)
+  // MARK: - Keys
 
-    XCTAssertNil(VideoEditorClipStripView.deleteChipX(for: clip, width: 200, clipCount: 1))
-    XCTAssertNotNil(VideoEditorClipStripView.deleteChipX(for: clip, width: 200, clipCount: 2))
-    XCTAssertNil(VideoEditorClipStripView.deleteChipX(for: clip, width: 40, clipCount: 2))
+  func testEditorKeys_mapToTheirCommands() {
+    func command(_ keyCode: UInt16, _ characters: String?, _ modifiers: NSEvent.ModifierFlags = []) -> VideoEditorKeyCommand? {
+      VideoEditorWindow.keyCommand(keyCode: keyCode, characters: characters, modifiers: modifiers)
+    }
+    XCTAssertEqual(command(9, "v"), .selectTool)
+    XCTAssertEqual(command(8, "c"), .cutTool)
+    XCTAssertEqual(command(1, "s"), .cutAtPlayhead)
+    XCTAssertEqual(command(51, nil), .deleteSelection)
+    XCTAssertEqual(command(123, nil), .step(frames: -1))
+    XCTAssertEqual(command(124, nil, .shift), .jump(seconds: 5))
+    XCTAssertNil(command(8, "c", .command), "⌘C stays copy")
+    XCTAssertNil(command(1, "s", .command), "⌘S stays Save")
+  }
+
+  func testEditorKeys_deleteRemovesTheSelectedSpaceBeforeAPiece() async throws {
+    let state = try await makeState()
+    XCTAssertTrue(state.split(atTimeline: 2))
+    state.updateClip(id: state.clips[1].id, sourceStart: 3)
+    state.selectGap(startingAt: 2)
+
+    XCTAssertTrue(state.perform(.deleteSelection))
+    XCTAssertFalse(state.hasGaps)
+    XCTAssertEqual(state.clips.count, 2)
+
+    XCTAssertTrue(state.perform(.cutTool))
+    XCTAssertEqual(state.timelineTool, .cut)
+    XCTAssertTrue(state.perform(.selectTool))
+    XCTAssertEqual(state.timelineTool, .select)
   }
 
   // MARK: - Clicks
@@ -81,11 +107,12 @@ final class VideoEditorClipStripInteractionTests: XCTestCase {
   func testClick_cutsWithoutAHoverEventAndAgainWithoutMoving() async throws {
     try skipIfRunningInCI("Requires an onscreen hosting window and synthetic mouse events")
     let state = try await makeState()
+    state.timelineTool = .cut
     let window = host(state)
     defer { window.close() }
 
-    // No mouseMoved first: before the fix the scissors were armed only by hover,
-    // so this click just moved the playhead.
+    // No mouseMoved first: the scissors must not depend on a hover having armed
+    // them, or this click would just move the playhead.
     click(at: NSPoint(x: 200, y: 32), in: window)
     XCTAssertEqual(state.clips.count, 2)
     XCTAssertEqual(state.clips.map(\.duration), [2, 2])
@@ -95,24 +122,17 @@ final class VideoEditorClipStripInteractionTests: XCTestCase {
     XCTAssertEqual(state.clips.map(\.duration)[0], 1, accuracy: 0.001)
   }
 
-  func testClick_onTheDeleteChipRemovesThePiece() async throws {
+  func testClick_underTheSelectToolSelectsWithoutCutting() async throws {
     try skipIfRunningInCI("Requires an onscreen hosting window and synthetic mouse events")
     let state = try await makeState()
-    XCTAssertTrue(state.split(atTimeline: 1))
-    let selected = try XCTUnwrap(state.selectedClip)
+    state.selectClip(id: nil)
     let window = host(state)
     defer { window.close() }
 
-    // The second piece spans 1–4 s, i.e. 100–400 pt less the cosmetic gap.
-    let block = try VideoEditorClipStripView.Geometry(timelineWidth: Self.width, timelineDuration: 4)
-      .block(for: XCTUnwrap(state.placements.last))
-    let chipX = try XCTUnwrap(VideoEditorClipStripView.deleteChipX(for: selected, width: block.width, clipCount: 2))
-    let chipCentre = block.start + chipX + VideoEditorClipStripView.deleteChipSize / 2
-    // Window coordinates run bottom-up; the chip sits at the top of the strip.
-    click(at: NSPoint(x: chipCentre, y: Self.height - 12), in: window)
-
+    click(at: NSPoint(x: 200, y: 32), in: window)
     XCTAssertEqual(state.clips.count, 1)
-    XCTAssertEqual(state.sequenceDuration, 1, accuracy: 0.001)
+    XCTAssertEqual(state.selectedClipId, state.clips[0].id)
+    XCTAssertEqual(state.currentTime.seconds, 2, accuracy: 0.05)
   }
 
   // MARK: - Helpers
@@ -172,17 +192,24 @@ final class VideoEditorClipStripInteractionTests: XCTestCase {
   }
 }
 
-/// A few seconds of solid 64×64 frames at 10 fps, for tests that need a real asset.
+/// A few seconds of solid frames (64×64 unless asked) at 10 fps, for tests that need
+/// a real asset.
 enum VideoEditorTestVideo {
-  static func make(in directory: URL, named name: String, duration: TimeInterval = 4) async throws -> URL {
+  static func make(
+    in directory: URL,
+    named name: String,
+    duration: TimeInterval = 4,
+    width: Int = 64,
+    height: Int = 64
+  ) async throws -> URL {
     let url = directory.appendingPathComponent(name)
     let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
     let input = AVAssetWriterInput(
       mediaType: .video,
       outputSettings: [
         AVVideoCodecKey: AVVideoCodecType.h264,
-        AVVideoWidthKey: 64,
-        AVVideoHeightKey: 64,
+        AVVideoWidthKey: width,
+        AVVideoHeightKey: height,
       ]
     )
     input.expectsMediaDataInRealTime = false
@@ -190,8 +217,8 @@ enum VideoEditorTestVideo {
       assetWriterInput: input,
       sourcePixelBufferAttributes: [
         kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
-        kCVPixelBufferWidthKey as String: 64,
-        kCVPixelBufferHeightKey as String: 64,
+        kCVPixelBufferWidthKey as String: width,
+        kCVPixelBufferHeightKey as String: height,
       ]
     )
     writer.add(input)
@@ -206,7 +233,7 @@ enum VideoEditorTestVideo {
         try await Task.sleep(nanoseconds: 1_000_000)
       }
       var pixelBuffer: CVPixelBuffer?
-      CVPixelBufferCreate(kCFAllocatorDefault, 64, 64, kCVPixelFormatType_32BGRA, nil, &pixelBuffer)
+      CVPixelBufferCreate(kCFAllocatorDefault, width, height, kCVPixelFormatType_32BGRA, nil, &pixelBuffer)
       guard let pixelBuffer,
             adaptor.append(pixelBuffer, withPresentationTime: CMTime(value: Int64(index), timescale: frameRate))
       else {
@@ -224,5 +251,13 @@ enum VideoEditorTestVideo {
 
   static func duration(of url: URL) async throws -> TimeInterval {
     try CMTimeGetSeconds(await AVURLAsset(url: url).load(.duration))
+  }
+
+  /// Pixel size of the first video track, orientation applied.
+  static func pixelSize(of url: URL) async throws -> CGSize {
+    let tracks = try await AVURLAsset(url: url).loadTracks(withMediaType: .video)
+    let track = try XCTUnwrap(tracks.first)
+    let size = try await track.load(.naturalSize).applying(track.load(.preferredTransform))
+    return CGSize(width: abs(size.width), height: abs(size.height))
   }
 }

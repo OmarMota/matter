@@ -72,9 +72,13 @@ struct VideoEditorToolbarView: View {
 
   private var leftSection: some View {
     HStack(spacing: WindowSpacingConfiguration.default.toolbarItemSpacing) {
-      undoRedoGroup
+      // A video's undo and redo live in the controls row under the picture; a GIF
+      // has no controls row, so they stay up here.
+      if state.isGIF {
+        undoRedoGroup
 
-      ToolbarDivider()
+        ToolbarDivider()
+      }
 
       if !state.isGIF {
         leftSidebarToggleButton

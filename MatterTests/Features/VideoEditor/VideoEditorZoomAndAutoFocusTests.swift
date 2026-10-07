@@ -73,13 +73,9 @@ final class VideoEditorZoomAndAutoFocusTests: XCTestCase {
     let clips = [second, first]
     let zoom = ZoomSegment(startTime: 1, duration: 2)
 
-    let pieces = TimelineSequence.project(
-      timelineRange: zoom.startTime ... zoom.endTime,
-      from: TimelineSequence.layout(clips),
-      to: TimelineSequence.playableLayout(clips)
-    )
-
-    XCTAssertEqual(pieces, [1 ... 3])
+    // The zoom is authored on the timeline; reordering pieces never moves it.
+    let reordered = TimelineSequence.moving(from: 0, to: 1, in: clips)
+    XCTAssertEqual(TimelineSequence.duration(reordered), 10, accuracy: 0.0001)
     XCTAssertEqual(ZoomCalculator.activeSegment(at: 2, in: [zoom])?.id, zoom.id)
   }
 
@@ -221,7 +217,7 @@ final class VideoEditorZoomAndAutoFocusTests: XCTestCase {
       sourceDuration: 2
     )
     let second = TimelineClip(source: .primary, sourceDuration: 10, sourceStart: 5, sourceEnd: 10)
-    let placements = TimelineSequence.playableLayout([first, inserted, second])
+    let placements = TimelineSequence.layout([first, inserted, second])
     let path = [
       AutoFocusCameraSample(time: 0, center: CGPoint(x: 0.2, y: 0.3)),
       AutoFocusCameraSample(time: 10, center: CGPoint(x: 0.8, y: 0.7)),

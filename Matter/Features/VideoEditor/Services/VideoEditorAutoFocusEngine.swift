@@ -289,7 +289,7 @@ nonisolated enum VideoEditorAutoFocusEngine {
         let sourceEnd = placement.clip.sourceEnd
         adjusted.append(
           AutoFocusCameraSample(
-            time: placement.activeStart,
+            time: placement.start,
             center: center(at: sourceStart, in: path)
           )
         )
@@ -304,7 +304,7 @@ nonisolated enum VideoEditorAutoFocusEngine {
 
         adjusted.append(
           AutoFocusCameraSample(
-            time: placement.activeEnd,
+            time: placement.end,
             center: center(at: sourceEnd, in: path)
           )
         )

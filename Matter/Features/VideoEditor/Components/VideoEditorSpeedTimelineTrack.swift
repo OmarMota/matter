@@ -44,8 +44,9 @@ struct SpeedTimelineTrack: View, Equatable {
     _observation = StateObject(wrappedValue: VideoEditorTimelineObservation(state: state, surface: .speed))
   }
 
-  private let trackHeight: CGFloat = 40
-  private let blockHeight: CGFloat = 32
+  /// Lane sizes from brand/editor.html: a 26 pt lane, blocks inset 3 pt.
+  private let trackHeight: CGFloat = 26
+  private let blockHeight: CGFloat = 20
   private let handleWidth: CGFloat = 8
   private let minVisualBlockWidth: CGFloat = 64
   private let dragModelUpdateInterval: TimeInterval = 1.0 / 30.0
@@ -158,19 +159,6 @@ struct SpeedTimelineTrack: View, Equatable {
       TimelineTrackLaneWell()
         .frame(height: trackHeight)
 
-      HStack {
-        Image(systemName: "gauge.with.dots.needle.67percent")
-          .font(.system(size: 9))
-          .foregroundColor(.secondary)
-        Text(L10n.VideoEditor.speeds)
-          .font(.system(size: 9, weight: .medium))
-          .foregroundColor(.secondary)
-        Spacer()
-      }
-      .padding(.leading, 6)
-      .help(L10n.VideoEditor.speedTrackTooltip)
-      .allowsHitTesting(false)
-
       // Speed blocks (visual only - gestures handled at track level).
       // Blocks stay on the structural effect track. Playback/export later projects
       // their ranges over active clip material and collapses trim gaps.
@@ -215,7 +203,8 @@ struct SpeedTimelineTrack: View, Equatable {
     }
     .accessibilityIdentifier("video-editor.speed-track")
     .frame(height: trackHeight)
-    .clipShape(Radius.rect(Radius.tile))
+    .clipped()
+    .help(L10n.VideoEditor.speedTrackTooltip)
     .contentShape(Rectangle())
     // The track owns the drag. Giving it priority prevents the tap/context
     // recognizers from competing for the same mouse sequence and leaving the
@@ -636,8 +625,8 @@ private struct SpeedBlockVisual: View, Equatable {
   let overlapsZoom: Bool
   let blockWidth: CGFloat
 
-  private let handleWidth: CGFloat = 8
-  private let blockHeight: CGFloat = 32
+  private let handleWidth: CGFloat = 6
+  private let blockHeight: CGFloat = 20
   /// Minimum block width that fits icon + rate label without clipping.
   private let compactContentThreshold: CGFloat = 72
   /// Minimum block width that fits icon + rate label + zoom-overlap cue without clipping.
@@ -652,13 +641,7 @@ private struct SpeedBlockVisual: View, Equatable {
         isSelected: isSelected,
         isDragging: isDragging,
         borderColor: stateBorderColor,
-        borderStyle: StrokeStyle(lineWidth: stateBorderWidth, dash: stateBorderDash),
-        cornerRadius: Radius.tile
-      )
-      .shadow(
-        color: Color.black.opacity(isSelected || isDragging ? 0.35 : 0.22),
-        radius: isSelected || isDragging ? 3 : 2,
-        y: 1
+        borderStyle: StrokeStyle(lineWidth: stateBorderWidth, dash: stateBorderDash)
       )
 
       blockContent
@@ -681,14 +664,14 @@ private struct SpeedBlockVisual: View, Equatable {
   }
 
   private var stateBorderColor: Color {
-    if isSelected { return .white }
-    if overlapsZoom { return Color.red.opacity(0.8) }
-    if isEdgeHovered { return Color.white.opacity(0.55) }
-    return .clear
+    if isSelected { return EditorBrand.chalk }
+    if overlapsZoom { return MenuPanelStyle.rec.opacity(0.8) }
+    if isEdgeHovered { return EditorBrand.ink(0.6) }
+    return EditorBrand.ink(0.35)
   }
 
   private var stateBorderWidth: CGFloat {
-    isSelected || overlapsZoom ? 1.5 : 1
+    isSelected ? 2 : 1
   }
 
   private var stateBorderDash: [CGFloat] {
@@ -700,10 +683,10 @@ private struct SpeedBlockVisual: View, Equatable {
     if blockWidth >= compactContentThreshold {
       HStack(spacing: 3) {
         Image(systemName: segment.rate >= 1.0 ? "hare.fill" : "tortoise.fill")
-          .font(.system(size: 10, weight: .semibold))
+          .font(.system(size: 9, weight: .semibold))
 
         Text(segment.formattedRate)
-          .font(.system(size: 10, weight: .semibold))
+          .font(EditorBrand.mono(10))
           .lineLimit(1)
           .minimumScaleFactor(0.75)
 
@@ -715,14 +698,14 @@ private struct SpeedBlockVisual: View, Equatable {
             .help(L10n.VideoEditor.speedZoomOverlapHint)
         }
       }
-      .padding(.horizontal, handleWidth + 4)
-      .foregroundColor(.white)
+      .padding(.horizontal, handleWidth)
+      .foregroundColor(isSelected ? EditorBrand.chalk : EditorBrand.ink60)
     } else {
       HStack {
         Spacer(minLength: 0)
         Image(systemName: segment.rate >= 1.0 ? "hare.fill" : "tortoise.fill")
-          .font(.system(size: 10, weight: .semibold))
-          .foregroundColor(.white)
+          .font(.system(size: 9, weight: .semibold))
+          .foregroundColor(EditorBrand.ink60)
         Spacer(minLength: 0)
       }
       .padding(.horizontal, handleWidth + 2)
@@ -745,8 +728,7 @@ private struct SpeedBlockVisual: View, Equatable {
   }
 
   private var blockFillColor: Color {
-    if !segment.isEnabled { return SpeedColors.disabled }
-    return SpeedColors.fill(for: segment.rate)
+    EditorBrand.ink(isSelected ? 0.16 : (segment.isEnabled ? 0.08 : 0.03))
   }
 }
 
@@ -800,18 +782,18 @@ private struct SpeedPlaceholderView: View {
   let width: CGFloat
   let xPosition: CGFloat
 
-  private let blockHeight: CGFloat = 32
+  private let blockHeight: CGFloat = 20
   /// Minimum placeholder width that fits icon + label without clipping.
   private let labelThreshold: CGFloat = 92
 
   var body: some View {
-    Radius.rect(Radius.tile)
-      .fill(SpeedColors.speedUp.opacity(0.16))
+    Rectangle()
+      .fill(EditorBrand.ink(0.05))
       .overlay(
-        Radius.rect(Radius.tile)
+        Rectangle()
           .strokeBorder(
-            SpeedColors.speedUp.opacity(0.5),
-            style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])
+            EditorBrand.ink(0.4),
+            style: StrokeStyle(lineWidth: 1, dash: [4, 3])
           )
       )
       .overlay {
@@ -824,11 +806,11 @@ private struct SpeedPlaceholderView: View {
               .lineLimit(1)
               .minimumScaleFactor(0.8)
           }
-          .foregroundColor(SpeedColors.speedUp.opacity(0.9))
+          .foregroundColor(EditorBrand.ink60)
         } else {
           Image(systemName: "gauge.with.dots.needle.67percent")
-            .font(.system(size: 11, weight: .medium))
-            .foregroundColor(SpeedColors.speedUp.opacity(0.9))
+            .font(.system(size: 10, weight: .medium))
+            .foregroundColor(EditorBrand.ink60)
         }
       }
       .frame(width: width, height: blockHeight)

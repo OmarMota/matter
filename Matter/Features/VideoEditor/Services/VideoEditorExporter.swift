@@ -40,6 +40,8 @@ enum VideoEditorExporter {
       "hasSpeed": "\(state.hasSpeedSegments)",
       "clips": "\(state.clips.count)",
       "hasInsertedClips": "\(state.hasInsertedClips)",
+      "hasGaps": "\(state.hasGaps)",
+      "hasCrop": "\(state.cropRect != nil)",
       "quality": state.exportSettings.quality.exportPreset,
       "format": state.exportSettings.format.rawValue,
     ])
@@ -58,14 +60,17 @@ enum VideoEditorExporter {
     let hasBackground = state.backgroundStyle != .none && state.backgroundPadding > 0
     let hasCustomAudio = state.exportSettings.audioMode == .custom
     let hasSpeed = state.hasSpeedSegments
-    // Anything beyond a single untouched primary clip needs the composition path.
+    // Anything beyond a single untouched primary clip at zero needs the composition
+    // path — spaces included, which only it can render as black and silence.
     let hasSequenceEdits = state.hasSequenceEdits
+    // A crop is applied by the composition's compositor, before zoom and background.
+    let hasCrop = state.cropRect != nil
 
-    // If visual effects, custom audio, speed scaling, or a multi-clip sequence are in
-    // play, use composition-based export. Speed scaling requires the composition path
-    // even with no other effects (and even when muted — audio is simply dropped while
-    // the video is still time-scaled).
-    if hasCameraEffects || hasBackground || hasCustomAudio || hasSpeed || hasSequenceEdits {
+    // If visual effects, custom audio, speed scaling, a crop, or a multi-clip sequence
+    // are in play, use composition-based export. Speed scaling requires the composition
+    // path even with no other effects (and even when muted — audio is simply dropped
+    // while the video is still time-scaled).
+    if hasCameraEffects || hasBackground || hasCustomAudio || hasSpeed || hasSequenceEdits || hasCrop {
       try await exportWithZooms(state: state, to: scopedOutputURL, progress: progress)
       try await normalizeExportAudioForCompatibilityIfNeeded(
         at: scopedOutputURL,
@@ -246,27 +251,25 @@ enum VideoEditorExporter {
       throw ExportError.exportFailed
     }
 
-    let placements = state.playbackPlacements
+    let placements = state.placements
     let sequenceMap = state.sequenceMap
     let speedMap: TimelineSequenceMap? = state.hasSpeedSegments ? sequenceMap : nil
     print(
       "🔍 [ZoomExport] Sequence: \(clips.count) clip(s), \(String(format: "%.2f", sequenceMap.sequenceDuration))s → output \(String(format: "%.2f", sequenceMap.outputDuration))s"
     )
 
-    // Zoom segments are authored on the independent structural timeline. Project
-    // their ranges onto active playable material only at export time, then apply
-    // speed on the same compact sequence axis. A segment entirely over trimmed-out
-    // slots is dropped; reorder never changes the authored effect position.
+    // Zoom segments are authored on the timeline — the same axis the composition is
+    // laid on, spaces included — so only speed moves them, onto output time. A
+    // segment past the end of the timeline is dropped.
     let outputSeconds = sequenceMap.outputDuration
     let adjustedZooms = state.zoomSegments.compactMap { segment -> ZoomSegment? in
-      let pieces = state.projectToPlaybackSequence(
-        timelineRange: segment.startTime ... segment.endTime
-      )
-      guard let firstPiece = pieces.first, let lastPiece = pieces.last else { return nil }
+      let start = max(0, segment.startTime)
+      let end = min(sequenceMap.sequenceDuration, segment.endTime)
+      guard end - start > 0.0001 else { return nil }
 
       var adjusted = segment
-      adjusted.startTime = sequenceMap.toOutput(firstPiece.lowerBound)
-      adjusted.duration = max(0, sequenceMap.toOutput(lastPiece.upperBound) - adjusted.startTime)
+      adjusted.startTime = sequenceMap.toOutput(start)
+      adjusted.duration = max(0, sequenceMap.toOutput(end) - adjusted.startTime)
       return adjusted
     }.filter { $0.startTime + $0.duration > 0 && $0.startTime < outputSeconds }
 
@@ -327,9 +330,12 @@ enum VideoEditorExporter {
 
     do {
       // One pass over the sequence: each clip contributes its own source window from its
-      // own asset, in timeline order.
+      // own asset, in timeline order, and each space an empty range of its length
+      // (the compositor renders it black).
       var cursor = CMTime.zero
-      for clip in clips {
+      for placement in placements {
+        let clip = placement.clip
+        cursor = VideoEditorState.insertGap(into: compositionVideoTrack, before: placement, cursor: cursor)
         let clipDuration = CMTime(seconds: clip.duration, preferredTimescale: 600)
         let sourceRange = CMTimeRange(
           start: CMTime(seconds: clip.sourceStart, preferredTimescale: 600),
@@ -354,7 +360,7 @@ enum VideoEditorExporter {
         try compositionVideoTrack.insertTimeRange(sourceRange, of: track, at: cursor)
         cursor = CMTimeAdd(cursor, clipDuration)
       }
-      print("🔍 [ZoomExport] Inserted \(clips.count) clip(s); composition duration \(CMTimeGetSeconds(cursor))s")
+      print("🔍 [ZoomExport] Inserted \(placements.count) clip(s); composition duration \(CMTimeGetSeconds(cursor))s")
     } catch {
       print("❌ [ZoomExport] ERROR inserting video time range: \(error)")
       DiagnosticLogger.shared.logError(.export, error, "Failed to insert video time range")
@@ -416,7 +422,15 @@ enum VideoEditorExporter {
       transitionDuration: state.zoomTransitionDuration,
       backgroundStyle: state.backgroundStyle,
       backgroundPadding: state.backgroundPadding,
-      cornerRadius: state.backgroundCornerRadius
+      cornerRadius: state.backgroundCornerRadius,
+      normalizedCropRect: state.cropRect.map { crop in
+        CGRect(
+          x: crop.minX / state.naturalSize.width,
+          y: crop.minY / state.naturalSize.height,
+          width: crop.width / state.naturalSize.width,
+          height: crop.height / state.naturalSize.height
+        )
+      }
     )
 
     // Use actual composition duration to prevent frame boundary issues
@@ -851,7 +865,7 @@ enum VideoEditorExporter {
       return nil
     }
 
-    let clips = state.clips
+    let placements = state.placements
     var compositionAudioTracks: [AVMutableCompositionTrack] = []
 
     // One composition track per source audio track (mic / system / …). Each walks the
@@ -866,7 +880,10 @@ enum VideoEditorExporter {
       }
 
       var cursor = CMTime.zero
-      for clip in clips {
+      for placement in placements {
+        let clip = placement.clip
+        // A space is silence for its length.
+        cursor = VideoEditorState.insertGap(into: compositionAudioTrack, before: placement, cursor: cursor)
         let clipDuration = CMTime(seconds: clip.duration, preferredTimescale: 600)
         let sourceRange = CMTimeRange(
           start: CMTime(seconds: clip.sourceStart, preferredTimescale: 600),

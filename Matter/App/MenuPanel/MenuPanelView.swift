@@ -32,14 +32,20 @@ enum MenuPanelStyle {
   /// The wordmark face: Archivo (bundled for the Wall as ArchivoMark) at
   /// weight 800, width 112; the system's heavy expanded face if it is missing.
   static func wordmark(size: CGFloat) -> Font {
+    archivo(size: size, weight: 800, width: 112)
+  }
+
+  /// Archivo at any weight and width (brand titles are 600 at 110–125); the
+  /// system's expanded face if the bundled font is missing.
+  static func archivo(size: CGFloat, weight: CGFloat, width: CGFloat) -> Font {
     guard let descriptor = archivoDescriptor else {
-      return .system(size: size, weight: .heavy).width(.expanded)
+      return .system(size: size, weight: weight >= 700 ? .heavy : .semibold).width(.expanded)
     }
     let weightAxis = NSNumber(value: 0x7767_6874)  // 'wght'
     let widthAxis = NSNumber(value: 0x7764_7468)  // 'wdth'
     let varied = CTFontDescriptorCreateCopyWithAttributes(
       descriptor,
-      [kCTFontVariationAttribute: [weightAxis: 800, widthAxis: 112]] as CFDictionary
+      [kCTFontVariationAttribute: [weightAxis: weight, widthAxis: width]] as CFDictionary
     )
     return Font(CTFontCreateWithFontDescriptor(varied, size, nil))
   }

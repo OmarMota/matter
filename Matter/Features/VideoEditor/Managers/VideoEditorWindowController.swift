@@ -160,12 +160,16 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
       guard state?.isExporting != true else { return }
       state?.togglePlayback()
     }
+    (window as? VideoEditorWindow)?.onEditorKey = { [weak state] command in
+      state?.perform(command) ?? false
+    }
     window?.contentView = NSHostingView(rootView: mainView)
   }
 
   private func setupEmptyContent() {
     bindDocumentEditedState(to: nil)
     (window as? VideoEditorWindow)?.onTogglePlayback = nil
+    (window as? VideoEditorWindow)?.onEditorKey = nil
     let emptyView = VideoEditorEmptyStateView { [weak self] url, originalURL in
       self?.onVideoLoaded?(url, originalURL)
     }

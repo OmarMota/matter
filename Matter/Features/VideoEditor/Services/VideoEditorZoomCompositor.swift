@@ -24,6 +24,9 @@ class ZoomCompositor {
   private let backgroundStyle: BackgroundStyle
   private let backgroundPadding: CGFloat
   private let cornerRadius: CGFloat
+  /// Custom size crop as a fraction of the source frame (origin top-left), applied
+  /// before zoom and background.
+  private let normalizedCropRect: CGRect?
   let paddedRenderSize: CGSize
 
   // MARK: - Initialization
@@ -36,9 +39,11 @@ class ZoomCompositor {
     transitionDuration: TimeInterval = ZoomCalculator.defaultTransitionDuration,
     backgroundStyle: BackgroundStyle = .none,
     backgroundPadding: CGFloat = 0,
-    cornerRadius: CGFloat = 0
+    cornerRadius: CGFloat = 0,
+    normalizedCropRect: CGRect? = nil
   ) {
     self.zooms = zooms.filter(\.isEnabled)
+    self.normalizedCropRect = normalizedCropRect
     self.autoFocusPaths = autoFocusPaths
     self.renderSize = renderSize
     self.frameDuration = frameDuration
@@ -93,7 +98,8 @@ class ZoomCompositor {
       backgroundStyle: backgroundStyle,
       backgroundPadding: backgroundPadding,
       cornerRadius: cornerRadius,
-      paddedRenderSize: paddedRenderSize
+      paddedRenderSize: paddedRenderSize,
+      normalizedCropRect: normalizedCropRect
     )
     print("🎬 [ZoomCompositor] Created instruction with trackID: \(videoTrack.trackID)")
 
@@ -141,6 +147,7 @@ class ZoomVideoCompositionInstruction: NSObject, AVVideoCompositionInstructionPr
   let backgroundPadding: CGFloat
   let cornerRadius: CGFloat
   let paddedRenderSize: CGSize
+  let normalizedCropRect: CGRect?
 
   var enablePostProcessing: Bool {
     true
@@ -170,7 +177,8 @@ class ZoomVideoCompositionInstruction: NSObject, AVVideoCompositionInstructionPr
     backgroundStyle: BackgroundStyle = .none,
     backgroundPadding: CGFloat = 0,
     cornerRadius: CGFloat = 0,
-    paddedRenderSize: CGSize? = nil
+    paddedRenderSize: CGSize? = nil,
+    normalizedCropRect: CGRect? = nil
   ) {
     self.timeRange = timeRange
     self.zooms = zooms
@@ -188,6 +196,7 @@ class ZoomVideoCompositionInstruction: NSObject, AVVideoCompositionInstructionPr
     self.backgroundPadding = backgroundPadding
     self.cornerRadius = cornerRadius
     self.paddedRenderSize = paddedRenderSize ?? renderSize
+    self.normalizedCropRect = normalizedCropRect
     super.init()
   }
 }
@@ -281,6 +290,13 @@ class ZoomVideoCompositorClass: NSObject, AVVideoCompositing {
     guard let sourceBuffer = request.sourceFrame(byTrackID: instruction.trackID) else {
       // Try to find any available source frame as fallback
       let availableTrackIDs = request.sourceTrackIDs.map(\.int32Value)
+      // A space on the timeline is an empty range in the composition: no source
+      // frame at all. It renders as black for its length.
+      if request.sourceTrackIDs.isEmpty || availableTrackIDs.allSatisfy({ request.sourceFrame(byTrackID: $0) == nil }),
+         let blackBuffer = blackFrame() {
+        request.finish(withComposedVideoFrame: blackBuffer)
+        return
+      }
       print("❌ [Compositor] Frame \(frameCount): No source frame for trackID \(instruction.trackID)")
       print("❌ [Compositor] Available track IDs: \(availableTrackIDs)")
       DiagnosticLogger.shared.log(
@@ -328,8 +344,9 @@ class ZoomVideoCompositorClass: NSObject, AVVideoCompositing {
     let needsCanvasFit = abs(sourceSize.width - instruction.renderSize.width) > 0.5
       || abs(sourceSize.height - instruction.renderSize.height) > 0.5
 
-    // If no zoom and no background, pass through original frame
-    if zoomLevel <= minimumRenderableZoomLevel, !instruction.hasBackground, !needsCanvasFit {
+    // If no zoom, no background and no crop, pass through original frame
+    if zoomLevel <= minimumRenderableZoomLevel, !instruction.hasBackground, !needsCanvasFit,
+       instruction.normalizedCropRect == nil {
       request.finish(withComposedVideoFrame: sourceBuffer)
       return
     }
@@ -365,6 +382,23 @@ class ZoomVideoCompositorClass: NSObject, AVVideoCompositing {
   ) -> CVPixelBuffer? {
     // Create CIImage from source buffer
     var processedImage = CIImage(cvPixelBuffer: sourceBuffer)
+
+    // Custom size crops the source picture first, so zoom and background work on the
+    // framed picture. The crop is top-left based; Core Image is bottom-left.
+    if let crop = instruction.normalizedCropRect {
+      let extent = processedImage.extent
+      let rect = CGRect(
+        x: extent.minX + crop.minX * extent.width,
+        y: extent.minY + (1 - crop.maxY) * extent.height,
+        width: crop.width * extent.width,
+        height: crop.height * extent.height
+      ).integral.intersection(extent)
+      if !rect.isEmpty {
+        processedImage = processedImage
+          .cropped(to: rect)
+          .transformed(by: CGAffineTransform(translationX: -rect.minX, y: -rect.minY))
+      }
+    }
     let sourceExtent = processedImage.extent
 
     // Apply zoom if needed
@@ -434,6 +468,14 @@ class ZoomVideoCompositorClass: NSObject, AVVideoCompositing {
     ciContext.render(processedImage, to: outputBuffer)
 
     return outputBuffer
+  }
+
+  /// A black frame at the output size, for the spaces on the timeline.
+  private func blackFrame() -> CVPixelBuffer? {
+    guard let renderContext, let buffer = renderContext.newPixelBuffer() else { return nil }
+    let size = renderContext.size
+    ciContext.render(CIImage(color: .black).cropped(to: CGRect(origin: .zero, size: size)), to: buffer)
+    return buffer
   }
 
   /// Apply corner radius mask to a CIImage

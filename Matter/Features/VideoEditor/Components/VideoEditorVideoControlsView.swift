@@ -2,7 +2,10 @@
 //  VideoEditorVideoControlsView.swift
 //  Matter
 //
-//  Playback controls with play/pause button and time display
+//  The one row of controls under the picture (brand/editor.html): history and
+//  delete on the left, playback in the middle around a big chalk play button, and
+//  on the right the two timeline tools (Select V, Cut C), the thirds grid over the
+//  picture, and the timeline zoom.
 //
 
 import AppKit
@@ -10,261 +13,172 @@ import AVFoundation
 import SwiftUI
 import UniformTypeIdentifiers
 
-private enum VideoControlsSection: Hashable {
-  case left
-  case right
-}
-
-private enum VideoControlsLayoutStyle {
-  case compact
-  case regular
-  case expanded
-
-  static func forWidth(_ width: CGFloat) -> Self {
-    switch width {
-    case ..<640:
-      .compact
-    case ..<920:
-      .regular
-    default:
-      .expanded
-    }
-  }
-
-  var outerSpacing: CGFloat {
-    switch self {
-    case .compact: 12
-    case .regular: 14
-    case .expanded: 16
-    }
-  }
-
-  var centerSpacing: CGFloat {
-    switch self {
-    case .compact: 10
-    case .regular: 12
-    case .expanded: 14
-    }
-  }
-
-  var verticalPadding: CGFloat {
-    switch self {
-    case .compact: 6
-    case .regular: 7
-    case .expanded: 8
-    }
-  }
-
-  var metadataSpacing: CGFloat {
-    switch self {
-    case .compact: 6
-    case .regular: 7
-    case .expanded: 8
-    }
-  }
-
-  var timeLabelWidth: CGFloat {
-    switch self {
-    case .compact: 42
-    case .regular: 46
-    case .expanded: 50
-    }
-  }
-
-  var timeFontSize: CGFloat {
-    switch self {
-    case .compact: 12
-    case .regular, .expanded: 13
-    }
-  }
-
-  var transportButtonSize: CGFloat {
-    switch self {
-    case .compact: 24
-    case .regular: 26
-    case .expanded: 28
-    }
-  }
-
-  var transportIconSize: CGFloat {
-    switch self {
-    case .compact: 15
-    case .regular: 16
-    case .expanded: 18
-    }
-  }
-
-  var playButtonSize: CGFloat {
-    switch self {
-    case .compact: 40
-    case .regular: 42
-    case .expanded: 44
-    }
-  }
-
-  var playIconSize: CGFloat {
-    switch self {
-    case .compact: 16
-    case .regular: 18
-    case .expanded: 20
-    }
-  }
-
-  var badgeIconSize: CGFloat {
-    switch self {
-    case .compact: 10
-    case .regular, .expanded: 11
-    }
-  }
-
-  var badgeFontSize: CGFloat {
-    switch self {
-    case .compact: 10
-    case .regular, .expanded: 11
-    }
-  }
-}
-
-private struct VideoControlsSectionWidthKey: PreferenceKey {
-  static var defaultValue: [VideoControlsSection: CGFloat] = [:]
-
-  static func reduce(
-    value: inout [VideoControlsSection: CGFloat],
-    nextValue: () -> [VideoControlsSection: CGFloat]
-  ) {
-    value.merge(nextValue(), uniquingKeysWith: { _, next in next })
-  }
-}
-
-private struct VideoControlsContainerWidthKey: PreferenceKey {
-  static var defaultValue: CGFloat = 0
-
-  static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-    value = nextValue()
-  }
-}
-
-private extension View {
-  func measureVideoControlsWidth(for section: VideoControlsSection) -> some View {
-    background(
-      GeometryReader { proxy in
-        Color.clear.preference(
-          key: VideoControlsSectionWidthKey.self,
-          value: [section: proxy.size.width]
-        )
-      }
-    )
-  }
-}
-
-/// Playback controls view with play/pause and time display
 struct VideoControlsView: View {
   @ObservedObject var state: VideoEditorState
   @ObservedObject private var playbackState: VideoEditorPlaybackState
-  private let stepIntervalSeconds: Double = 1.0
-  @State private var leftSectionWidth: CGFloat = 0
-  @State private var rightSectionWidth: CGFloat = 0
-  @State private var containerWidth: CGFloat = 0
+  @ObservedObject private var viewport: VideoEditorTimelineViewport
+
+  /// The long jump of the outer transport buttons (and ⇧← / ⇧→).
+  static let jumpSeconds: Double = 5
 
   init(state: VideoEditorState) {
     _state = ObservedObject(wrappedValue: state)
     _playbackState = ObservedObject(wrappedValue: state.playbackState)
+    _viewport = ObservedObject(wrappedValue: state.timelineViewport)
   }
 
   var body: some View {
-    HStack(spacing: controlsLayout.outerSpacing) {
-      leftActions
-        .fixedSize(horizontal: true, vertical: false)
-        .measureVideoControlsWidth(for: .left)
-        .frame(width: reservedSideWidth, alignment: .leading)
+    HStack(spacing: 12) {
+      leftGroup
+        .frame(maxWidth: .infinity, alignment: .leading)
 
-      centerTransport
-        .frame(maxWidth: .infinity, alignment: .center)
+      transport
+        .fixedSize()
 
-      rightActions
-        .fixedSize(horizontal: true, vertical: false)
-        .measureVideoControlsWidth(for: .right)
-        .frame(width: reservedSideWidth, alignment: .trailing)
+      rightGroup
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
-    .padding(.vertical, controlsLayout.verticalPadding)
-    .frame(maxWidth: .infinity)
-    .background(
-      GeometryReader { proxy in
-        Color.clear.preference(key: VideoControlsContainerWidthKey.self, value: proxy.size.width)
-      }
-    )
-    .onPreferenceChange(VideoControlsSectionWidthKey.self) { widths in
-      leftSectionWidth = widths[.left] ?? 0
-      rightSectionWidth = widths[.right] ?? 0
-    }
-    .onPreferenceChange(VideoControlsContainerWidthKey.self) { width in
-      containerWidth = width
+    .padding(.horizontal, 16)
+    .padding(.vertical, 12)
+    .background(EditorBrand.black)
+    .overlay(alignment: .top) {
+      Rectangle().fill(EditorBrand.hairline).frame(height: 1)
     }
   }
 
-  private var isAutoZoomActiveAtCurrentTime: Bool {
-    state.activeZoomSegment(atTimeline: CMTimeGetSeconds(playbackState.currentTime))?.isAutoMode == true
-  }
+  // MARK: - Left: history and delete
 
-  private var reservedSideWidth: CGFloat {
-    max(leftSectionWidth, rightSectionWidth)
-  }
-
-  private var controlsLayout: VideoControlsLayoutStyle {
-    VideoControlsLayoutStyle.forWidth(containerWidth > 0 ? containerWidth : 920)
-  }
-
-  private var leftActions: some View {
-    // Clip-editing (cut) controls share one quiet glass capsule — same treatment and
-    // metrics as the zoom cluster on the trailing edge — so the row reads as a
-    // matching pair of grouped instrument chips.
-    HStack(spacing: 4) {
-      cutButton(icon: "scissors", isDisabled: !state.canSplitAtPlayhead) {
-        state.splitAtPlayhead()
+  private var leftGroup: some View {
+    HStack(spacing: 6) {
+      iconButton("arrow.uturn.backward", help: L10n.VideoEditor.undoShortcutHint) {
+        state.undo()
       }
-      .keyboardShortcut("s", modifiers: [])
-      .help(L10n.VideoEditor.splitAtPlayheadHint)
+      .disabled(!state.canUndo)
+      .keyboardShortcut("z", modifiers: [.command])
 
-      cutButton(icon: "trash", isDisabled: !state.canDeleteSelectedClip) {
-        state.deleteSelectedClip()
+      iconButton("arrow.uturn.forward", help: L10n.VideoEditor.redoShortcutHint) {
+        state.redo()
       }
-      .keyboardShortcut(.delete, modifiers: [])
-      .help(L10n.VideoEditor.deleteClipHint)
+      .disabled(!state.canRedo)
+      .keyboardShortcut("z", modifiers: [.command, .shift])
 
-      cutButton(icon: "plus.viewfinder", isDisabled: false) {
+      iconButton("trash", help: L10n.VideoEditor.deleteSelectionHint) {
+        state.deleteSelection()
+      }
+      .disabled(!state.canDeleteSelection || state.isGIF)
+
+      iconButton("plus.rectangle.on.rectangle", help: L10n.VideoEditor.addClipHint) {
         insertClipsViaPicker()
       }
-      .help(L10n.VideoEditor.addClipHint)
+      .disabled(state.isGIF)
     }
-    .padding(.horizontal, 10)
-    .padding(.vertical, 6)
-    .liquidGlassChrome(
-      shape: Capsule(style: .continuous),
-      isVisible: true,
-      isActive: false
-    )
   }
 
-  /// Icon control inside the cut group capsule, sized down from the transport cluster
-  /// (which is tuned for the big play button) to the compact chip scale of
-  /// `TimelineZoomControls`. Disabled dimming lives on the glyph only, never as an
-  /// `.opacity()` around the glass surface (Rule 2).
-  private func cutButton(
-    icon: String,
-    isDisabled: Bool,
-    action: @escaping () -> Void
-  ) -> some View {
-    Button(action: action) {
-      Image(systemName: icon)
-        .font(.system(size: 12, weight: .medium))
-        .foregroundColor(isDisabled ? Color.primary.opacity(0.4) : .primary)
-        // Square frames keep each hit target equal and give the glyphs even breathing
-        // room, so the group's rhythm does not follow each symbol's natural width.
-        .frame(width: 16, height: 14)
-        .contentShape(Rectangle())
+  // MARK: - Centre: playback
+
+  private var transport: some View {
+    HStack(spacing: 6) {
+      iconButton("backward.fill", help: L10n.VideoEditor.backFiveSecondsHint) {
+        state.stepTimeline(by: -Self.jumpSeconds)
+      }
+      iconButton("backward.frame.fill", help: L10n.VideoEditor.frameBackHint) {
+        state.stepTimeline(by: -1 / state.frameRate)
+      }
+
+      Button {
+        state.togglePlayback()
+      } label: {
+        Image(systemName: playbackState.isPlaying ? "pause.fill" : "play.fill")
+          .font(.system(size: 18, weight: .bold))
+      }
+      .buttonStyle(EditorPlayButtonStyle())
+      .help(playbackState.isPlaying ? L10n.VideoEditor.pauseHint : L10n.VideoEditor.playHint)
+      .accessibilityLabel(playbackState.isPlaying ? L10n.VideoEditor.pauseHint : L10n.VideoEditor.playHint)
+
+      iconButton("forward.frame.fill", help: L10n.VideoEditor.frameForwardHint) {
+        state.stepTimeline(by: 1 / state.frameRate)
+      }
+      iconButton("forward.fill", help: L10n.VideoEditor.forwardFiveSecondsHint) {
+        state.stepTimeline(by: Self.jumpSeconds)
+      }
     }
-    .buttonStyle(.plain)
-    .disabled(isDisabled)
+  }
+
+  // MARK: - Right: tools, grid, zoom
+
+  private var rightGroup: some View {
+    HStack(spacing: 6) {
+      if !state.isGIF {
+        EditorSegmented(
+          items: [
+            .init(
+              option: VideoEditorTimelineTool.select,
+              title: L10n.VideoEditor.selectTool,
+              icon: "cursorarrow",
+              keycap: "V",
+              help: L10n.VideoEditor.selectToolHint
+            ),
+            .init(
+              option: VideoEditorTimelineTool.cut,
+              title: L10n.VideoEditor.cutTool,
+              icon: "scissors",
+              keycap: "C",
+              help: L10n.VideoEditor.cutToolHint
+            ),
+          ],
+          selection: state.timelineTool,
+          height: 38
+        ) { tool in
+          state.timelineTool = tool
+        }
+      }
+
+      Button {
+        state.isGridVisible.toggle()
+      } label: {
+        Image(systemName: "grid")
+          .font(.system(size: 14, weight: .medium))
+      }
+      .buttonStyle(EditorIconButtonStyle(isOn: state.isGridVisible))
+      .help(L10n.VideoEditor.gridHint)
+
+      if !state.isGIF {
+        zoomSlider
+      }
+    }
+  }
+
+  private var zoomSlider: some View {
+    HStack(spacing: 8) {
+      Text(L10n.VideoEditor.zoomLabel.uppercased())
+        .font(EditorBrand.mono(11))
+        .foregroundStyle(EditorBrand.ink40)
+        .fixedSize()
+      Slider(
+        value: Binding(
+          get: { Double(log(max(1, viewport.zoomLevel))) },
+          set: { value in
+            viewport.setZoom(CGFloat(exp(value)), anchorTime: CMTimeGetSeconds(playbackState.currentTime))
+          }
+        ),
+        in: 0 ... Double(log(max(1.0001, viewport.effectiveMaxZoom)))
+      )
+      .controlSize(.mini)
+      .tint(EditorBrand.chalk)
+      .frame(width: 110)
+      .help(L10n.VideoEditorTimeline.zoomIn)
+    }
+    .padding(.leading, 6)
+  }
+
+  private func iconButton(_ systemName: String, help: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Image(systemName: systemName)
+        .font(.system(size: 14, weight: .medium))
+    }
+    .buttonStyle(EditorIconButtonStyle())
+    .help(help)
+    .accessibilityLabel(help)
   }
 
   private func insertClipsViaPicker() {
@@ -284,126 +198,5 @@ struct VideoControlsView: View {
         }
       }
     }
-  }
-
-  private var centerTransport: some View {
-    HStack(spacing: controlsLayout.centerSpacing) {
-      timeLabel(playbackState.formattedCurrentTime, alignment: .trailing)
-
-      transportButton(systemName: "backward.fill") {
-        state.stepTimeline(by: -stepIntervalSeconds)
-      }
-
-      playPauseButton
-
-      transportButton(systemName: "forward.fill") {
-        state.stepTimeline(by: stepIntervalSeconds)
-      }
-
-      // The timeline's own length, which shrinks as pieces are deleted — not the
-      // source file's, which never changes.
-      timeLabel(state.isGIF ? state.formattedDuration : state.formattedTimelineDuration, alignment: .leading)
-    }
-    // Transport siblings merge optically on macOS 26+ and sample once.
-    .liquidGlassGroup(spacing: controlsLayout.centerSpacing)
-  }
-
-  private var rightActions: some View {
-    HStack(spacing: controlsLayout.metadataSpacing) {
-      statusMetadata
-
-      // Timeline zoom cluster lives with the other transport controls so it
-      // never occludes the ruler or tracks underneath it.
-      TimelineZoomControls(
-        viewport: state.timelineViewport,
-        anchorTime: CMTimeGetSeconds(playbackState.currentTime)
-      )
-    }
-  }
-
-  /// The transport is the one always-lit surface in the editor, so it keeps its glass at rest
-  /// rather than materialising on hover — it is the primary control of the window.
-  private var playPauseButton: some View {
-    Button(action: { state.togglePlayback() }) {
-      Image(systemName: playbackState.isPlaying ? "pause.fill" : "play.fill")
-        .font(.system(size: controlsLayout.playIconSize, weight: .bold))
-        // Accent-tinted glass, so the glyph is resolved against the tint rather than the app
-        // appearance — adaptive ink drew a black triangle on the blue transport in Light theme.
-        .foregroundColor(LiquidGlassTokens.inkOnAccent)
-        .frame(width: controlsLayout.playButtonSize, height: controlsLayout.playButtonSize)
-        .liquidGlassChrome(
-          shape: Circle(),
-          isVisible: true,
-          isActive: true,
-          glassTint: .accentColor
-        )
-    }
-    .buttonStyle(.plain)
-  }
-
-  private func transportButton(systemName: String, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Image(systemName: systemName)
-        .font(.system(size: controlsLayout.transportIconSize, weight: .semibold))
-        .foregroundColor(LiquidGlassTokens.inkBody)
-        .frame(
-          width: controlsLayout.transportButtonSize,
-          height: controlsLayout.transportButtonSize
-        )
-        .liquidGlassControl(isActive: false, in: Circle())
-    }
-    .buttonStyle(.plain)
-  }
-
-  private func timeLabel(_ value: String, alignment: Alignment) -> some View {
-    Text(value)
-      .font(.system(size: controlsLayout.timeFontSize, weight: .semibold, design: .monospaced))
-      .foregroundColor(.secondary)
-      .frame(width: controlsLayout.timeLabelWidth, alignment: alignment)
-  }
-
-  @ViewBuilder
-  private var statusMetadata: some View {
-    if !state.zoomSegments.isEmpty {
-      statusBadge(systemName: "plus.magnifyingglass", text: "\(state.zoomSegments.count)")
-    }
-
-    if isAutoZoomActiveAtCurrentTime {
-      statusBadge(systemName: "camera.metering.center.weighted", text: L10n.VideoEditor.auto)
-    }
-
-    if state.hasUnsavedChanges {
-      statusBadge(systemName: "scissors", text: state.formattedTrimmedDuration)
-    }
-
-    // Output length reflects per-segment speed scaling (timelapse).
-    if state.hasSpeedSegments {
-      statusBadge(systemName: "gauge.with.dots.needle.67percent", text: state.formattedOutputDuration)
-    }
-  }
-
-  /// Uniform neutral stat chip for the controls bar — secondary glyph + primary value on one
-  /// quiet glass capsule, matching the GIF info metadata badges. All metadata shares one
-  /// treatment so the row reads as instrument readouts, not a set of colored alerts.
-  private func statusBadge(systemName: String, text: String) -> some View {
-    HStack(spacing: 5) {
-      Image(systemName: systemName)
-        .font(.system(size: controlsLayout.badgeIconSize, weight: .medium))
-        .foregroundColor(.secondary)
-
-      Text(text)
-        .font(.system(size: controlsLayout.badgeFontSize, weight: .medium))
-        .foregroundColor(.primary)
-        .lineLimit(1)
-        .fixedSize(horizontal: true, vertical: false)
-        .monospacedDigit()
-    }
-    .padding(.horizontal, 10)
-    .padding(.vertical, 6)
-    .liquidGlassChrome(
-      shape: Capsule(style: .continuous),
-      isVisible: true,
-      isActive: false
-    )
   }
 }

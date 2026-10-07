@@ -45,26 +45,13 @@ struct TimelineSegmentChrome: View {
   private let cornerRadius: CGFloat
 
   var body: some View {
-    let shape = Radius.rect(cornerRadius)
+    // Hard edges, one flat fill, one border (brand/editor.html `.zseg`).
+    let shape = Rectangle()
 
     shape
       .fill(baseColor)
       .overlay(
-        LinearGradient(
-          stops: [
-            .init(color: .white.opacity(0.12), location: 0),
-            .init(color: .white.opacity(0.0), location: 0.5),
-            .init(color: .black.opacity(0.10), location: 1),
-          ],
-          startPoint: .top,
-          endPoint: .bottom
-        )
-      )
-      .overlay(
-        shape.strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
-      )
-      .overlay(
-        shape.fill(Color.white.opacity(isSelected ? 0.12 : (isHovered ? 0.08 : 0)))
+        shape.fill(EditorBrand.ink(isHovered ? 0.05 : 0))
       )
       .overlay(
         shape.fill(Color.black.opacity(isDragging ? 0.14 : 0))
@@ -83,29 +70,17 @@ struct TimelineSegmentHandleIndicator: View {
   let gripOpacity: Double
 
   var body: some View {
-    Radius.rect(Radius.ornament)
-      .fill(Color.white.opacity(gripOpacity))
-      .frame(width: 3, height: height * 0.5)
+    Rectangle()
+      .fill(EditorBrand.ink(gripOpacity * 0.6))
+      .frame(width: 2, height: height * 0.5)
   }
 }
 
-/// Recessed track-lane well shared by the zoom and speed timeline tracks.
-///
-/// The well must read *below* the surrounding timeline panel, so its fill is a
-/// step deeper than the panel's, an inner shadow runs along the top edge (light
-/// falls from above, so a recess darkens at its top lip), and a hairline rim
-/// keeps the edge crisp against the panel. Radius matches the segment blocks
-/// and the timeline container so every rounded corner on the timeline agrees.
+/// Lane background shared by the zoom and speed timeline tracks.
 struct TimelineTrackLaneWell: View {
   var body: some View {
-    Radius.rect(Radius.tile)
-      .fill(
-        Color.black.opacity(0.26)
-          .shadow(.inner(color: Color.black.opacity(0.30), radius: 3, x: 0, y: 2))
-      )
-      .overlay(
-        Radius.rect(Radius.tile)
-          .strokeBorder(Color.white.opacity(0.07), lineWidth: 1)
-      )
+    // A dashed hairline outline: the lane is there even when it is empty.
+    Rectangle()
+      .strokeBorder(EditorBrand.ink(0.08), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
   }
 }

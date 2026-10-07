@@ -24,7 +24,6 @@ struct VideoEditorExportSnapshot {
   let backgroundPadding: CGFloat
   let backgroundCornerRadius: CGFloat
   let placements: [TimelineSequence.Placement]
-  let playbackPlacements: [TimelineSequence.Placement]
   let sequenceMap: TimelineSequenceMap
   private let clipAssets: [UUID: AVAsset]
   var autoFocusPaths: [UUID: [AutoFocusCameraSample]] = [:]
@@ -49,7 +48,6 @@ struct VideoEditorExportSnapshot {
     backgroundPadding = state.backgroundPadding
     backgroundCornerRadius = state.backgroundCornerRadius
     placements = TimelineSequence.layout(clips)
-    playbackPlacements = TimelineSequence.playableLayout(clips)
     sequenceMap = TimelineSequenceMap(clips: clips, speedSegments: speedSegments)
     clipAssets = Dictionary(uniqueKeysWithValues: clips.map { ($0.id, state.clipAsset(for: $0)) })
   }
@@ -57,7 +55,11 @@ struct VideoEditorExportSnapshot {
   var sequenceDuration: TimeInterval { sequenceMap.sequenceDuration }
   var hasSpeedSegments: Bool { speedSegments.contains { $0.isEnabled && $0.rate != 1 } }
   var hasInsertedClips: Bool { clips.contains { !$0.isPrimary } }
-  var hasSequenceEdits: Bool { clips.count > 1 || hasInsertedClips }
+  /// Space between pieces (or before the first) renders as black and silence.
+  var hasGaps: Bool { !TimelineSequence.gaps(in: placements).isEmpty }
+  var hasSequenceEdits: Bool { clips.count > 1 || hasInsertedClips || hasGaps }
+  /// A custom crop of the source picture (source pixels), when one is set.
+  var cropRect: CGRect? { exportSettings.effectiveCropRect(for: naturalSize) }
 
   /// What the export writes: the chosen format resolved against the source container.
   var outputFileExtension: String { exportSettings.format.fileExtension(sourceExtension: fileExtension) }
@@ -67,10 +69,6 @@ struct VideoEditorExportSnapshot {
   func clipAsset(for clip: TimelineClip) -> AVAsset {
     // All assets are captured before any await; never ask the changing editor again.
     clipAssets[clip.id] ?? asset
-  }
-
-  func projectToPlaybackSequence(timelineRange: ClosedRange<TimeInterval>) -> [ClosedRange<TimeInterval>] {
-    TimelineSequence.project(timelineRange: timelineRange, from: placements, to: playbackPlacements)
   }
 
   func autoFocusPath(for segment: ZoomSegment) -> [AutoFocusCameraSample] {

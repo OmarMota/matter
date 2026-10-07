@@ -2,13 +2,16 @@
 //  VideoEditorMainView.swift
 //  Matter
 //
-//  Main container view for video editor
+//  The editor, rebuilt around the timeline (brand/editor.html): a big picture, one
+//  row of controls under it, the timeline with its lanes, and every output choice
+//  in one bar at the bottom. Black and chalk, hard edges. The rail and sidebars on
+//  the left keep the background and zoom settings.
 //
 
 import AVFoundation
 import SwiftUI
 
-/// Main view for video editor containing player, timeline, controls, and info
+/// Main view for video editor containing player, timeline, controls, and output
 struct VideoEditorMainView: View {
   @ObservedObject var state: VideoEditorState
   var primaryActionTitle: String = "Convert"
@@ -20,10 +23,11 @@ struct VideoEditorMainView: View {
     guard !state.frameThumbnails.isEmpty else { return nil }
     let duration = CMTimeGetSeconds(state.duration)
     guard duration > 0 else { return nil }
-    let progress = CMTimeGetSeconds(state.currentTime) / duration
-    // Thumbnails are sampled at the center of each timeline cell
-    // (VideoEditorState.generateFrameThumbnails), so the slot containing the
-    // playhead is Int(progress * count) — the same frame shown in the strip.
+    let progress = (state.sourceContext(atSequence: CMTimeGetSeconds(state.currentTime))?.sourceTime
+      ?? CMTimeGetSeconds(state.currentTime)) / duration
+    // Thumbnails are sampled at the center of each cell of the source
+    // (VideoEditorState.generateFrameThumbnails), so the slot holding the frame
+    // under the playhead is Int(progress * count).
     let index = Int(progress * Double(state.frameThumbnails.count))
     let clampedIndex = max(0, min(index, state.frameThumbnails.count - 1))
     return state.frameThumbnails[clampedIndex]
@@ -33,7 +37,7 @@ struct VideoEditorMainView: View {
     VStack(spacing: 0) {
       VideoEditorToolbarView(state: state)
 
-      Divider()
+      Rectangle().fill(EditorBrand.hairline).frame(height: 1)
 
       if state.isGIF {
         gifContent
@@ -41,7 +45,6 @@ struct VideoEditorMainView: View {
         videoEditorContent
       }
 
-      // Bottom bar with Cancel/Save
       VideoEditorBottomBar(
         state: state,
         primaryActionTitle: primaryActionTitle,
@@ -49,7 +52,10 @@ struct VideoEditorMainView: View {
         onConvert: { onSave?() }
       )
     }
-    // Keyboard shortcuts
+    .background(EditorBrand.black)
+    .environment(\.colorScheme, .dark)
+    // Keyboard shortcuts. The single timeline keys (V, C, S, ⌫, ← →) go through
+    // the window (`VideoEditorWindow.onEditorKey`) so text fields keep them.
     .background {
       if !state.isGIF {
         // Add zoom at playhead (Z key)
@@ -60,35 +66,6 @@ struct VideoEditorMainView: View {
         .keyboardShortcut("z", modifiers: [])
         .opacity(0)
         .frame(width: 0, height: 0)
-
-        // Split at playhead (S key)
-        Button("") {
-          state.splitAtPlayhead()
-        }
-        .keyboardShortcut("s", modifiers: [])
-        .opacity(0)
-        .frame(width: 0, height: 0)
-        .disabled(!state.canSplitAtPlayhead)
-
-        // Delete selected zoom / speed / clip (Delete key) — priority:
-        // zoom selection → speed selection → clip.
-        Button("") {
-          if let id = state.selectedZoomId {
-            state.removeZoom(id: id)
-          } else if let id = state.selectedSpeedId {
-            state.removeSpeed(id: id)
-          } else {
-            state.deleteSelectedClip()
-          }
-        }
-        .keyboardShortcut(.delete, modifiers: [])
-        .opacity(0)
-        .frame(width: 0, height: 0)
-        .disabled(
-          state.selectedZoomId == nil &&
-            state.selectedSpeedId == nil &&
-            !state.canDeleteSelectedClip
-        )
 
         // Set trim start at playhead (I key)
         Button("") {
@@ -153,10 +130,10 @@ struct VideoEditorMainView: View {
         .frame(minHeight: 200)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .layoutPriority(1)
-        .padding(.top, WindowSpacingConfiguration.default.contentTopPadding)
-        .padding(.bottom, WindowSpacingConfiguration.default.contentBottomPadding)
+        .padding(24)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(EditorBrand.black)
   }
 
   private var videoEditorContent: some View {
@@ -164,14 +141,12 @@ struct VideoEditorMainView: View {
       videoWorkspaceRow
         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-      Divider()
-
       // Keep this GeometryReader responsive to parent/window width changes;
       // equatable-wrapping the container can freeze its initial viewport size.
       VideoTimelineView(state: state)
-        .windowContentHPadding()
-        .padding(.top, WindowSpacingConfiguration.default.contentTopPadding)
-        .padding(.bottom, WindowSpacingConfiguration.default.contentBottomPadding)
+        .overlay(alignment: .top) {
+          Rectangle().fill(EditorBrand.hairline).frame(height: 1)
+        }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
@@ -195,16 +170,28 @@ struct VideoEditorMainView: View {
     .animation(.easeInOut(duration: 0.2), value: state.leftSidebarPanel)
   }
 
+  private var showsCropBar: Bool {
+    state.exportSettings.dimensionPreset == .crop && !state.exportSettings.format.isAudioOnly
+  }
+
   private var videoPlayerColumn: some View {
     VStack(spacing: 0) {
-      ZoomableVideoPlayerSection(state: state)
-        .frame(minHeight: 200)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+      VStack(spacing: 10) {
+        ZoomableVideoPlayerSection(state: state)
+          .frame(minHeight: 160)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+        if showsCropBar {
+          VideoEditorCropBar(state: state)
+        }
+      }
+      .padding(.horizontal, 24)
+      .padding(.top, 24)
+      .padding(.bottom, 14)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(EditorBrand.black)
 
       VideoControlsView(state: state)
-        .padding(.horizontal, WindowSpacingConfiguration.default.contentHPadding)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
   }

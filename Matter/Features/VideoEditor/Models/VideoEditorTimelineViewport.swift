@@ -108,6 +108,12 @@ final class VideoEditorTimelineViewport: ObservableObject {
     setZoom(zoomLevel * factor, keepingTimeAtViewportX: anchorTime, anchorViewportX: anchorViewportX)
   }
 
+  /// Set the zoom level, keeping `anchorTime` (typically the playhead) where it is
+  /// in the viewport. Drives the controls row's zoom slider.
+  func setZoom(_ level: CGFloat, anchorTime: TimeInterval) {
+    setZoom(level, keepingTimeAtViewportX: anchorTime, anchorViewportX: anchorViewportX(for: anchorTime))
+  }
+
   /// Zoom in one step, anchored at `anchorTime` (typically the playhead).
   func zoomIn(anchorTime: TimeInterval) {
     zoom(by: Self.step, anchorTime: anchorTime, anchorViewportX: anchorViewportX(for: anchorTime))

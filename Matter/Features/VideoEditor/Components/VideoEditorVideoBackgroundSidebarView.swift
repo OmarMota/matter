@@ -306,7 +306,11 @@ struct VideoBackgroundSidebarView: View {
          .percent50,
          .percent40,
          .percent30,
-         .percent20:
+         .percent20,
+         .p720,
+         .p1080,
+         .p2160,
+         .crop:
       nil
     case .custom:
       .free

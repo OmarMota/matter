@@ -25,8 +25,9 @@ struct ZoomTimelineTrack: View, Equatable {
     _observation = StateObject(wrappedValue: VideoEditorTimelineObservation(state: state, surface: .zoom))
   }
 
-  private let trackHeight: CGFloat = 40
-  private let blockHeight: CGFloat = 32
+  /// Lane sizes from brand/editor.html: a 26 pt lane, blocks inset 3 pt.
+  private let trackHeight: CGFloat = 26
+  private let blockHeight: CGFloat = 20
   private let handleWidth: CGFloat = 8
   private let minVisualBlockWidth: CGFloat = 64
   private let dragModelUpdateInterval: TimeInterval = 1.0 / 30.0
@@ -140,19 +141,6 @@ struct ZoomTimelineTrack: View, Equatable {
       TimelineTrackLaneWell()
         .frame(height: trackHeight)
 
-      // Track label
-      HStack {
-        Image(systemName: "plus.magnifyingglass")
-          .font(.system(size: 9))
-          .foregroundColor(.secondary)
-        Text(L10n.VideoEditor.zooms)
-          .font(.system(size: 9, weight: .medium))
-          .foregroundColor(.secondary)
-        Spacer()
-      }
-      .padding(.leading, 6)
-      .allowsHitTesting(false)
-
       // Zoom blocks (visual only - gestures handled at track level).
       // Blocks stay on the structural effect track. Playback/export later projects
       // their ranges over active clip material and collapses trim gaps.
@@ -183,7 +171,7 @@ struct ZoomTimelineTrack: View, Equatable {
     }
     .accessibilityIdentifier("video-editor.zoom-track")
     .frame(height: trackHeight)
-    .clipShape(Radius.rect(Radius.tile))
+    .clipped()
     .contentShape(Rectangle())
     // The track owns the drag. Giving it priority prevents the tap/context
     // recognizers from competing for the same mouse sequence and leaving the
@@ -537,8 +525,8 @@ private struct ZoomBlockVisual: View, Equatable {
   let blockX: CGFloat
   let blockWidth: CGFloat
 
-  private let handleWidth: CGFloat = 8
-  private let blockHeight: CGFloat = 32
+  private let handleWidth: CGFloat = 6
+  private let blockHeight: CGFloat = 20
   /// Minimum block width that fits icon + zoom level without clipping.
   private let compactContentThreshold: CGFloat = 64
   /// Minimum block width that fits icon + zoom level + type badge without clipping.
@@ -553,13 +541,7 @@ private struct ZoomBlockVisual: View, Equatable {
         isSelected: isSelected,
         isDragging: isDragging,
         borderColor: stateBorderColor,
-        borderStyle: StrokeStyle(lineWidth: isSelected ? 1.5 : 1),
-        cornerRadius: Radius.tile
-      )
-      .shadow(
-        color: Color.black.opacity(isSelected || isDragging ? 0.35 : 0.22),
-        radius: isSelected || isDragging ? 3 : 2,
-        y: 1
+        borderStyle: StrokeStyle(lineWidth: isSelected ? 2 : 1)
       )
 
       blockContent
@@ -583,42 +565,36 @@ private struct ZoomBlockVisual: View, Equatable {
   }
 
   private var stateBorderColor: Color {
-    if isSelected { return .white }
-    if isEdgeHovered { return Color.white.opacity(0.55) }
-    return .clear
+    if isSelected { return EditorBrand.chalk }
+    if isEdgeHovered { return EditorBrand.ink(0.6) }
+    return EditorBrand.ink(0.35)
   }
 
   @ViewBuilder
   private var blockContent: some View {
     if blockWidth >= compactContentThreshold {
       HStack(spacing: 3) {
-        Image(systemName: "plus.magnifyingglass")
-          .font(.system(size: 10, weight: .semibold))
-
         Text(segment.formattedZoomLevel)
-          .font(.system(size: 10, weight: .semibold))
+          .font(EditorBrand.mono(10))
           .lineLimit(1)
           .minimumScaleFactor(0.75)
 
-        Spacer(minLength: 0)
-
         if blockWidth >= extendedContentThreshold {
-          Text(segment.zoomType.displayName)
-            .font(.system(size: 8, weight: .medium))
+          Text("· \(segment.zoomType.displayName.lowercased())")
+            .font(EditorBrand.mono(10))
             .lineLimit(1)
-            .padding(.horizontal, 4)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(Color.white.opacity(0.22)))
         }
+
+        Spacer(minLength: 0)
       }
-      .padding(.horizontal, handleWidth + 4)
-      .foregroundColor(.white)
+      .padding(.horizontal, handleWidth)
+      .foregroundColor(isSelected ? EditorBrand.chalk : EditorBrand.ink60)
     } else {
       HStack {
         Spacer(minLength: 0)
         Image(systemName: "plus.magnifyingglass")
-          .font(.system(size: 10, weight: .semibold))
-          .foregroundColor(.white)
+          .font(.system(size: 9, weight: .semibold))
+          .foregroundColor(EditorBrand.ink60)
         Spacer(minLength: 0)
       }
       .padding(.horizontal, handleWidth + 2)
@@ -641,10 +617,7 @@ private struct ZoomBlockVisual: View, Equatable {
   }
 
   private var blockFillColor: Color {
-    if !segment.isEnabled {
-      return ZoomColors.disabled
-    }
-    return ZoomColors.primary
+    EditorBrand.ink(isSelected ? 0.16 : (segment.isEnabled ? 0.08 : 0.03))
   }
 }
 
@@ -655,18 +628,18 @@ private struct ZoomPlaceholderView: View {
   let width: CGFloat
   let xPosition: CGFloat
 
-  private let blockHeight: CGFloat = 32
+  private let blockHeight: CGFloat = 20
   /// Minimum placeholder width that fits icon + label without clipping.
   private let labelThreshold: CGFloat = 92
 
   var body: some View {
-    Radius.rect(Radius.tile)
-      .fill(ZoomColors.primary.opacity(0.16))
+    Rectangle()
+      .fill(EditorBrand.ink(0.05))
       .overlay(
-        Radius.rect(Radius.tile)
+        Rectangle()
           .strokeBorder(
-            ZoomColors.primary.opacity(0.5),
-            style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])
+            EditorBrand.ink(0.4),
+            style: StrokeStyle(lineWidth: 1, dash: [4, 3])
           )
       )
       .overlay {
@@ -679,11 +652,11 @@ private struct ZoomPlaceholderView: View {
               .lineLimit(1)
               .minimumScaleFactor(0.8)
           }
-          .foregroundColor(ZoomColors.primary.opacity(0.85))
+          .foregroundColor(EditorBrand.ink60)
         } else {
           Image(systemName: "plus.magnifyingglass")
-            .font(.system(size: 11, weight: .medium))
-            .foregroundColor(ZoomColors.primary.opacity(0.85))
+            .font(.system(size: 10, weight: .medium))
+            .foregroundColor(EditorBrand.ink60)
         }
       }
       .frame(width: width, height: blockHeight)

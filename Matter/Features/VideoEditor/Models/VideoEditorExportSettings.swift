@@ -73,6 +73,33 @@ nonisolated enum VideoEditorExportLayout {
     return "\(width / divisor):\(height / divisor)"
   }
 
+  /// Smallest crop side, in source pixels.
+  static let minimumCropSide: CGFloat = 64
+
+  /// A crop rect held inside the source frame and at least `minimumCropSide` a side.
+  static func clampedCrop(_ rect: CGRect, in naturalSize: CGSize) -> CGRect {
+    guard naturalSize.width > 0, naturalSize.height > 0 else { return .zero }
+    let minimumWidth = min(minimumCropSide, naturalSize.width)
+    let minimumHeight = min(minimumCropSide, naturalSize.height)
+    let width = max(minimumWidth, min(rect.width.isFinite ? rect.width : naturalSize.width, naturalSize.width))
+    let height = max(minimumHeight, min(rect.height.isFinite ? rect.height : naturalSize.height, naturalSize.height))
+    let x = max(0, min(rect.minX.isFinite ? rect.minX : 0, naturalSize.width - width))
+    let y = max(0, min(rect.minY.isFinite ? rect.minY : 0, naturalSize.height - height))
+    return CGRect(x: x, y: y, width: width, height: height)
+  }
+
+  /// The largest crop of `aspect` (width / height) that fits the source, centred on
+  /// `current`'s centre and kept inside the frame.
+  static func largestCrop(aspect: CGFloat, centredOn current: CGRect, in naturalSize: CGSize) -> CGRect {
+    guard aspect > 0, naturalSize.width > 0, naturalSize.height > 0 else { return current }
+    let width = min(naturalSize.width, naturalSize.height * aspect)
+    let height = width / aspect
+    return clampedCrop(
+      CGRect(x: current.midX - width / 2, y: current.midY - height / 2, width: width, height: height),
+      in: naturalSize
+    )
+  }
+
   private static func evenDimension(for value: CGFloat) -> Int {
     let rounded = max(Int(value.rounded()), minimumEvenDimension)
     let evenValue = rounded - (rounded % 2)
@@ -349,6 +376,12 @@ nonisolated enum ExportDimensionPreset: String, CaseIterable, Identifiable, Coda
   case percent30 = "30%"
   case percent20 = "20%"
   case custom = "Custom"
+  /// Scaled so the short side is 720, 1080 or 2160 pixels.
+  case p720 = "720p"
+  case p1080 = "1080p"
+  case p2160 = "4K"
+  /// Custom size: the output is a crop of the source picture (`ExportSettings.cropRect`).
+  case crop = "Crop"
 
   var id: String {
     rawValue
@@ -403,6 +436,16 @@ nonisolated enum ExportDimensionPreset: String, CaseIterable, Identifiable, Coda
     aspectRatio != nil
   }
 
+  /// Short side of the output for the resolution presets.
+  var shortSide: CGFloat? {
+    switch self {
+    case .p720: 720
+    case .p1080: 1080
+    case .p2160: 2160
+    default: nil
+    }
+  }
+
   /// Display label showing dimensions when available
   func displayLabel(for naturalSize: CGSize) -> String {
     // Guard against invalid dimensions (before video loads)
@@ -432,8 +475,10 @@ nonisolated enum ExportDimensionPreset: String, CaseIterable, Identifiable, Coda
         )
       )
       return "\(rawValue) (\(Int(size.width))×\(Int(size.height)))"
-    case .custom:
+    case .custom, .crop:
       return L10n.Common.custom
+    case .p720, .p1080, .p2160:
+      return rawValue
     }
   }
 }
@@ -454,6 +499,21 @@ nonisolated struct ExportSettings: Equatable, Codable {
   var audioVolume: Float = 1.0 // Mixed/fallback track, 0.0 to 2.0 (0% to 200%)
   var systemAudioVolume: Float = 1.0 // First Matter recording audio track
   var microphoneAudioVolume: Float = 1.0 // Second Matter recording audio track
+  /// Custom size: the part of the source picture to keep, in source pixels (origin
+  /// top-left). Applies while `dimensionPreset == .crop`; nil keeps the whole frame.
+  var cropRect: CGRect?
+
+  /// The crop the export applies, or nil when there is none (another size preset,
+  /// no rect, or a rect covering the whole frame).
+  func effectiveCropRect(for naturalSize: CGSize) -> CGRect? {
+    guard dimensionPreset == .crop, let cropRect,
+          naturalSize.width > 0, naturalSize.height > 0
+    else { return nil }
+    let clamped = VideoEditorExportLayout.clampedCrop(cropRect, in: naturalSize)
+    let isWholeFrame = clamped.minX < 0.5 && clamped.minY < 0.5
+      && abs(clamped.width - naturalSize.width) < 0.5 && abs(clamped.height - naturalSize.height) < 0.5
+    return isWholeFrame ? nil : clamped
+  }
 
   /// Compute actual export dimensions for VIDEO CONTENT ONLY
   /// Note: Background padding is applied separately during rendering
@@ -486,12 +546,25 @@ nonisolated struct ExportSettings: Equatable, Codable {
       return VideoEditorExportLayout.evenSize(
         CGSize(width: customWidth, height: customHeight)
       )
+
+    case .p720, .p1080, .p2160:
+      let short = min(naturalSize.width, naturalSize.height)
+      guard let target = dimensionPreset.shortSide, short > 0 else { return naturalSize }
+      let scale = target / short
+      return VideoEditorExportLayout.evenSize(
+        CGSize(width: naturalSize.width * scale, height: naturalSize.height * scale)
+      )
+
+    case .crop:
+      // H.264/HEVC need even sides; the crop rounds down to the nearest even pixel.
+      let crop = effectiveCropRect(for: naturalSize)?.size ?? naturalSize
+      return VideoEditorExportLayout.evenSize(crop)
     }
   }
 
   func videoContentRect(from naturalSize: CGSize) -> CGRect {
     VideoEditorExportLayout.aspectFitRect(
-      sourceSize: naturalSize,
+      sourceSize: effectiveCropRect(for: naturalSize)?.size ?? naturalSize,
       in: exportSize(from: naturalSize)
     )
   }
@@ -573,6 +646,7 @@ extension ExportSettings {
   private enum CodingKeys: String, CodingKey {
     case format, quality, dimensionPreset, customWidth, customHeight, aspectRatioLocked
     case audioMode, audioVolume, systemAudioVolume, microphoneAudioVolume
+    case cropRect
   }
 
   nonisolated init(from decoder: Decoder) throws {
@@ -590,5 +664,6 @@ extension ExportSettings {
     systemAudioVolume = try container.decodeIfPresent(Float.self, forKey: .systemAudioVolume) ?? systemAudioVolume
     microphoneAudioVolume = try container.decodeIfPresent(Float.self, forKey: .microphoneAudioVolume)
       ?? microphoneAudioVolume
+    cropRect = try container.decodeIfPresent(CGRect.self, forKey: .cropRect)
   }
 }

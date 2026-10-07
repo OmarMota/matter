@@ -2,17 +2,16 @@
 //  VideoEditorTimelineTimeMap.swift
 //  Matter
 //
-//  Maps between the video editor's compact playable sequence and its output.
+//  Maps between the video editor's timeline and its output.
 //
-//  PLAYABLE sequence time — active clip material laid shoulder to shoulder
-//  (`Σ clip.duration`). Trimmed-out slot edges are omitted here because this is the
-//  coordinate used by preview playback, speed lookup, and export.
+//  TIMELINE (sequence) time — the pieces at their positions, spaces included. This
+//  is the coordinate the playhead, the effect lanes, preview and export share; a
+//  space plays as black and silence for its own length.
 //
-//  OUTPUT time — playable sequence time with speed segments applied.
+//  OUTPUT time — timeline time with speed segments applied.
 //
-//  Speed segments are authored in structural timeline time. They are projected onto
-//  the playable sequence only for preview/export, so clip edits cannot move the block
-//  that the user placed on the independent effect track.
+//  Speed segments are authored directly in timeline time, so cutting or trimming a
+//  piece never moves the block the user placed on the independent effect lane.
 //
 
 import CoreMedia
@@ -49,33 +48,10 @@ nonisolated struct TimelineSequenceMap: Equatable {
   // MARK: - Build
 
   init(clips: [TimelineClip], speedSegments: [SpeedSegment]) {
-    self.init(
-      timelinePlacements: TimelineSequence.layout(clips),
-      playablePlacements: TimelineSequence.playableLayout(clips),
-      sequenceDuration: TimelineSequence.playableDuration(clips),
-      speedSegments: speedSegments
-    )
+    self.init(sequenceDuration: TimelineSequence.duration(clips), speedSegments: speedSegments)
   }
 
-  init(
-    placements: [TimelineSequence.Placement],
-    sequenceDuration: TimeInterval,
-    speedSegments: [SpeedSegment]
-  ) {
-    self.init(
-      timelinePlacements: placements,
-      playablePlacements: placements,
-      sequenceDuration: sequenceDuration,
-      speedSegments: speedSegments
-    )
-  }
-
-  init(
-    timelinePlacements: [TimelineSequence.Placement],
-    playablePlacements: [TimelineSequence.Placement],
-    sequenceDuration: TimeInterval,
-    speedSegments: [SpeedSegment]
-  ) {
+  init(sequenceDuration: TimeInterval, speedSegments: [SpeedSegment]) {
     self.sequenceDuration = max(0, sequenceDuration)
 
     guard self.sequenceDuration > 0.0001 else {
@@ -84,22 +60,12 @@ nonisolated struct TimelineSequenceMap: Equatable {
       return
     }
 
-    // Resolve each segment from the independent structural effect track onto the
-    // active playback axis. A range can be shortened by trimmed-out slots, but it
-    // never follows a source clip or gets clamped to a dominant reordered piece.
-    var rated: [(range: ClosedRange<TimeInterval>, rate: Double)] = []
-    for segment in speedSegments where segment.isEnabled && segment.rate != 1.0 {
-      let rate = SpeedSegment.clampRate(segment.rate)
-      let pieces = TimelineSequence.project(
-        timelineRange: segment.startTime ... max(segment.startTime, segment.endTime),
-        from: timelinePlacements,
-        to: playablePlacements
-      )
-      for piece in pieces {
-        rated.append((piece, rate))
-      }
-    }
-    rated.sort { $0.range.lowerBound < $1.range.lowerBound }
+    // Segments already live on the timeline axis; spaces under a segment speed up
+    // (or slow down) with it, exactly like the pieces either side.
+    let rated = speedSegments
+      .filter { $0.isEnabled && $0.rate != 1.0 }
+      .map { (range: $0.startTime ... max($0.startTime, $0.endTime), rate: SpeedSegment.clampRate($0.rate)) }
+      .sorted { $0.range.lowerBound < $1.range.lowerBound }
 
     var spans: [Span] = []
     var cursor: TimeInterval = 0

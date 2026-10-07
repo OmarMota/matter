@@ -6790,6 +6790,194 @@ nonisolated enum L10n {
   }
 
   enum VideoEditor {
+    static let selectTool = string(
+      "video-editor.select-tool",
+      defaultValue: "Select",
+      comment: "Timeline tool that picks and trims pieces"
+    )
+    static let cutTool = string(
+      "video-editor.cut-tool",
+      defaultValue: "Cut",
+      comment: "Timeline tool that splits a piece where you click"
+    )
+    static let selectToolHint = string(
+      "video-editor.select-tool-hint",
+      defaultValue: "Select: pick a piece and trim it by its handles (V)",
+      comment: "Tooltip for the Select tool"
+    )
+    static let cutToolHint = string(
+      "video-editor.cut-tool-hint",
+      defaultValue: "Cut: split a piece where you click (C)",
+      comment: "Tooltip for the Cut tool"
+    )
+    static let cutAtPlayhead = string(
+      "video-editor.cut-at-playhead",
+      defaultValue: "Cut at Playhead",
+      comment: "Context menu item that splits the piece at the playhead"
+    )
+    static let deletePiece = string(
+      "video-editor.delete-piece",
+      defaultValue: "Delete Piece",
+      comment: "Context menu item that deletes a piece and closes up the timeline"
+    )
+    static let removeSpace = string(
+      "video-editor.remove-space",
+      defaultValue: "Remove Space",
+      comment: "Context menu item that removes the space between two pieces"
+    )
+    static let removeAllSpace = string(
+      "video-editor.remove-all-space",
+      defaultValue: "Remove All Space",
+      comment: "Context menu item that removes every space on the timeline"
+    )
+    static let spaceHint = string(
+      "video-editor.space-hint",
+      defaultValue: "Space: plays as black. Right-click to remove it.",
+      comment: "Tooltip on a space between pieces on the timeline"
+    )
+    static let spaceLabel = string(
+      "video-editor.space-label",
+      defaultValue: "Space",
+      comment: "Label shown on the black picture while the playhead is over a space"
+    )
+    static let deleteSelectionHint = string(
+      "video-editor.delete-selection-hint",
+      defaultValue: "Delete the selected piece or space (⌫)",
+      comment: "Tooltip for the delete button in the controls row"
+    )
+    static let backFiveSecondsHint = string(
+      "video-editor.back-five-seconds-hint",
+      defaultValue: "Back 5 seconds (⇧←)",
+      comment: "Tooltip for the transport button that jumps back 5 seconds"
+    )
+    static let forwardFiveSecondsHint = string(
+      "video-editor.forward-five-seconds-hint",
+      defaultValue: "Forward 5 seconds (⇧→)",
+      comment: "Tooltip for the transport button that jumps forward 5 seconds"
+    )
+    static let frameBackHint = string(
+      "video-editor.frame-back-hint",
+      defaultValue: "One frame back (←)",
+      comment: "Tooltip for the transport button that steps one frame back"
+    )
+    static let frameForwardHint = string(
+      "video-editor.frame-forward-hint",
+      defaultValue: "One frame forward (→)",
+      comment: "Tooltip for the transport button that steps one frame forward"
+    )
+    static let playHint = string(
+      "video-editor.play-hint",
+      defaultValue: "Play (Space)",
+      comment: "Tooltip for the play button"
+    )
+    static let pauseHint = string(
+      "video-editor.pause-hint",
+      defaultValue: "Pause (Space)",
+      comment: "Tooltip for the pause button"
+    )
+    static let gridHint = string(
+      "video-editor.grid-hint",
+      defaultValue: "Grid: thirds over the picture",
+      comment: "Tooltip for the toggle that shows thirds over the picture"
+    )
+    static let zoomLabel = string(
+      "video-editor.zoom-label",
+      defaultValue: "Zoom",
+      comment: "Label beside the timeline zoom slider"
+    )
+    static let playheadHint = string(
+      "video-editor.playhead-hint",
+      defaultValue: "Drag to move the playhead",
+      comment: "Tooltip for the playhead time pill on the timeline"
+    )
+    static let videoLane = string(
+      "video-editor.video-lane",
+      defaultValue: "Video",
+      comment: "Tooltip for the video lane icon on the timeline"
+    )
+    static let audioSettingsHint = string(
+      "video-editor.audio-settings-hint",
+      defaultValue: "Audio settings",
+      comment: "Tooltip for the audio lane icon that opens the audio settings"
+    )
+    static let sizeLabel = string(
+      "video-editor.size-label",
+      defaultValue: "Size",
+      comment: "Caption of the output size options and of the crop size fields"
+    )
+    static let sizeOriginal = string(
+      "video-editor.size-original",
+      defaultValue: "Original",
+      comment: "Output size option that keeps the source size"
+    )
+    static let customSizeHint = string(
+      "video-editor.custom-size-hint",
+      defaultValue: "Custom: crop the picture",
+      comment: "Tooltip for the Custom output size, which crops the picture"
+    )
+    static let qualityBest = string(
+      "video-editor.quality-best",
+      defaultValue: "Best",
+      comment: "Output quality option: highest quality"
+    )
+    static let qualityBalanced = string(
+      "video-editor.quality-balanced",
+      defaultValue: "Balanced",
+      comment: "Output quality option: balanced quality and size"
+    )
+    static let qualitySmall = string(
+      "video-editor.quality-small",
+      defaultValue: "Small",
+      comment: "Output quality option: smallest file"
+    )
+    static let gifFormatUnavailableHint = string(
+      "video-editor.gif-format-unavailable-hint",
+      defaultValue: "GIF output is for GIF captures",
+      comment: "Tooltip on the disabled GIF format while editing a video"
+    )
+    static let saveHint = string(
+      "video-editor.save-hint",
+      defaultValue: "Save (⌘S)",
+      comment: "Tooltip for the Save button in the output bar"
+    )
+    static let cropAspectLabel = string(
+      "video-editor.crop-aspect-label",
+      defaultValue: "Aspect",
+      comment: "Caption of the crop aspect options"
+    )
+    static let cropAspectFree = string(
+      "video-editor.crop-aspect-free",
+      defaultValue: "Free",
+      comment: "Crop aspect option with no locked ratio"
+    )
+    static let cropWidth = string(
+      "video-editor.crop-width",
+      defaultValue: "Width",
+      comment: "Accessibility label of the crop width field"
+    )
+    static let cropHeight = string(
+      "video-editor.crop-height",
+      defaultValue: "Height",
+      comment: "Accessibility label of the crop height field"
+    )
+    static let resetCrop = string(
+      "video-editor.reset-crop",
+      defaultValue: "Reset crop",
+      comment: "Button that resets the crop to the whole picture"
+    )
+    static let cropAccessibilityLabel = string(
+      "video-editor.crop-accessibility-label",
+      defaultValue: "Crop frame",
+      comment: "Accessibility label of the crop frame over the picture"
+    )
+    static func spaceAccessibilityLabel(_ seconds: String) -> String {
+      format(
+        "video-editor.space-accessibility-label",
+        defaultValue: "Space, %@ seconds",
+        comment: "Accessibility label of a space on the timeline. %@ is its length in seconds.",
+        seconds
+      )
+    }
     static let uploadToCloudMessage = string(
       "video-editor.upload-to-cloud-message",
       defaultValue: "Would you like to upload the exported video to cloud?",

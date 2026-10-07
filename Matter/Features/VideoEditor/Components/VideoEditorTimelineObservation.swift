@@ -35,6 +35,8 @@ final class VideoEditorTimelineObservation: ObservableObject {
     case .clips:
       changes += [
         state.$selectedClipId.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$selectedGapStart.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$timelineTool.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$canSplitAtPlayhead.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$frameThumbnails.map { _ in () }.eraseToAnyPublisher(),
         state.$isExtractingFrames.removeDuplicates().map { _ in () }.eraseToAnyPublisher()

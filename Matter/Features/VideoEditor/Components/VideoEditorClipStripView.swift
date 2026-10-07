@@ -2,19 +2,17 @@
 //  VideoEditorClipStripView.swift
 //  Matter
 //
-//  The timeline's content lane: one rounded block per clip in the sequence, laid
-//  shoulder to shoulder. Replaces the old continuous filmstrip with hatched cut
-//  regions punched into it — clips are now real objects you can select, drag to
-//  reorder, trim from either edge, and delete.
+//  The timeline's video lane: each piece is a strip of frames at its own position,
+//  named in a chip above it, and the space between pieces is hatched with its
+//  length. Black and chalk, hard edges; chalk marks the selection.
 //
-//  Hovering a clip arms the scissors: a chalk cut line with the cut time follows the
-//  pointer, and a click splits the clip there. Option-click (or a click over trim
-//  handles, trimmed-out footage, or a clip edge) selects and seeks as before; drags
-//  still reorder or scrub, and the ruler above always scrubs.
+//  Two tools, like every editor. Select (V) picks a piece or a space, trims a piece
+//  by its grips (the piece stays in place, so a trim leaves space), and drags a
+//  piece to reorder. Cut (C) shows a dashed chalk line with the scissors and the
+//  time under the pointer over a piece; a click splits there.
 //
-//  A cut only splits. Once there are pieces, the selected one carries a small delete
-//  chip (also ⌫ and the context menu), and the context menu can drop everything
-//  before or after the playhead in one go.
+//  Right-click a space to remove it (or every space); right-click a piece to cut at
+//  the playhead, delete it, or remove all space.
 //
 
 import AppKit
@@ -50,27 +48,23 @@ struct VideoEditorClipStripView: View, Equatable {
     self.visibleRange = visibleRange
   }
 
-  /// Visual separation between neighbouring clips. Purely cosmetic — the blocks still
-  /// occupy their exact time spans, the gap is taken out of each block's width.
-  fileprivate static let clipGap: CGFloat = 3
-  private static let handleWidth: CGFloat = 12
-  /// Extra trim-handle reach, extending inward into the clip. Never extends
-  /// outward past the edge, where it would swallow clicks meant for the
-  /// neighbouring clip across a cut.
-  private static let handleReach: CGFloat = 10
+  /// Visual separation between neighbouring pieces. Purely cosmetic — the blocks
+  /// still occupy their exact time spans, the gap is taken out of each block's width.
+  fileprivate static let clipGap: CGFloat = 4
+  /// Grip at each end of a piece; the frames sit between the two.
+  static let gripWidth: CGFloat = 10
+  /// Inset of the hatched space from the lane's top and bottom.
+  private static let spaceInset: CGFloat = 8
+  /// Height of the name chip above a piece, and its gap to the piece.
+  static let chipHeight: CGFloat = 20
+  static let chipGap: CGFloat = 6
   /// Pointer travel before a press turns from "select" into "reorder".
   private static let reorderThreshold: CGFloat = 6
   private static let coordinateSpace = "VideoEditorClipStrip"
 
   @State private var drag: DragSession?
-  /// Pointer x while the scissors are armed; nil hides the cut line.
+  /// Pointer x while the Cut tool is over a piece; nil hides the cut line.
   @State private var cutHoverX: CGFloat?
-
-  /// Brand chalk for the cut line, on black.
-  private static let chalk = Color(red: 0.957, green: 0.973, blue: 0.914)
-  /// Hard-edged delete chip on the selected piece.
-  static let deleteChipSize: CGFloat = 16
-  private static let deleteChipInset: CGFloat = 4
 
   /// One in-flight pointer gesture on a clip body.
   private struct DragSession {
@@ -83,9 +77,9 @@ struct VideoEditorClipStripView: View, Equatable {
     /// A drag on a single-clip sequence scrubs the playhead — there is nothing
     /// to reorder yet, so horizontal travel means "move the playhead with me".
     var isScrubbing = false
-    /// Set by an edge-handle trim drag so body gestures leave the session alone.
+    /// Set by an edge-grip trim drag so body gestures leave the session alone.
     var isTrimming = false
-    /// Whether the scissors were showing when the press began.
+    /// Whether the press began under the Cut tool over a cuttable spot.
     var wasCutArmed = false
     var targetIndex: Int
     /// In/out points as they stood when a trim drag began. Translation is cumulative,
@@ -94,12 +88,10 @@ struct VideoEditorClipStripView: View, Equatable {
     var anchorStart: TimeInterval = 0
     var anchorEnd: TimeInterval = 0
     /// Pointer x in the strip's stable coordinate space when the trim drag began.
-    /// Measured here rather than in the handle's own space: the handle repositions
-    /// on every tick, so a local measurement would feed back into itself and jitter.
     var anchorX: CGFloat = 0
   }
 
-  /// Time ↔ x on the strip, which spans the whole structural timeline.
+  /// Time ↔ x on the strip, which spans the whole timeline.
   struct Geometry {
     let timelineWidth: CGFloat
     let axisDuration: TimeInterval
@@ -123,7 +115,7 @@ struct VideoEditorClipStripView: View, Equatable {
 
     /// Visible block of a placement: its span less the cosmetic gap.
     func block(for placement: TimelineSequence.Placement) -> (start: CGFloat, width: CGFloat) {
-      let width = max(6, x(for: placement.end) - x(for: placement.start) - VideoEditorClipStripView.clipGap)
+      let width = max(4, x(for: placement.end) - x(for: placement.start) - VideoEditorClipStripView.clipGap)
       return (x(for: placement.start) + VideoEditorClipStripView.clipGap / 2, width)
     }
   }
@@ -140,22 +132,29 @@ struct VideoEditorClipStripView: View, Equatable {
     geometry.x(for: time)
   }
 
+  private var isCutTool: Bool {
+    state.timelineTool == .cut
+  }
+
   // MARK: - Body
 
   var body: some View {
     let _ = observation.revision
-    return ZStack(alignment: .leading) {
-      Color.black.opacity(0.2)
+    return ZStack(alignment: .topLeading) {
+      Color.clear
 
       if state.isExtractingFrames, state.frameThumbnails.isEmpty {
         loadingRow
       } else {
+        ForEach(state.gaps, id: \.self) { gap in
+          spaceBlock(gap)
+        }
         ForEach(renderedPlacements) { placement in
           clipBlock(placement)
         }
       }
     }
-    .frame(width: timelineWidth, height: trackHeight, alignment: .leading)
+    .frame(width: timelineWidth, height: trackHeight, alignment: .topLeading)
     .overlay(alignment: .topLeading) {
       if let cutHoverX {
         cutLine(at: cutHoverX)
@@ -183,15 +182,68 @@ struct VideoEditorClipStripView: View, Equatable {
   }
 
   private var loadingRow: some View {
-    HStack {
+    HStack(spacing: 8) {
       Spacer()
-      ProgressView().scaleEffect(0.8)
+      ProgressView().scaleEffect(0.6)
       Text(L10n.VideoEditorTimeline.extractingFrames)
-        .font(.caption)
-        .foregroundColor(.secondary)
+        .font(EditorBrand.mono(10.5))
+        .foregroundStyle(EditorBrand.ink40)
       Spacer()
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+
+  // MARK: - Space
+
+  /// Space left by a trim: hatched, with its length; click selects it, right-click
+  /// removes it.
+  @ViewBuilder
+  private func spaceBlock(_ gap: TimelineSequence.Gap) -> some View {
+    let isSelected = state.selectedGap == gap
+    let start = x(for: gap.start)
+    let width = max(2, x(for: gap.end) - start)
+    let height = max(0, trackHeight - Self.spaceInset * 2)
+
+    ZStack {
+      HatchPattern(spacing: 12, lineWidth: 6)
+        .fill(EditorBrand.ink(isSelected ? 0.16 : 0.07))
+        .clipped()
+      Rectangle()
+        .strokeBorder(
+          isSelected ? EditorBrand.chalk : EditorBrand.ink(0.22),
+          style: StrokeStyle(lineWidth: 1, dash: isSelected ? [] : [4, 3])
+        )
+      if width > 34 {
+        Text(String(format: "%.1f s", gap.duration))
+          .font(EditorBrand.mono(10))
+          .foregroundStyle(isSelected ? EditorBrand.chalk : EditorBrand.ink50)
+          .lineLimit(1)
+          .padding(.horizontal, 4)
+          .background(EditorBrand.panel)
+      }
+    }
+    .frame(width: width, height: height)
+    .contentShape(Rectangle())
+    .offset(x: start, y: Self.spaceInset)
+    .onTapGesture { location in
+      state.selectGap(startingAt: gap.start)
+      let time = gap.start + TimeInterval(location.x / max(pixelsPerSecond, 0.0001))
+      state.seek(to: CMTime(seconds: min(time, gap.end), preferredTimescale: 600))
+    }
+    .contextMenu {
+      Button(L10n.VideoEditor.removeSpace) {
+        state.removeGap(gap)
+      }
+      .keyboardShortcut(.delete, modifiers: [])
+
+      Button(L10n.VideoEditor.removeAllSpace) {
+        state.removeAllGaps()
+      }
+    }
+    .help(L10n.VideoEditor.spaceHint)
+    .accessibilityElement()
+    .accessibilityLabel(L10n.VideoEditor.spaceAccessibilityLabel(String(format: "%.1f", gap.duration)))
+    .accessibilityIdentifier("video-editor.space.\(Int(gap.start * 1000))")
   }
 
   // MARK: - Clip Block
@@ -201,54 +253,52 @@ struct VideoEditorClipStripView: View, Equatable {
     let clip = placement.clip
     let isSelected = state.selectedClipId == clip.id
     let isDragging = drag?.clipId == clip.id && drag?.isReordering == true
-
-    let rawWidth = x(for: placement.end) - x(for: placement.start)
-    let width = max(6, rawWidth - Self.clipGap)
-    let offsetX = x(for: placement.start) + Self.clipGap / 2
+    let block = geometry.block(for: placement)
+    let width = block.width
+    let showsGrips = width >= Self.gripWidth * 2 + 6
 
     ZStack(alignment: .leading) {
-      thumbnails(for: clip, blockWidth: width)
+      (isSelected ? EditorBrand.pieceSelected : EditorBrand.piece)
 
-      inactiveClipChrome(clip, width: width)
+      thumbnails(for: placement, blockWidth: width)
+        .padding(.vertical, 4)
+        .padding(.horizontal, showsGrips ? Self.gripWidth : 0)
 
-      if !clip.isPrimary {
-        insertedClipChrome(clip, width: width)
-      }
-
-      Radius.rect(Radius.tile)
+      Rectangle()
         .strokeBorder(
-          isSelected ? Color.yellow : Color.white.opacity(0.16),
-          lineWidth: isSelected ? 2.5 : 1
+          isSelected ? EditorBrand.chalk : EditorBrand.hairline,
+          lineWidth: isSelected ? 2 : 1
         )
         .allowsHitTesting(false)
+
+      if showsGrips {
+        grip(isSelected: isSelected)
+        grip(isSelected: isSelected)
+          .offset(x: width - Self.gripWidth)
+      }
     }
     .frame(width: width, height: trackHeight)
-    .clipShape(Radius.rect(Radius.tile))
-    // The thumbnail cells are visual content only. Keep the entire clip block as
-    // one reliable pointer target, including cells whose image has transparent
-    // or empty areas.
+    // The frames are visual content only. Keep the entire block as one reliable
+    // pointer target, including cells whose image has transparent areas.
     .contentShape(Rectangle())
+    .overlay(alignment: .topLeading) {
+      nameChip(placement, width: width, isSelected: isSelected)
+        .offset(y: -(Self.chipHeight + Self.chipGap))
+        .allowsHitTesting(false)
+    }
     .overlay(alignment: .leading) {
-      if isSelected {
+      if showsGrips, !isCutTool {
         trimHandle(clip: clip, isLeading: true)
-          .offset(x: Self.activeLeadingOffset(for: clip, width: width))
       }
     }
     .overlay(alignment: .trailing) {
-      if isSelected {
+      if showsGrips, !isCutTool {
         trimHandle(clip: clip, isLeading: false)
-          .offset(x: -(width - Self.activeTrailingOffset(for: clip, width: width)))
       }
     }
-    .overlay(alignment: .topLeading) {
-      if isSelected, let chipX = Self.deleteChipX(for: clip, width: width, clipCount: state.clips.count) {
-        deleteChip(clip: clip)
-          .offset(x: chipX, y: Self.deleteChipInset)
-      }
-    }
-    .shadow(color: .black.opacity(isDragging ? 0.5 : 0), radius: isDragging ? 8 : 0)
+    .shadow(color: .black.opacity(isDragging ? 0.6 : 0), radius: isDragging ? 8 : 0)
     .opacity(isDragging ? 0.85 : 1)
-    .offset(x: offsetX + (isDragging ? (drag?.translation ?? 0) : 0))
+    .offset(x: block.start + (isDragging ? (drag?.translation ?? 0) : 0))
     .zIndex(isDragging ? 2 : (isSelected ? 1 : 0))
     .gesture(bodyGesture(placement))
     .contextMenu { contextMenu(placement) }
@@ -256,112 +306,99 @@ struct VideoEditorClipStripView: View, Equatable {
     .help(tooltip(for: clip))
   }
 
-  /// Tint + filename so an inserted video reads differently from the recording.
-  private func insertedClipChrome(_ clip: TimelineClip, width: CGFloat) -> some View {
-    ZStack(alignment: .bottomLeading) {
-      Color(red: 0.35, green: 0.65, blue: 0.95).opacity(0.18)
-
-      if width > 54 {
-        Text(clip.url?.lastPathComponent ?? "")
-          .font(.system(size: 9, weight: .medium))
-          .foregroundColor(.white.opacity(0.9))
-          .lineLimit(1)
-          .truncationMode(.middle)
-          .padding(.horizontal, 4)
-          .padding(.vertical, 2)
-          .background(.black.opacity(0.45), in: Radius.rect(Radius.ornament))
-          .padding(4)
-      }
+  /// The piece's name and length in a chip above it; chalk when selected.
+  private func nameChip(_ placement: TimelineSequence.Placement, width: CGFloat, isSelected: Bool) -> some View {
+    HStack(spacing: 6) {
+      Rectangle()
+        .fill(isSelected ? Color.black : EditorBrand.ink50)
+        .frame(width: 12, height: 12)
+      Text(name(of: placement.clip))
+        .font(EditorBrand.sans(11))
+        .foregroundStyle(isSelected ? Color.black : EditorBrand.ink80)
+        .lineLimit(1)
+      Text(EditorBrand.clock(placement.duration))
+        .font(EditorBrand.mono(10))
+        .foregroundStyle(isSelected ? Color.black.opacity(0.55) : EditorBrand.ink40)
+        .lineLimit(1)
+        .fixedSize()
     }
+    .padding(.leading, 4)
+    .padding(.trailing, 8)
+    .frame(height: Self.chipHeight)
+    .background(isSelected ? EditorBrand.chalk : EditorBrand.ink(0.06))
+    .overlay(Rectangle().strokeBorder(isSelected ? Color.clear : EditorBrand.hairline, lineWidth: 1))
+    .fixedSize()
+    .frame(maxWidth: max(0, width), alignment: .leading)
+    .clipped()
+  }
+
+  /// The grip at a piece's edge: a short bar, chalk when the piece is selected.
+  private func grip(isSelected: Bool) -> some View {
+    ZStack {
+      if isSelected { EditorBrand.chalk }
+      Rectangle()
+        .fill(isSelected ? Color.black : EditorBrand.ink(0.35))
+        .frame(width: 2, height: 22)
+    }
+    .frame(width: Self.gripWidth, height: trackHeight)
     .allowsHitTesting(false)
   }
 
-  /// Dim the portions outside the active in/out points while preserving their
-  /// original slot. This makes re-extension visible without moving neighbours.
-  @ViewBuilder
-  private func inactiveClipChrome(_ clip: TimelineClip, width: CGFloat) -> some View {
-    if clip.slotDuration > 0 {
-      let leadingWidth = width * CGFloat(max(0, clip.sourceStart - clip.slotStart) / clip.slotDuration)
-      let trailingWidth = width * CGFloat(max(0, clip.slotEnd - clip.sourceEnd) / clip.slotDuration)
-
-      ZStack(alignment: .leading) {
-        if leadingWidth > 0.5 {
-          LinearGradient(
-            colors: [Color.black.opacity(0.66), Color.black.opacity(0.42)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-          )
-          .frame(width: leadingWidth, height: trackHeight)
-        }
-
-        if trailingWidth > 0.5 {
-          LinearGradient(
-            colors: [Color.black.opacity(0.42), Color.black.opacity(0.66)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-          )
-          .frame(width: trailingWidth, height: trackHeight)
-          .offset(x: width - trailingWidth)
-        }
-      }
-      .frame(width: width, height: trackHeight, alignment: .leading)
-      .allowsHitTesting(false)
-    } else {
-      EmptyView()
+  /// What a piece is called: the inserted file's name, or the recording's.
+  private func name(of clip: TimelineClip) -> String {
+    if let url = clip.url {
+      return url.deletingPathExtension().lastPathComponent
     }
-  }
-
-  private static func activeLeadingOffset(for clip: TimelineClip, width: CGFloat) -> CGFloat {
-    guard clip.slotDuration > 0 else { return 0 }
-    return width * CGFloat(max(0, clip.sourceStart - clip.slotStart) / clip.slotDuration)
-  }
-
-  private static func activeTrailingOffset(for clip: TimelineClip, width: CGFloat) -> CGFloat {
-    guard clip.slotDuration > 0 else { return width }
-    return width * CGFloat(max(0, clip.sourceEnd - clip.slotStart) / clip.slotDuration)
+    let primaries = state.clips.filter(\.isPrimary)
+    guard primaries.count > 1, let index = primaries.firstIndex(where: { $0.id == clip.id }) else {
+      return L10n.VideoEditor.clipPrimaryLabel
+    }
+    return "\(L10n.VideoEditor.clipPrimaryLabel) \(index + 1)"
   }
 
   // MARK: - Thumbnails
 
-  /// Frames for a clip's source window.
-  ///
-  /// The full source strip is laid out at the clip's slot scale and then shifted left
-  /// by the slot start, so each frame stays under the moment it belongs to no matter
-  /// how the active range is trimmed.
+  /// Frames for a piece's own source window, tiled from the source strip so each
+  /// frame stays under the moment it belongs to however the piece is trimmed.
   @ViewBuilder
-  private func thumbnails(for clip: TimelineClip, blockWidth: CGFloat) -> some View {
+  private func thumbnails(for placement: TimelineSequence.Placement, blockWidth: CGFloat) -> some View {
+    let clip = placement.clip
     let images = images(for: clip)
 
-    if images.isEmpty {
-      LinearGradient(
-        colors: [Color.white.opacity(0.10), Color.white.opacity(0.04)],
-        startPoint: .top,
-        endPoint: .bottom
-      )
+    if images.isEmpty || clip.duration <= 0 || clip.sourceDuration <= 0 {
+      EditorBrand.ink(0.04)
     } else {
-      let scale = clip.slotDuration > 0 ? blockWidth / CGFloat(clip.slotDuration) : 0
-      let fullWidth = max(blockWidth, scale * CGFloat(clip.sourceDuration))
-      let cellWidth = fullWidth / CGFloat(images.count)
-
-      let sourceOffset = scale * CGFloat(clip.slotStart)
-      let placementStart = state.placements.first(where: { $0.clip.id == clip.id }).map { x(for: $0.start) + Self.clipGap / 2 } ?? 0
-      let localLower = max(0, (visibleRange?.lowerBound ?? placementStart) - placementStart)
-      let localUpper = min(blockWidth, (visibleRange?.upperBound ?? (placementStart + blockWidth)) - placementStart)
-      let first = max(0, min(images.count, Int(floor((sourceOffset + localLower) / max(CGFloat.leastNonzeroMagnitude, cellWidth)))))
-      let last = max(first, min(images.count, Int(ceil((sourceOffset + max(localLower, localUpper)) / max(CGFloat.leastNonzeroMagnitude, cellWidth)))))
-      HStack(spacing: 0) {
-        Color.clear.frame(width: CGFloat(first) * cellWidth)
-        ForEach(first..<last, id: \.self) { index in
-          Image(nsImage: images[index])
-            .resizable()
-            .aspectRatio(contentMode: .fit)
-            .frame(width: cellWidth, height: trackHeight)
+      GeometryReader { proxy in
+        let width = proxy.size.width
+        let height = proxy.size.height
+        let scale = width / CGFloat(clip.duration)
+        let fullWidth = scale * CGFloat(clip.sourceDuration)
+        let cellWidth = fullWidth / CGFloat(images.count)
+        let sourceOffset = scale * CGFloat(clip.sourceStart)
+        let blockStart = x(for: placement.start) + Self.clipGap / 2 + Self.gripWidth
+        let localLower = max(0, (visibleRange?.lowerBound ?? blockStart) - blockStart)
+        let localUpper = min(width, (visibleRange?.upperBound ?? (blockStart + width)) - blockStart)
+        let safeCell = max(CGFloat.leastNonzeroMagnitude, cellWidth)
+        let first = max(0, min(images.count, Int(floor((sourceOffset + localLower) / safeCell))))
+        let last = max(first, min(images.count, Int(ceil((sourceOffset + max(localLower, localUpper)) / safeCell))))
+        HStack(spacing: 0) {
+          Color.clear.frame(width: CGFloat(first) * cellWidth)
+          ForEach(first ..< last, id: \.self) { index in
+            Image(nsImage: images[index])
+              .resizable()
+              .aspectRatio(contentMode: .fill)
+              .frame(width: cellWidth, height: height)
+              .clipped()
+              .overlay(alignment: .leading) {
+                Rectangle().fill(Color.black.opacity(0.55)).frame(width: 1)
+              }
+          }
         }
+        .frame(width: fullWidth, alignment: .leading)
+        .offset(x: -sourceOffset)
+        .frame(width: width, height: height, alignment: .leading)
+        .clipped()
       }
-      .frame(width: fullWidth, alignment: .leading)
-      .offset(x: -scale * CGFloat(clip.slotStart))
-      .frame(width: blockWidth, alignment: .leading)
-      .clipped()
     }
   }
 
@@ -384,52 +421,32 @@ struct VideoEditorClipStripView: View, Equatable {
 
   // MARK: - Trim Handles
 
-  /// Yellow chevron handles matching the editor's original trim affordance. Dragging
-  /// one moves the clip's in/out point within its own source asset, so material
-  /// trimmed away earlier comes back when you pull outward.
-  ///
-  /// The grab area extends inward into the clip. The old symmetric bleed reached
-  /// 6 px outward, swallowing clicks meant for the neighbouring clip.
+  /// Grab area over a grip. Dragging it moves the piece's in/out point within its own
+  /// source; the piece keeps its other edge where it is, so the time it gives up
+  /// stays visible as space.
   private func trimHandle(clip: TimelineClip, isLeading: Bool) -> some View {
-    let visual = Radius.rect(Radius.ornament)
-      .fill(Color.yellow)
-      .frame(width: Self.handleWidth, height: trackHeight)
-      .overlay(
-        Image(systemName: isLeading ? "chevron.compact.left" : "chevron.compact.right")
-          .font(.system(size: 15, weight: .bold))
-          .foregroundColor(.black.opacity(0.55))
-      )
-
-    return HStack(spacing: 0) {
-      if isLeading {
-        visual
-        Color.clear.frame(width: Self.handleReach)
-      } else {
-        Color.clear.frame(width: Self.handleReach)
-        visual
+    Color.clear
+      .frame(width: Self.gripWidth + 4, height: trackHeight)
+      .contentShape(Rectangle())
+      .highPriorityGesture(trimGesture(clip: clip, isLeading: isLeading))
+      .onHover { hovering in
+        if hovering {
+          NSCursor.resizeLeftRight.set()
+        } else {
+          NSCursor.arrow.set()
+        }
       }
-    }
-    .frame(height: trackHeight)
-    .contentShape(Rectangle())
-    .highPriorityGesture(trimGesture(clip: clip, isLeading: isLeading))
-    .onHover { hovering in
-      if hovering {
-        NSCursor.resizeLeftRight.set()
-      } else {
-        NSCursor.arrow.set()
-      }
-    }
-    .help(isLeading ? L10n.VideoEditor.clipTrimStartHint : L10n.VideoEditor.clipTrimEndHint)
+      .help(isLeading ? L10n.VideoEditor.clipTrimStartHint : L10n.VideoEditor.clipTrimEndHint)
   }
 
   private func trimGesture(clip: TimelineClip, isLeading: Bool) -> some Gesture {
     // A small travel minimum keeps a jittery click from nudging the in/out point.
-    // The named space is the strip itself, which never moves — the handle does
-    // (its offset tracks the active edge on every tick), and measuring there
-    // would make the drag's own output corrupt its input.
+    // The named space is the strip itself, which never moves — the handle does,
+    // and measuring there would make the drag's own output corrupt its input.
     DragGesture(minimumDistance: 3, coordinateSpace: .named(Self.coordinateSpace))
       .onChanged { value in
         if drag == nil {
+          state.selectClip(id: clip.id)
           state.beginClipTrim(id: clip.id)
           drag = DragSession(
             clipId: clip.id,
@@ -438,7 +455,7 @@ struct VideoEditorClipStripView: View, Equatable {
             targetIndex: 0,
             anchorStart: clip.sourceStart,
             anchorEnd: clip.sourceEnd,
-            anchorX: value.location.x
+            anchorX: value.startLocation.x
           )
         }
         guard let session = drag, session.clipId == clip.id, session.isTrimming, pixelsPerSecond > 0 else { return }
@@ -449,7 +466,6 @@ struct VideoEditorClipStripView: View, Equatable {
         } else {
           state.updateClip(id: clip.id, sourceEnd: session.anchorEnd + delta)
         }
-        drag = session
       }
       .onEnded { _ in
         state.endClipTrim()
@@ -457,151 +473,73 @@ struct VideoEditorClipStripView: View, Equatable {
       }
   }
 
-  // MARK: - Delete Chip
-
-  /// Small hard-edged × on the selected piece, so a cut is one click away from a
-  /// shorter video. Shown only once there is more than one piece (the last one can
-  /// never be deleted) and only where it fits clear of both trim handles.
-  private func deleteChip(clip: TimelineClip) -> some View {
-    Button {
-      state.removeClip(id: clip.id)
-    } label: {
-      Image(systemName: "xmark")
-        .font(.system(size: 8, weight: .bold))
-        .foregroundColor(Self.chalk)
-        .frame(width: Self.deleteChipSize, height: Self.deleteChipSize)
-        .background(Color.black)
-        .overlay(Rectangle().strokeBorder(Self.chalk.opacity(0.5), lineWidth: 1))
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .help(L10n.VideoEditor.deleteClipHint)
-    .accessibilityLabel(L10n.VideoEditor.removeClip)
-    .accessibilityIdentifier("video-editor.clip-delete.\(clip.id.uuidString)")
-  }
-
-  /// Chip x inside its block: just inside the trailing trim handle's reach, or nil
-  /// when the piece is too narrow to hold it beside both handles.
-  static func deleteChipX(for clip: TimelineClip, width: CGFloat, clipCount: Int) -> CGFloat? {
-    guard clipCount > 1 else { return nil }
-    let reach = handleWidth + handleReach
-    let leading = activeLeadingOffset(for: clip, width: width)
-    let trailing = activeTrailingOffset(for: clip, width: width)
-    let x = trailing - reach - deleteChipInset - deleteChipSize
-    guard x >= leading + reach + deleteChipInset else { return nil }
-    return x
-  }
-
-  // MARK: - Scissors
+  // MARK: - Cut Tool
 
   private func seconds(at contentX: CGFloat) -> TimeInterval {
     geometry.seconds(at: contentX)
   }
 
   /// The scissors show only where a click would really cut: see `cutTime`, plus no
-  /// drag in flight and Option not held.
+  /// drag in flight.
   private func isCutArmed(at location: CGPoint) -> Bool {
-    guard drag == nil, !NSEvent.modifierFlags.contains(.option) else { return false }
+    guard drag == nil else { return false }
     return Self.cutTime(at: location, timelineWidth: timelineWidth, state: state) != nil
   }
 
   /// Where a plain click at `location` (strip coordinates) would cut, or nil when it
-  /// would only select and seek: over trimmed-out footage, within
-  /// `TimelineClip.minDuration` of a clip edge, or on the selected piece's trim
-  /// handles or delete chip.
+  /// would not: any tool but Cut, over a space, or within `TimelineClip.minDuration`
+  /// of a piece's edge.
   ///
-  /// Hover and click both ask this, against the selection as it stood before the
-  /// press. The click must not depend on a hover event having armed the scissors
-  /// first: macOS does not always deliver one (a click without moving after the
-  /// window activates or after the previous cut), and the click then only seeked.
+  /// Hover and click both ask this. The click must not depend on a hover event
+  /// having armed the scissors first: macOS does not always deliver one (a click
+  /// without moving after the window activates or after the previous cut).
   static func cutTime(at location: CGPoint, timelineWidth: CGFloat, state: VideoEditorState) -> TimeInterval? {
+    guard state.timelineTool == .cut else { return nil }
     let geometry = Geometry(timelineWidth: timelineWidth, timelineDuration: CMTimeGetSeconds(state.timelineDuration))
-    guard !isOverSelectedClipControls(location, geometry: geometry, state: state) else { return nil }
     let time = geometry.seconds(at: location.x)
     return state.canSplit(atTimeline: time) ? time : nil
   }
 
-  /// Mirrors the selected piece's overlays: trim handles reaching
-  /// `handleWidth + handleReach` inward from each active edge, and the delete chip.
-  private static func isOverSelectedClipControls(
-    _ location: CGPoint,
-    geometry: Geometry,
-    state: VideoEditorState
-  ) -> Bool {
-    guard let id = state.selectedClipId,
-          let placement = state.placements.first(where: { $0.clip.id == id })
-    else { return false }
-
-    let block = geometry.block(for: placement)
-    let reach = handleWidth + handleReach
-    let leadingEdge = block.start + activeLeadingOffset(for: placement.clip, width: block.width)
-    let trailingEdge = block.start + activeTrailingOffset(for: placement.clip, width: block.width)
-    if (leadingEdge ... leadingEdge + reach).contains(location.x)
-      || (trailingEdge - reach ... trailingEdge).contains(location.x) {
-      return true
-    }
-
-    guard let chipX = deleteChipX(for: placement.clip, width: block.width, clipCount: state.clips.count) else {
-      return false
-    }
-    let chip = CGRect(
-      x: block.start + chipX,
-      y: deleteChipInset,
-      width: deleteChipSize,
-      height: deleteChipSize
-    ).insetBy(dx: -2, dy: -2)
-    return chip.contains(location)
-  }
-
-  /// A plain click: cut where the scissors are, otherwise select-and-seek. The armed
-  /// state is decided at the press, before the press selects anything, so the trim
-  /// handles that appear on a newly selected clip cannot swallow the cut.
+  /// A plain click: under the Cut tool it splits where the scissors are; either way
+  /// the playhead parks where you clicked — on a cut, right on the seam.
   private func handleClick(at contentX: CGFloat, wasArmed: Bool) {
     let time = seconds(at: contentX)
-    if wasArmed, !NSEvent.modifierFlags.contains(.option), state.split(atTimeline: time) {
+    if wasArmed, state.split(atTimeline: time) {
       cutHoverX = nil
     }
-    // Either way the playhead parks where you clicked — on a cut, right on the seam.
     state.seek(to: CMTime(seconds: time, preferredTimescale: 600))
   }
 
-  /// Hard-edged chalk cut line with a scissors tag and the cut time. The tag flips to
+  /// Dashed chalk cut line with a scissors tag and the cut time. The tag flips to
   /// the left of the line near the end of the strip so it never clips.
   private func cutLine(at contentX: CGFloat) -> some View {
-    let tagWidth: CGFloat = 74
-    let flips = contentX + tagWidth + 2 > timelineWidth
+    let tagWidth: CGFloat = 82
+    let flips = contentX + tagWidth + 8 > timelineWidth
 
     return ZStack(alignment: .topLeading) {
-      Rectangle()
-        .fill(Self.chalk)
-        .frame(width: 1.5, height: trackHeight)
-        .shadow(color: .black.opacity(0.8), radius: 0, x: 1)
-        .offset(x: contentX - 0.75)
+      Path { path in
+        path.move(to: CGPoint(x: contentX, y: 0))
+        path.addLine(to: CGPoint(x: contentX, y: trackHeight))
+      }
+      .stroke(EditorBrand.chalk, style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
 
-      HStack(spacing: 4) {
+      HStack(spacing: 5) {
         Image(systemName: "scissors")
           .font(.system(size: 10, weight: .semibold))
-        Text(Self.cutTimeLabel(seconds(at: contentX)))
-          .font(.system(size: 10, weight: .medium, design: .monospaced))
+        Text(EditorBrand.clockTenths(seconds(at: contentX)))
+          .font(EditorBrand.mono(10.5))
           .lineLimit(1)
       }
-      .foregroundColor(Self.chalk)
-      .padding(.horizontal, 5)
+      .foregroundStyle(EditorBrand.chalk)
+      .padding(.horizontal, 6)
       .padding(.vertical, 3)
-      .frame(width: tagWidth, alignment: .leading)
+      .fixedSize()
       .background(Color.black)
-      .overlay(Rectangle().strokeBorder(Self.chalk.opacity(0.35), lineWidth: 1))
-      .offset(x: flips ? contentX - tagWidth - 1 : contentX + 1, y: 0)
+      .overlay(Rectangle().strokeBorder(EditorBrand.ink(0.4), lineWidth: 1))
+      .offset(x: flips ? contentX - tagWidth - 6 : contentX + 6, y: 0)
     }
     .frame(width: timelineWidth, height: trackHeight, alignment: .topLeading)
     .allowsHitTesting(false)
-  }
-
-  /// `mm:ss.t` — a tenth of a second is about the precision a pointer cut can hit.
-  private static func cutTimeLabel(_ seconds: TimeInterval) -> String {
-    let tenths = Int((max(0, seconds) * 10).rounded(.down))
-    let whole = tenths / 10
-    return String(format: "%02d:%02d.%d", whole / 60, whole % 60, tenths % 10)
   }
 
   // MARK: - Select / Reorder / Scrub
@@ -632,9 +570,11 @@ struct VideoEditorClipStripView: View, Equatable {
           cutHoverX = nil
           // Select on press, not on release, so activation is deterministic —
           // a click the system reports only as "ended" still selects the clip.
-          state.selectClip(id: placement.clip.id)
+          if !armed { state.selectClip(id: placement.clip.id) }
         }
         guard var session = drag, session.clipId == placement.clip.id, !session.isTrimming else { return }
+        // Under the Cut tool a press is a click: no reorder, no scrub.
+        guard !session.wasCutArmed, !isCutTool else { return }
 
         session.translation = value.translation.width
         if session.isScrubbing {
@@ -656,17 +596,13 @@ struct VideoEditorClipStripView: View, Equatable {
       }
       .onEnded { value in
         defer { drag = nil }
-        // A release-only click is judged against the selection before it changes.
+        // A release-only click is judged against the tool before anything changes.
         let releaseArmed = drag == nil && isCutArmed(at: value.location)
-        // A click on macOS can finish a zero-distance drag without giving the
-        // gesture an `onChanged` callback. Selection must therefore also happen
-        // on release; otherwise the click still seeks but leaves the old clip's
-        // trim handles visible.
-        state.selectClip(id: placement.clip.id)
 
         guard let session = drag, session.clipId == placement.clip.id, !session.isTrimming else {
           // No session means this was a plain click that only produced `onEnded`.
           guard drag == nil else { return }
+          if !releaseArmed { state.selectClip(id: placement.clip.id) }
           handleClick(at: value.location.x, wasArmed: releaseArmed)
           return
         }
@@ -676,7 +612,8 @@ struct VideoEditorClipStripView: View, Equatable {
         } else if session.isReordering {
           state.moveClip(id: placement.clip.id, toIndex: session.targetIndex)
         } else {
-          // A plain click cuts under armed scissors, else parks the playhead.
+          // A plain click cuts under the Cut tool, else parks the playhead.
+          if !session.wasCutArmed { state.selectClip(id: placement.clip.id) }
           handleClick(at: value.location.x, wasArmed: session.wasCutArmed)
         }
       }
@@ -689,10 +626,13 @@ struct VideoEditorClipStripView: View, Equatable {
     let moved = centre + translation
     let seconds = TimeInterval(moved / max(pixelsPerSecond, 0.0001))
 
-    guard let hit = state.placement(atSequence: seconds) else {
-      return translation < 0 ? 0 : max(0, state.clips.count - 1)
+    if let hit = state.placement(atSequence: seconds) {
+      return hit.index
     }
-    return hit.index
+    if let gap = state.gap(atTimeline: seconds) {
+      return gap.nextIndex > placement.index ? max(0, gap.nextIndex - 1) : gap.nextIndex
+    }
+    return translation < 0 ? 0 : max(0, state.clips.count - 1)
   }
 
   // MARK: - Context Menu
@@ -703,9 +643,28 @@ struct VideoEditorClipStripView: View, Equatable {
       state.selectClip(id: placement.clip.id)
       state.splitAtPlayhead()
     } label: {
-      Label(L10n.VideoEditor.splitAtPlayhead, systemImage: "scissors")
+      Label(L10n.VideoEditor.cutAtPlayhead, systemImage: "scissors")
     }
+    .keyboardShortcut("s", modifiers: [])
     .disabled(!state.canSplitAtPlayhead)
+
+    Button(role: .destructive) {
+      state.removeClip(id: placement.clip.id)
+    } label: {
+      Label(L10n.VideoEditor.deletePiece, systemImage: "trash")
+    }
+    .keyboardShortcut(.delete, modifiers: [])
+    .disabled(state.clips.count <= 1)
+
+    if state.hasGaps {
+      Button {
+        state.removeAllGaps()
+      } label: {
+        Label(L10n.VideoEditor.removeAllSpace, systemImage: "arrow.left.and.right.square")
+      }
+    }
+
+    Divider()
 
     Button {
       state.deleteBeforePlayhead()
@@ -721,8 +680,6 @@ struct VideoEditorClipStripView: View, Equatable {
     }
     .disabled(!state.canDeleteAfterPlayhead)
 
-    Divider()
-
     Button {
       state.moveClip(id: placement.clip.id, by: -1)
     } label: {
@@ -736,19 +693,33 @@ struct VideoEditorClipStripView: View, Equatable {
       Label(L10n.VideoEditor.moveClipRight, systemImage: "arrow.right")
     }
     .disabled(placement.index >= state.clips.count - 1)
-
-    Divider()
-
-    Button(role: .destructive) {
-      state.removeClip(id: placement.clip.id)
-    } label: {
-      Label(L10n.VideoEditor.removeClip, systemImage: "trash")
-    }
-    .disabled(state.clips.count <= 1)
   }
 
   private func tooltip(for clip: TimelineClip) -> String {
-    let name = clip.url?.lastPathComponent ?? L10n.VideoEditor.clipPrimaryLabel
-    return "\(name)\n\(L10n.VideoEditor.clipCutHint)"
+    "\(name(of: clip))\n\(L10n.VideoEditor.clipCutHint)"
+  }
+}
+
+// MARK: - Hatch
+
+/// Diagonal stripes (135°) filling the rect: the space between pieces.
+struct HatchPattern: Shape {
+  var spacing: CGFloat
+  var lineWidth: CGFloat
+
+  func path(in rect: CGRect) -> Path {
+    var path = Path()
+    let span = rect.width + rect.height
+    var offset: CGFloat = -rect.height
+    while offset < span {
+      // A band from bottom-left to top-right, `lineWidth` wide along x.
+      path.move(to: CGPoint(x: rect.minX + offset, y: rect.maxY))
+      path.addLine(to: CGPoint(x: rect.minX + offset + rect.height, y: rect.minY))
+      path.addLine(to: CGPoint(x: rect.minX + offset + rect.height + lineWidth, y: rect.minY))
+      path.addLine(to: CGPoint(x: rect.minX + offset + lineWidth, y: rect.maxY))
+      path.closeSubpath()
+      offset += spacing
+    }
+    return path
   }
 }

@@ -58,8 +58,42 @@ struct ZoomableVideoPlayerSection: View {
         )
         .frame(width: videoCanvasSize.width, height: videoCanvasSize.height)
         .padding(scaledPadding)
+
+        // A space plays as black (and silence) for its length.
+        if isOverSpace {
+          Color.black
+            .overlay(
+              Text(L10n.VideoEditor.spaceLabel.uppercased())
+                .font(EditorBrand.mono(12))
+                .foregroundStyle(EditorBrand.ink40)
+            )
+            .allowsHitTesting(false)
+        }
+
+        if state.isGridVisible {
+          PictureThirds()
+            .allowsHitTesting(false)
+        }
+
+        // Custom size: the crop frame over the recording (source pixels), not over
+        // the background padding around it.
+        if showsCrop {
+          VideoEditorCropOverlay(state: state, displaySize: displayedVideoRect.size)
+            .frame(width: displayedVideoRect.width, height: displayedVideoRect.height)
+            .padding(scaledPadding)
+        }
       }
       .frame(width: compositeSize.width, height: compositeSize.height)
+      .overlay(alignment: .bottomTrailing) {
+        PictureTimeStamp(playbackState: playbackState)
+          .padding(10)
+          .allowsHitTesting(false)
+      }
+      .overlay(alignment: .bottomLeading) {
+        PictureProgressLine(state: state, playbackState: playbackState, width: compositeSize.width)
+          .allowsHitTesting(false)
+      }
+      .overlay(Rectangle().strokeBorder(EditorBrand.hairline, lineWidth: 1).allowsHitTesting(false))
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignmentValue)
     }
     .onReceive(playbackState.$currentTime) { time in
@@ -74,6 +108,23 @@ struct ZoomableVideoPlayerSection: View {
     .onChange(of: state.zoomTransitionDuration) { _ in
       updateZoomState(at: CMTimeGetSeconds(playbackState.currentTime))
     }
+  }
+
+  /// The picture shows a space (black) while the playhead is over one.
+  private var isOverSpace: Bool {
+    !state.isGIF && state.gap(atTimeline: CMTimeGetSeconds(playbackState.currentTime)) != nil
+  }
+
+  private var showsCrop: Bool {
+    state.exportSettings.dimensionPreset == .crop && !state.exportSettings.format.isAudioOnly && !state.isGIF
+  }
+
+  /// Size the preview is laid out for. While cropping, the whole recording stays on
+  /// screen so the frame can move over it; otherwise the export size (WYSIWYG).
+  private var previewEffectiveSize: CGSize {
+    state.exportSettings.dimensionPreset == .crop
+      ? state.naturalSize
+      : state.exportSettings.exportSize(from: state.naturalSize)
   }
 
   // MARK: - Background View
@@ -188,7 +239,7 @@ struct ZoomableVideoPlayerSection: View {
   /// This ensures padding/cornerRadius in preview matches export proportionally (WYSIWYG)
   private func previewScaleFactor(for containerSize: CGSize) -> CGFloat {
     // Use export size for WYSIWYG preview - shows scaled video matching export result
-    let effectiveSize = state.exportSettings.exportSize(from: state.naturalSize)
+    let effectiveSize = previewEffectiveSize
     guard effectiveSize.width > 0, effectiveSize.height > 0,
           containerSize.width > 0, containerSize.height > 0 else { return 1.0 }
 
@@ -221,7 +272,7 @@ struct ZoomableVideoPlayerSection: View {
   /// Uses export dimensions for WYSIWYG preview - shows scaled video matching export result
   private func calculateCompositeSize(containerSize: CGSize) -> CGSize {
     // Use export size for WYSIWYG preview
-    let effectiveSize = state.exportSettings.exportSize(from: state.naturalSize)
+    let effectiveSize = previewEffectiveSize
     guard effectiveSize.width > 0, effectiveSize.height > 0,
           containerSize.width > 0, containerSize.height > 0 else {
       return containerSize
@@ -261,7 +312,7 @@ struct ZoomableVideoPlayerSection: View {
   private var shouldShowNeutralCanvasBackground: Bool {
     guard state.backgroundStyle == .none else { return false }
 
-    let exportSize = state.exportSettings.exportSize(from: state.naturalSize)
+    let exportSize = previewEffectiveSize
     let fittedRect = VideoEditorExportLayout.aspectFitRect(
       sourceSize: state.naturalSize,
       in: exportSize
@@ -308,6 +359,52 @@ struct ZoomableVideoPlayerSection: View {
     let cameraState = state.cameraState(at: time)
     currentZoomLevel = cameraState.zoomLevel
     currentZoomCenter = cameraState.center
+  }
+}
+
+// MARK: - Picture Chrome
+
+/// Thirds over the picture (the grid toggle).
+private struct PictureThirds: View {
+  var body: some View {
+    Canvas { context, size in
+      var path = Path()
+      for fraction in [1.0 / 3.0, 2.0 / 3.0] {
+        path.addRect(CGRect(x: size.width * fraction, y: 0, width: 1, height: size.height))
+        path.addRect(CGRect(x: 0, y: size.height * fraction, width: size.width, height: 1))
+      }
+      context.fill(path, with: .color(EditorBrand.ink(0.55)))
+    }
+  }
+}
+
+/// The current time in the picture's bottom-right corner, mono on black.
+private struct PictureTimeStamp: View {
+  @ObservedObject var playbackState: VideoEditorPlaybackState
+
+  var body: some View {
+    Text(EditorBrand.clockTenths(CMTimeGetSeconds(playbackState.currentTime)))
+      .font(EditorBrand.mono(11))
+      .monospacedDigit()
+      .foregroundStyle(EditorBrand.chalk)
+      .padding(.horizontal, 8)
+      .padding(.vertical, 4)
+      .background(Color.black.opacity(0.7))
+  }
+}
+
+/// A 2 pt chalk line along the picture's bottom: how far through the timeline.
+private struct PictureProgressLine: View {
+  let state: VideoEditorState
+  @ObservedObject var playbackState: VideoEditorPlaybackState
+  let width: CGFloat
+
+  var body: some View {
+    let duration = CMTimeGetSeconds(state.timelineDuration)
+    let progress = duration > 0 ? CMTimeGetSeconds(playbackState.currentTime) / duration : 0
+    Rectangle()
+      .fill(EditorBrand.chalk)
+      .frame(width: width * CGFloat(max(0, min(progress, 1))), height: 2)
   }
 }
 

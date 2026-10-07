@@ -152,16 +152,14 @@ final class VideoEditorSessionStoreTests: XCTestCase {
       sourceDuration: duration,
       sourceStart: 0,
       sourceEnd: duration / 2,
-      slotStart: 0,
-      slotEnd: duration / 2
+      timelineStart: 0
     )
     let secondClip = TimelineClip(
       source: .primary,
       sourceDuration: duration,
       sourceStart: duration / 2,
       sourceEnd: duration,
-      slotStart: duration / 2,
-      slotEnd: duration
+      timelineStart: duration / 2
     )
     let zoom = ZoomSegment(startTime: 0.5, duration: 1, zoomLevel: 2.5)
     let speed = SpeedSegment(startTime: 1.5, duration: 1, rate: 4)
@@ -662,14 +660,19 @@ final class VideoEditorSessionStoreTests: XCTestCase {
     let clip = try XCTUnwrap(state.clips.first)
     let trimStart = 0.5337  // Off the 600-tick grid, like a dragged trim handle.
     state.updateClip(id: clip.id, sourceStart: trimStart)
+    // The trim keeps the piece in place: the time it gave up is space before it.
+    XCTAssertEqual(state.gaps.count, 1)
+    XCTAssertEqual(state.timelineDuration.seconds, 2, accuracy: 0.01)
+    try await waitForScaledPreview(state)
     state.play()
 
     let endDeadline = Date().addingTimeInterval(6)
     while state.isPlaying, Date() < endDeadline {
       try await Task.sleep(nanoseconds: 10_000_000)
     }
-    XCTAssertFalse(state.isPlaying, "Playback should stop after the trimmed range ends")
-    XCTAssertEqual(state.playbackState.currentTime.seconds, trimStart, accuracy: 0.08)
+    XCTAssertFalse(state.isPlaying, "Playback should stop after the timeline ends")
+    // The rewind parks at the start of the timeline, the space included.
+    XCTAssertEqual(state.playbackState.currentTime.seconds, 0, accuracy: 0.08)
 
     state.play()
     let replayDeadline = Date().addingTimeInterval(2)
@@ -723,12 +726,14 @@ final class VideoEditorSessionStoreTests: XCTestCase {
     let clip = try XCTUnwrap(state.clips.first)
     state.updateClip(id: clip.id, sourceStart: 0.5337, sourceEnd: 1.5337)
 
-    // Rounding to the nearest 1/600 tick would land just outside either trim point,
-    // on trimmed-out footage that the transport cannot seek to.
+    // The trimmed piece stays where its frames were: [0.5337, 1.5337], with space
+    // before it. The space is addressable — it plays as black.
     state.seek(to: .zero)
-    let start = state.playbackState.currentTime.seconds
-    XCTAssertTrue(state.isPlayableMaterial(atSequence: start), "Snapped in-point \(start) must be playable")
-    XCTAssertEqual(start, 0.5337, accuracy: 1.0 / 600)
+    XCTAssertEqual(state.playbackState.currentTime.seconds, 0, accuracy: 1.0 / 600)
+    XCTAssertTrue(state.isPlayheadOverGap)
+
+    // Rounding to the nearest 1/600 tick past the out-point would land beyond the
+    // last frame; the end of the timeline snaps back onto it.
 
     state.seek(to: CMTime(seconds: 2, preferredTimescale: 600))
     let end = state.playbackState.currentTime.seconds
@@ -850,7 +855,11 @@ final class VideoEditorSessionStoreTests: XCTestCase {
     let clip = try XCTUnwrap(state.clips.first)
     let trimStart = 0.5337
     state.updateClip(id: clip.id, sourceStart: trimStart)
+    // The trim keeps the piece in place, so the timeline still starts at 0 with
+    // space before the piece; the preview plays the composition, space and all.
+    try await waitForScaledPreview(state)
     state.seek(to: CMTime(seconds: 1.7, preferredTimescale: 600))
+    try await waitForScaledPreview(state, at: 1.7)
     state.play()
     defer { state.pause() }
 
@@ -858,15 +867,15 @@ final class VideoEditorSessionStoreTests: XCTestCase {
     while Date() < blockedUntil {}
 
     let rewindDeadline = Date().addingTimeInterval(5)
-    while abs(state.playbackState.currentTime.seconds - trimStart) > 0.01, Date() < rewindDeadline {
+    while state.playbackState.currentTime.seconds > 0.01, Date() < rewindDeadline {
       try await Task.sleep(nanoseconds: 10_000_000)
     }
-    XCTAssertEqual(state.playbackState.currentTime.seconds, trimStart, accuracy: 0.01)
+    XCTAssertEqual(state.playbackState.currentTime.seconds, 0, accuracy: 0.01)
     try await Task.sleep(nanoseconds: 300_000_000)
     let transportTime = state.player.currentTime().seconds
     XCTAssertEqual(
-      transportTime, trimStart, accuracy: 0.1,
-      "The rewind seek must reposition the transport to the trimmed start (at \(transportTime))"
+      transportTime, 0, accuracy: 0.1,
+      "The rewind seek must reposition the transport to the timeline start (at \(transportTime))"
     )
 
     state.play()
@@ -876,7 +885,7 @@ final class VideoEditorSessionStoreTests: XCTestCase {
     }
     XCTAssertTrue(state.isPlaying, "Replay after a true end rewind must keep playing")
     XCTAssertGreaterThanOrEqual(state.playbackState.currentTime.seconds, trimStart + 0.5,
-                                "Replay after a true end rewind must advance from the trimmed start")
+                                "Replay must play through the space into the piece")
   }
 
   func testVideoEditorPreview_reachesCompositionEndRewindsOnceAndReplays() async throws {
@@ -1289,9 +1298,8 @@ final class VideoEditorSessionStoreTests: XCTestCase {
       try await Task.sleep(nanoseconds: 5_000_000)
     }
     XCTAssertTrue(state.player.currentItem?.asset is AVComposition)
-    if let timelineTime,
-       let sequenceTime = state.playbackSequenceTime(atTimeline: timelineTime) {
-      let outputTime = state.sequenceMap.toOutput(sequenceTime)
+    if let timelineTime {
+      let outputTime = state.sequenceMap.toOutput(timelineTime)
       while abs(state.player.currentTime().seconds - outputTime) > 0.05,
             Date() < deadline {
         try await Task.sleep(nanoseconds: 5_000_000)
@@ -1317,8 +1325,7 @@ final class VideoEditorSessionStoreTests: XCTestCase {
         sourceDuration: 12,
         sourceStart: 1,
         sourceEnd: 4,
-        slotStart: 0,
-        slotEnd: 5
+        timelineStart: 1
       ),
       TimelineClip(
         id: secondClipId,
@@ -1326,8 +1333,7 @@ final class VideoEditorSessionStoreTests: XCTestCase {
         sourceDuration: 12,
         sourceStart: 6,
         sourceEnd: 10,
-        slotStart: 5,
-        slotEnd: 12
+        timelineStart: 6
       ),
     ]
     let zoom = ZoomSegment(

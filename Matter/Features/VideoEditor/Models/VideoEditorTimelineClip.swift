@@ -2,26 +2,27 @@
 //  VideoEditorTimelineClip.swift
 //  Matter
 //
-//  The video editor timeline is an ordered sequence of clips laid shoulder to
-//  shoulder. Each clip owns a fixed structural slot; trimming changes only its
-//  active source window inside that slot. Cutting splits a slot in two, deleting
-//  ripples the rest left, and an added video is simply another clip inserted at an
-//  index.
+//  The video editor timeline is an ordered sequence of pieces (clips), each placed
+//  at its own position on the timeline. Pieces never overlap; the time between two
+//  pieces, or before the first, is space that plays as black and silence.
 //
-//  Replaces the previous "source filmstrip with holes" model (`CutSegment` removed
-//  ranges + appended `MergedClip`s), which had no segments to move and left dead
-//  hatched regions occupying timeline width.
+//  Trimming keeps a piece in place: pulling its left edge in moves the in-point and
+//  the timeline start together, so the right edge stays put and space opens before
+//  it; pulling the right edge in leaves space after it. Cutting splits a piece in two
+//  at the same spot, deleting a piece closes up (everything after moves left by its
+//  length), and removing a space joins the pieces either side of it.
+//
+//  Replaces the "fixed structural slot" model, where trimmed-out footage stayed on
+//  the timeline as a dimmed part of its piece and playback skipped it.
 //
 
 import Foundation
 
-/// One segment of the timeline: a window onto some source asset.
+/// One piece of the timeline: a window onto some source asset, placed at a time.
 ///
 /// Trimming is **non-destructive** — a clip keeps `sourceDuration` for its whole
-/// backing asset, so dragging an edge outward restores frames trimmed away earlier.
-/// The clip also keeps a fixed source slot. The slot is the structural span that
-/// remains visible on the timeline; `sourceStart`/`sourceEnd` are the active part
-/// that plays and exports.
+/// backing asset, so dragging an edge outward restores frames trimmed away earlier,
+/// as far as the neighbouring pieces allow.
 nonisolated struct TimelineClip: Identifiable, Equatable, Hashable, Codable {
   /// Which asset backs this clip.
   enum Source: Equatable, Hashable, Codable {
@@ -39,20 +40,16 @@ nonisolated struct TimelineClip: Identifiable, Equatable, Hashable, Codable {
   var sourceStart: TimeInterval
   /// Out-point within the backing asset.
   var sourceEnd: TimeInterval
-  /// Start of this clip's fixed structural slot within the backing asset.
-  let slotStart: TimeInterval
-  /// End of this clip's fixed structural slot within the backing asset.
-  let slotEnd: TimeInterval
+  /// Where the piece starts on the timeline. Nil means "right after the previous
+  /// piece": recipes saved before pieces had positions decode that way, so an old
+  /// session opens contiguous, exactly as it was cut.
+  var timelineStart: TimeInterval?
 
   /// Shortest a clip may be trimmed. Splitting also refuses to create anything shorter.
   static let minDuration: TimeInterval = 0.1
 
   var duration: TimeInterval {
     max(0, sourceEnd - sourceStart)
-  }
-
-  var slotDuration: TimeInterval {
-    max(0, slotEnd - slotStart)
   }
 
   var isPrimary: Bool {
@@ -70,53 +67,41 @@ nonisolated struct TimelineClip: Identifiable, Equatable, Hashable, Codable {
     sourceStart ... max(sourceStart, sourceEnd)
   }
 
-  /// Full structural source slot as a range value.
-  var slotRange: ClosedRange<TimeInterval> {
-    slotStart ... max(slotStart, slotEnd)
-  }
-
   init(
     id: UUID = UUID(),
     source: Source,
     sourceDuration: TimeInterval,
     sourceStart: TimeInterval = 0,
     sourceEnd: TimeInterval? = nil,
-    slotStart: TimeInterval? = nil,
-    slotEnd: TimeInterval? = nil
+    timelineStart: TimeInterval? = nil
   ) {
     self.id = id
     self.source = source
     self.sourceDuration = max(0, sourceDuration)
-    let requestedSlotStart = slotStart ?? sourceStart
-    let requestedSlotEnd = slotEnd ?? sourceEnd ?? self.sourceDuration
-    var normalizedSlotStart = max(0, min(requestedSlotStart, self.sourceDuration))
-    var normalizedSlotEnd = max(normalizedSlotStart, min(requestedSlotEnd, self.sourceDuration))
-    if normalizedSlotEnd - normalizedSlotStart < Self.minDuration {
-      if normalizedSlotStart + Self.minDuration <= self.sourceDuration {
-        normalizedSlotEnd = normalizedSlotStart + Self.minDuration
-      } else {
-        normalizedSlotEnd = self.sourceDuration
-        normalizedSlotStart = max(0, normalizedSlotEnd - Self.minDuration)
-      }
-    }
-    self.slotStart = normalizedSlotStart
-    self.slotEnd = normalizedSlotEnd
+    self.timelineStart = timelineStart.map { max(0, $0) }
 
-    let start = max(normalizedSlotStart, min(sourceStart, normalizedSlotEnd))
-    let end = min(normalizedSlotEnd, sourceEnd ?? normalizedSlotEnd)
+    let start = max(0, min(sourceStart, self.sourceDuration))
+    let end = min(self.sourceDuration, sourceEnd ?? self.sourceDuration)
     self.sourceStart = start
     // Keep the clip at least `minDuration` long, preferring to extend the out-point
     // and falling back to pulling the in-point back when there is no room after it.
     if end - start < Self.minDuration {
-      if start + Self.minDuration <= normalizedSlotEnd {
+      if start + Self.minDuration <= self.sourceDuration {
         self.sourceEnd = start + Self.minDuration
       } else {
-        self.sourceEnd = normalizedSlotEnd
-        self.sourceStart = max(normalizedSlotStart, normalizedSlotEnd - Self.minDuration)
+        self.sourceEnd = self.sourceDuration
+        self.sourceStart = max(0, self.sourceDuration - Self.minDuration)
       }
     } else {
       self.sourceEnd = end
     }
+  }
+
+  /// The same piece placed at another timeline position.
+  func placed(at timelineStart: TimeInterval) -> TimelineClip {
+    var clip = self
+    clip.timelineStart = max(0, timelineStart)
+    return clip
   }
 
   func contains(sourceTime: TimeInterval) -> Bool {
@@ -124,22 +109,48 @@ nonisolated struct TimelineClip: Identifiable, Equatable, Hashable, Codable {
   }
 }
 
+// Saved recipes carry `slotStart`/`slotEnd` from the slot model and no position;
+// both are ignored on decode, so those pieces open contiguous.
+extension TimelineClip {
+  private enum CodingKeys: String, CodingKey {
+    case id, source, sourceDuration, sourceStart, sourceEnd, timelineStart
+  }
+
+  nonisolated init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    try self.init(
+      id: container.decode(UUID.self, forKey: .id),
+      source: container.decode(Source.self, forKey: .source),
+      sourceDuration: container.decode(TimeInterval.self, forKey: .sourceDuration),
+      sourceStart: container.decode(TimeInterval.self, forKey: .sourceStart),
+      sourceEnd: container.decode(TimeInterval.self, forKey: .sourceEnd),
+      timelineStart: container.decodeIfPresent(TimeInterval.self, forKey: .timelineStart)
+    )
+  }
+
+  nonisolated func encode(to encoder: Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(id, forKey: .id)
+    try container.encode(source, forKey: .source)
+    try container.encode(sourceDuration, forKey: .sourceDuration)
+    try container.encode(sourceStart, forKey: .sourceStart)
+    try container.encode(sourceEnd, forKey: .sourceEnd)
+    try container.encodeIfPresent(timelineStart, forKey: .timelineStart)
+  }
+}
+
 // MARK: - Sequence Layout
 
-/// Pure math laying clips out on the structural/playable axes and mapping between
-/// sequence time (what the playhead and effect tracks use) and source time (what
-/// the player and exporter need).
+/// Pure math laying clips out on the timeline and mapping between timeline time
+/// (what the playhead, the effect lanes, preview and export use) and source time
+/// (what a clip's own asset needs).
 nonisolated enum TimelineSequence {
-  /// A clip together with the span it occupies on the sequence axis.
+  /// A clip together with the span it occupies on the timeline.
   struct Placement: Identifiable, Equatable {
     let clip: TimelineClip
     let index: Int
     let start: TimeInterval
     let end: TimeInterval
-    /// Source coordinate represented at `start` on this placement. Structural
-    /// placements use `clip.slotStart`; playable placements use `clip.sourceStart`.
-    let sourceAxisStart: TimeInterval
-    let sourceAxisEnd: TimeInterval
 
     var id: UUID {
       clip.id
@@ -149,151 +160,198 @@ nonisolated enum TimelineSequence {
       max(0, end - start)
     }
 
-    var activeStart: TimeInterval {
-      start + max(0, min(clip.sourceStart - sourceAxisStart, duration))
+    func contains(_ timelineTime: TimeInterval) -> Bool {
+      timelineTime >= start && timelineTime < end
     }
 
-    var activeEnd: TimeInterval {
-      start + max(0, min(clip.sourceEnd - sourceAxisStart, duration))
+    /// Source time corresponding to a timeline time inside this placement.
+    func sourceTime(at timelineTime: TimeInterval) -> TimeInterval {
+      clip.sourceStart + max(0, min(timelineTime - start, duration))
     }
 
-    func contains(_ sequenceTime: TimeInterval) -> Bool {
-      sequenceTime >= start && sequenceTime < end
-    }
-
-    func containsActive(_ sequenceTime: TimeInterval) -> Bool {
-      sequenceTime >= activeStart && sequenceTime < activeEnd
-    }
-
-    /// Source time corresponding to a sequence time inside this placement.
-    func sourceTime(at sequenceTime: TimeInterval) -> TimeInterval {
-      sourceAxisStart + max(0, min(sequenceTime - start, duration))
-    }
-
-    /// Sequence time corresponding to a source time inside this clip.
+    /// Timeline time corresponding to a source time inside this clip.
     func sequenceTime(atSource sourceTime: TimeInterval) -> TimeInterval {
-      start + max(0, min(sourceTime - sourceAxisStart, duration))
+      start + max(0, min(sourceTime - clip.sourceStart, duration))
     }
   }
 
-  /// Lay clips end to end using their fixed structural slots. Trimmed-out footage
-  /// remains in this layout as an inactive portion of its owning clip.
+  /// Time on the timeline with no piece over it: before the first piece or between
+  /// two. There is never space after the last piece — the timeline ends there.
+  struct Gap: Equatable, Hashable {
+    let start: TimeInterval
+    let end: TimeInterval
+    /// Index (in `clips`) of the piece that follows the space.
+    let nextIndex: Int
+
+    var duration: TimeInterval {
+      max(0, end - start)
+    }
+
+    func contains(_ timelineTime: TimeInterval) -> Bool {
+      timelineTime >= start && timelineTime < end
+    }
+  }
+
+  /// Space shorter than this is a rounding seam, not something to show or remove.
+  static let minGap: TimeInterval = 0.01
+
+  /// Lay clips out in array order at their own positions. A position that would
+  /// overlap the previous piece (or a missing one) puts the piece right after it.
   static func layout(_ clips: [TimelineClip]) -> [Placement] {
-    var placements: [Placement] = []
-    var cursor: TimeInterval = 0
-    for (index, clip) in clips.enumerated() {
-      let duration = clip.slotDuration
-      guard duration > 0.0001 else { continue }
-      placements.append(
-        Placement(
-          clip: clip,
-          index: index,
-          start: cursor,
-          end: cursor + duration,
-          sourceAxisStart: clip.slotStart,
-          sourceAxisEnd: clip.slotEnd
-        )
-      )
-      cursor += duration
-    }
-    return placements
-  }
-
-  /// Lay clips end to end using only their active in/out ranges. This is the
-  /// playable/export sequence used by the speed map; unlike `layout(_:)`, it
-  /// intentionally collapses inactive trim slots.
-  static func playableLayout(_ clips: [TimelineClip]) -> [Placement] {
     var placements: [Placement] = []
     var cursor: TimeInterval = 0
     for (index, clip) in clips.enumerated() {
       let duration = clip.duration
       guard duration > 0.0001 else { continue }
-      placements.append(
-        Placement(
-          clip: clip,
-          index: index,
-          start: cursor,
-          end: cursor + duration,
-          sourceAxisStart: clip.sourceStart,
-          sourceAxisEnd: clip.sourceEnd
-        )
-      )
-      cursor += duration
+      var start = max(cursor, clip.timelineStart ?? cursor)
+      // Below `minGap` a space is only float drift: snap the piece to its neighbour.
+      if start - cursor < minGap { start = cursor }
+      placements.append(Placement(clip: clip, index: index, start: start, end: start + duration))
+      cursor = start + duration
     }
     return placements
   }
 
-  static func duration(_ clips: [TimelineClip]) -> TimeInterval {
-    clips.reduce(0) { $0 + $1.slotDuration }
-  }
-
-  static func playableDuration(_ clips: [TimelineClip]) -> TimeInterval {
-    clips.reduce(0) { $0 + $1.duration }
-  }
-
-  /// Placement covering a sequence time; the last placement answers for the exact
-  /// end of the sequence so a playhead parked at the tail still has a clip.
-  static func placement(at sequenceTime: TimeInterval, in placements: [Placement]) -> Placement? {
-    if let match = placements.first(where: { $0.contains(sequenceTime) }) { return match }
-    guard let last = placements.last, sequenceTime >= last.end - 0.0001 else {
-      return placements.first
+  /// The clips with every position written out, as `layout` resolves them.
+  static func positioned(_ clips: [TimelineClip]) -> [TimelineClip] {
+    var resolved = clips
+    for placement in layout(clips) {
+      resolved[placement.index].timelineStart = placement.start
     }
+    return resolved
+  }
+
+  /// The spaces on the timeline, in order.
+  static func gaps(_ clips: [TimelineClip]) -> [Gap] {
+    gaps(in: layout(clips))
+  }
+
+  static func gaps(in placements: [Placement]) -> [Gap] {
+    var gaps: [Gap] = []
+    var cursor: TimeInterval = 0
+    for placement in placements {
+      if placement.start - cursor >= minGap {
+        gaps.append(Gap(start: cursor, end: placement.start, nextIndex: placement.index))
+      }
+      cursor = placement.end
+    }
+    return gaps
+  }
+
+  /// Timeline length: the end of the last piece, spaces included.
+  static func duration(_ clips: [TimelineClip]) -> TimeInterval {
+    layout(clips).last?.end ?? 0
+  }
+
+  /// Placement covering a timeline time; the last placement answers for the exact
+  /// end of the timeline so a playhead parked at the tail still has a clip. Nil over
+  /// a space.
+  static func placement(at timelineTime: TimeInterval, in placements: [Placement]) -> Placement? {
+    if let match = placements.first(where: { $0.contains(timelineTime) }) { return match }
+    guard let last = placements.last, timelineTime >= last.end - 0.0001 else { return nil }
     return last
   }
 
-  /// Placement whose active material is under the sequence time. Structural
-  /// placements can answer nil while the playhead is over trimmed-out footage.
-  static func activePlacement(at sequenceTime: TimeInterval, in placements: [Placement]) -> Placement? {
-    placements.first(where: { $0.containsActive(sequenceTime) })
+  /// Placement whose material is under a timeline time (nil over a space).
+  static func activePlacement(at timelineTime: TimeInterval, in placements: [Placement]) -> Placement? {
+    placements.first(where: { $0.contains(timelineTime) })
   }
 
-  /// Project an effect range authored on the structural timeline onto the compact
-  /// playable sequence. Structural slots keep trimmed footage visible for stable
-  /// editing, while playable placements collapse those inactive edges. The clip ID
-  /// is the join key, so cuts, swaps, and inserted clips never reinterpret the
-  /// effect's authored position as source time.
-  static func project(
-    timelineRange: ClosedRange<TimeInterval>,
-    from timelinePlacements: [Placement],
-    to playablePlacements: [Placement]
-  ) -> [ClosedRange<TimeInterval>] {
-    guard timelineRange.upperBound - timelineRange.lowerBound > 0.0001 else {
-      return []
-    }
-
-    var projected: [ClosedRange<TimeInterval>] = []
-    for placement in timelinePlacements {
-      let start = max(timelineRange.lowerBound, placement.activeStart)
-      let end = min(timelineRange.upperBound, placement.activeEnd)
-      guard end - start > 0.0001,
-            let playable = playablePlacements.first(where: { $0.clip.id == placement.clip.id })
-      else { continue }
-
-      let sourceStart = placement.sourceTime(at: start)
-      let sourceEnd = placement.sourceTime(at: end)
-      let playableStart = playable.sequenceTime(atSource: sourceStart)
-      let playableEnd = playable.sequenceTime(atSource: sourceEnd)
-      guard playableEnd - playableStart > 0.0001 else { continue }
-      projected.append(playableStart ... playableEnd)
-    }
-
-    return merged(projected)
+  /// The space under a timeline time, if any.
+  static func gap(at timelineTime: TimeInterval, in placements: [Placement]) -> Gap? {
+    gaps(in: placements).first { $0.contains(timelineTime) }
   }
 
-  /// Collapse pieces that meet, so a range crossing an untouched split renders as
-  /// one block rather than two abutting ones.
-  private static func merged(_ ranges: [ClosedRange<TimeInterval>]) -> [ClosedRange<TimeInterval>] {
-    guard !ranges.isEmpty else { return [] }
-    let sorted = ranges.sorted { $0.lowerBound < $1.lowerBound }
-    var result: [ClosedRange<TimeInterval>] = [sorted[0]]
-    for range in sorted.dropFirst() {
-      let last = result[result.count - 1]
-      if range.lowerBound - last.upperBound <= 0.0001 {
-        result[result.count - 1] = last.lowerBound ... max(last.upperBound, range.upperBound)
-      } else {
-        result.append(range)
-      }
+  // MARK: Edits
+
+  /// Remove the space `gap`: every piece after it moves left by its length.
+  static func removingGap(_ gap: Gap, from clips: [TimelineClip]) -> [TimelineClip] {
+    shifted(positioned(clips), from: gap.end, by: -gap.duration)
+  }
+
+  /// Remove every space: the pieces close up from zero, in order.
+  static func removingAllGaps(from clips: [TimelineClip]) -> [TimelineClip] {
+    var cursor: TimeInterval = 0
+    var packed = clips
+    for placement in layout(clips) {
+      packed[placement.index].timelineStart = cursor
+      cursor += placement.duration
     }
-    return result
+    return packed
+  }
+
+  /// Delete one piece and close up: everything after it moves left by its length.
+  /// The space before it, if any, stays.
+  static func removingClip(at index: Int, from clips: [TimelineClip]) -> [TimelineClip] {
+    var resolved = positioned(clips)
+    guard resolved.indices.contains(index) else { return resolved }
+    let removed = resolved.remove(at: index)
+    let start = removed.timelineStart ?? 0
+    return shifted(resolved, from: start + removed.duration, by: -removed.duration)
+  }
+
+  /// Insert a piece at `index`: it takes the start of the piece that was there (or
+  /// the timeline end), and everything from there on moves right by its length.
+  static func inserting(_ clip: TimelineClip, at index: Int, into clips: [TimelineClip]) -> [TimelineClip] {
+    var resolved = positioned(clips)
+    let target = max(0, min(index, resolved.count))
+    let start = target < resolved.count
+      ? (resolved[target].timelineStart ?? 0)
+      : duration(resolved)
+    resolved = shifted(resolved, from: start, by: clip.duration)
+    resolved.insert(clip.placed(at: start), at: target)
+    return resolved
+  }
+
+  /// Reorder: the piece moves to `toIndex` and the pieces are laid out again with
+  /// each space kept in its slot (the n-th space still precedes the n-th piece), so
+  /// a reorder never opens or closes space.
+  static func moving(from: Int, to toIndex: Int, in clips: [TimelineClip]) -> [TimelineClip] {
+    guard clips.indices.contains(from) else { return clips }
+    let target = max(0, min(toIndex, clips.count - 1))
+    let placements = layout(clips)
+    var lead: [TimeInterval] = []
+    var cursor: TimeInterval = 0
+    for placement in placements {
+      lead.append(placement.start - cursor)
+      cursor = placement.end
+    }
+    var reordered = clips
+    let clip = reordered.remove(at: from)
+    reordered.insert(clip, at: target)
+    cursor = 0
+    for index in reordered.indices {
+      cursor += index < lead.count ? lead[index] : 0
+      reordered[index].timelineStart = cursor
+      cursor += reordered[index].duration
+    }
+    return reordered
+  }
+
+  /// How far a piece's edges may travel: its in-point no earlier than the source
+  /// start or than what fits after the previous piece, its out-point no later than
+  /// the source end or the next piece.
+  static func trimBounds(
+    forClipAt index: Int,
+    in clips: [TimelineClip]
+  ) -> (minSourceStart: TimeInterval, maxSourceEnd: TimeInterval)? {
+    let placements = layout(clips)
+    guard let position = placements.firstIndex(where: { $0.index == index }) else { return nil }
+    let placement = placements[position]
+    let previousEnd = position > 0 ? placements[position - 1].end : 0
+    let nextStart = position + 1 < placements.count ? placements[position + 1].start : .infinity
+    let clip = placement.clip
+    return (
+      max(0, clip.sourceStart - (placement.start - previousEnd)),
+      min(clip.sourceDuration, clip.sourceEnd + (nextStart - placement.end))
+    )
+  }
+
+  /// Every piece starting at or after `time` moves by `delta`.
+  private static func shifted(_ clips: [TimelineClip], from time: TimeInterval, by delta: TimeInterval) -> [TimelineClip] {
+    clips.map { clip in
+      guard let start = clip.timelineStart, start >= time - 0.0001 else { return clip }
+      return clip.placed(at: start + delta)
+    }
   }
 }
