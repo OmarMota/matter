@@ -61,7 +61,7 @@ final class DictationController {
     set { UserDefaults.standard.set(newValue, forKey: Keys.refine) }
   }
 
-  /// Keep the small pill on screen between dictations.
+  /// Keep the slim Voice handle on screen between dictations.
   var showsWidget: Bool {
     get { UserDefaults.standard.object(forKey: Keys.widget) as? Bool ?? true }
     set {
@@ -83,6 +83,8 @@ final class DictationController {
     hotkeys.onCancel = { [weak self] byUser in self?.cancel(byUser: byUser) }
     hud.model.onStartHandsFree = { [weak self] in self?.beginHandsFree() }
     hud.model.onUndoCancel = { [weak self] in self?.undoCancel() }
+    // The widget's record button: meeting notes, as from the call prompt.
+    hud.model.onStartNotes = { NotetakerController.shared.start() }
     hud.model.onStop = { [weak self] in
       self?.hotkeys.endLockedSession()
       self?.finish()
@@ -151,7 +153,7 @@ final class DictationController {
     hud.showsWhenIdle = isEnabled && showsWidget && modelState == .ready
   }
 
-  /// Clicking the resting pill: dictate until Ctrl is tapped or Stop clicked.
+  /// Clicking the resting widget: dictate until Ctrl is tapped or Stop clicked.
   private func beginHandsFree() {
     begin()
     guard isRecording else { return }
