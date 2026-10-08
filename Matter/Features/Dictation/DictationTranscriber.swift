@@ -7,6 +7,7 @@
 //  once into Application Support; after that nothing leaves the Mac.
 //
 
+import Accelerate
 import Foundation
 import WhisperKit
 
@@ -56,20 +57,33 @@ actor DictationTranscriber {
     whisper = try await WhisperKit(config)
   }
 
-  /// Languages "Auto" chooses between. Whisper knows 99; left free it hears
-  /// Italian as Portuguese or Spanish on short phrases.
-  static let autoLanguages = ["it", "en"]
+  /// What Whisper listens for unless the user adds more. Left free among
+  /// its 99 languages it hears Italian as Portuguese or Spanish.
+  static let defaultLanguages = ["it", "en"]
 
-  /// `language` is an ISO code ("it", "en") or nil to detect between
-  /// `autoLanguages`.
-  func transcribe(_ samples: [Float], language: String?) async throws -> (text: String, language: String) {
+  /// The languages offered in Settings, by ISO code.
+  static let supportedLanguages: [String: String] = [
+    "it": "Italiano", "en": "English", "fr": "Français", "es": "Español", "de": "Deutsch",
+    "pt": "Português", "nl": "Nederlands", "ro": "Română", "pl": "Polski", "ar": "العربية",
+    "zh": "中文", "ja": "日本語", "ru": "Русский", "uk": "Українська", "tr": "Türkçe",
+  ]
+
+  /// Whisper reports only its top guess. One of the allowed languages is
+  /// taken as is; anything else is an allowed one misheard (Italian heard
+  /// as pt, es, ca…), so it stays with `fallback` — the language just
+  /// before, or the first in the list.
+  static func resolve(_ detected: String?, among languages: [String], fallback: String? = nil) -> String {
+    if let detected, languages.contains(detected) { return detected }
+    return fallback ?? languages.first ?? defaultLanguages[0]
+  }
+
+  /// `languages`: what may be spoken (see `resolve`); one means "always this".
+  func transcribe(_ samples: [Float], languages: [String]) async throws -> (text: String, language: String) {
     guard let whisper else { throw DictationError.modelNotReady }
-    var resolved = language
-    if resolved == nil {
-      // Detection only reports its top guess. English is detected reliably;
-      // anything outside the two is Italian misheard (pt, es, ca…).
+    var resolved = Self.resolve(nil, among: languages)
+    if languages.count > 1 {
       let detected = (try? await whisper.detectLangauge(audioArray: samples))?.language
-      resolved = detected.flatMap { Self.autoLanguages.contains($0) ? $0 : nil } ?? Self.autoLanguages[0]
+      resolved = Self.resolve(detected, among: languages)
     }
     let options = DecodingOptions(
       task: .transcribe,
@@ -83,44 +97,91 @@ actor DictationTranscriber {
     )
     let results = try await whisper.transcribe(audioArray: samples, decodeOptions: options)
     let text = results.map(\.text).joined(separator: " ")
-    return (Self.clean(text), resolved ?? Self.autoLanguages[0])
+    return (Self.clean(text), resolved)
   }
 
   struct TimedSegment {
     var start: Double
     var end: Double
     var text: String
+    var language: String
   }
 
-  /// Picks Italian or English for a recording (from its first 30 s).
-  func detectLanguage(of url: URL) async -> String {
-    let detected = (try? await whisper?.detectLanguage(audioPath: url.path))?.language
-    return detected.flatMap { Self.autoLanguages.contains($0) ? $0 : nil } ?? Self.autoLanguages[0]
-  }
-
-  /// A whole recording with timestamps (meeting notes). Silence between
-  /// speech is skipped by voice-activity chunking.
-  func transcribeFile(_ url: URL, language: String) async throws -> [TimedSegment] {
+  /// A whole recording with timestamps (meeting notes), in half-minute
+  /// windows cut at pauses. Each window gets its own language: meetings
+  /// switch between Italian and English, and one language forced on the
+  /// whole call made Whisper translate the other into nonsense. Silent
+  /// windows are skipped.
+  func transcribeFile(_ url: URL, languages: [String]) async throws -> [TimedSegment] {
     guard let whisper else { throw DictationError.modelNotReady }
-    let options = DecodingOptions(
-      task: .transcribe,
-      language: language,
-      temperature: 0,
-      usePrefillPrompt: true,
-      detectLanguage: false,
-      skipSpecialTokens: true,
-      withoutTimestamps: false,
-      chunkingStrategy: .vad
-    )
-    let results = try await whisper.transcribe(audioPath: url.path, decodeOptions: options)
-    return results.flatMap(\.segments).compactMap { segment in
-      // Low-confidence, highly repetitive segments are Whisper inventing
-      // text over noise or silence.
-      guard segment.avgLogprob > -1.2, segment.compressionRatio < 2.6 else { return nil }
-      let text = Self.clean(segment.text)
-      guard !text.isEmpty, !Self.isClosingHallucination(text) else { return nil }
-      return TimedSegment(start: Double(segment.start), end: Double(segment.end), text: text)
-    }.sorted { $0.start < $1.start }
+    let audio = try AudioProcessor.loadAudioAsFloatArray(fromPath: url.path)
+    let chunks = try await VADAudioChunker()
+      .chunkAll(audioArray: audio, maxChunkLength: WhisperKit.sampleRate * 30, decodeOptions: nil)
+      .filter { Self.peak($0.audioSamples) > 0.01 }
+    guard !chunks.isEmpty else { return [] }
+
+    func options(_ language: String?) -> DecodingOptions {
+      DecodingOptions(
+        task: .transcribe,
+        language: language,
+        temperature: 0,
+        usePrefillPrompt: true,
+        detectLanguage: language == nil,
+        skipSpecialTokens: true,
+        withoutTimestamps: false,
+        chunkingStrategy: ChunkingStrategy.none
+      )
+    }
+    func run(_ indices: [Int], _ languageFor: (Int) -> String?) async -> [Result<[TranscriptionResult], Error>] {
+      await whisper.transcribeWithOptions(
+        audioArrays: indices.map { chunks[$0].audioSamples },
+        decodeOptionsArray: indices.map { options(languageFor($0)) }
+      )
+    }
+
+    // One language: every window in it. Several: Whisper names each
+    // window's language while transcribing it; windows it put outside the
+    // list are transcribed again in the language of the one before.
+    let all = Array(chunks.indices)
+    var results = await run(all) { _ in languages.count == 1 ? languages[0] : nil }
+    var language = Array(repeating: languages.first ?? Self.defaultLanguages[0], count: chunks.count)
+    if languages.count > 1 {
+      var redo: [Int] = []
+      var previous: String?
+      for i in all {
+        let heard = (try? results[i].get())?.first?.language
+        language[i] = Self.resolve(heard, among: languages, fallback: previous)
+        if heard != language[i] { redo.append(i) }
+        previous = language[i]
+      }
+      if !redo.isEmpty {
+        let again = await run(redo) { language[$0] }
+        for (k, i) in redo.enumerated() { results[i] = again[k] }
+      }
+    }
+
+    var segments: [TimedSegment] = []
+    for i in all {
+      guard case .success(let windows) = results[i] else { continue }
+      let offset = Double(chunks[i].seekOffsetIndex) / Double(WhisperKit.sampleRate)
+      for segment in windows.flatMap(\.segments) {
+        // Low-confidence, highly repetitive segments are Whisper inventing
+        // text over noise or silence.
+        guard segment.avgLogprob > -1.2, segment.compressionRatio < 2.6 else { continue }
+        let text = Self.clean(segment.text)
+        guard !text.isEmpty, !Self.isClosingHallucination(text) else { continue }
+        segments.append(TimedSegment(
+          start: Double(segment.start) + offset, end: Double(segment.end) + offset, text: text, language: language[i]
+        ))
+      }
+    }
+    return segments.sorted { $0.start < $1.start }
+  }
+
+  private static func peak(_ samples: [Float]) -> Float {
+    var peak: Float = 0
+    vDSP_maxmgv(samples, 1, &peak, vDSP_Length(samples.count))
+    return peak
   }
 
   /// A lone "Grazie." / "Thank you." is what Whisper writes over silence at

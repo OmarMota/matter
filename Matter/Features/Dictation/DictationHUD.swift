@@ -33,7 +33,7 @@ final class DictationHUDModel: ObservableObject {
     case message(String)
     case meetingSuggestion(String)
     case meeting
-    /// Esc pressed: Undo brings the dictation back until `until`.
+    /// Esc pressed: kept in History; Paste brings it back until `until`.
     case cancelled(until: Date)
     /// No text field to paste into: the text, to copy from the widget.
     case transcript(String)
@@ -70,7 +70,7 @@ final class DictationHUDModel: ObservableObject {
     case .message(let text): return text
     case .meetingSuggestion(let app): return "Meeting in \(app)"
     case .meeting: return "Taking notes"
-    case .cancelled: return "Cancelled"
+    case .cancelled: return "Kept in History"
     case .transcript: return "Nowhere to paste"
     }
   }
@@ -707,14 +707,14 @@ struct DictationHUDView: View {
     }
   }
 
-  /// Esc: the dictation is set aside, not lost. Undo brings it back; the line
-  /// shows the time left to change your mind.
+  /// Esc: nothing is pasted, but the dictation goes to History. Paste brings
+  /// it back here and now; the line shows the time left to change your mind.
   private func cancelledLabel(_ title: String, until: Date) -> some View {
     let total = 5.0 // DictationController.undoWindow
     return HStack(spacing: 10) {
       Text(title).font(Voice.sans(12.5))
       Button(action: model.onUndoCancel) {
-        Text("Undo")
+        Text("Paste")
           .font(Voice.sans(12))
           .foregroundStyle(Color.black)
           .padding(.horizontal, 10)
@@ -722,7 +722,7 @@ struct DictationHUDView: View {
           .background(Rectangle().fill(Voice.chalk))
       }
       .buttonStyle(.plain)
-      .help("Transcribe it after all")
+      .help("Transcribe and paste it after all")
     }
     .labelBox(trailing: 5)
     .overlay(alignment: .bottom) {

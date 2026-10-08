@@ -542,7 +542,8 @@ function voiceHistoryHTML(d, stats) {
     const time = new Date(e.date).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
     const timing = e.transcribeSeconds != null
       ? `${e.transcribeSeconds.toFixed(1)}s${e.polishSeconds != null ? ` + ${e.polishSeconds.toFixed(1)}s` : ""}` : null;
-    const tags = [e.appName, e.refined ? "polished" : null, e.edited ? "edited" : null, e.inserted ? null : "clipboard", timing].filter(Boolean);
+    const tags = [e.appName, e.refined ? "polished" : null, e.edited ? "edited" : null,
+      e.cancelled ? "esc · not pasted" : e.inserted ? null : "clipboard", e.meetingTitle ? `in ${e.meetingTitle}` : null, timing].filter(Boolean);
     const playing = voicePlayingID === e.id;
     return `<div class="voice-row" data-id="${e.id}">
       <div class="voice-time">${escapeHTML(time)}<div class="voice-tags">${tags.map(escapeHTML).join("<br>")}</div></div>
@@ -636,6 +637,9 @@ function meetingDetailHTML() {
   const bullets = (items) => items?.length ? `<ul>${items.map(t => `<li>${escapeHTML(t)}</li>`).join("")}</ul>` : "";
   const actions = n?.actionItems?.length ? `<ul class="meeting-actions">${n.actionItems.map(a =>
     `<li><span class="check-box"></span><span>${escapeHTML(a.task)}${a.owner ? ` <em>— ${escapeHTML(a.owner)}</em>` : ""}</span></li>`).join("")}</ul>` : "";
+  const dictated = md.dictated?.length ? `<div class="meeting-section"><div class="eyebrow">Dictated notes</div>${md.dictated.map(x =>
+      `<div class="meeting-dictated"><span class="turn-meta">${new Date(x.date).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+        <span>${escapeHTML(x.text)}</span><button class="icon-btn" data-unassign="${x.id}" title="Remove from this meeting">${icon("x")}</button></div>`).join("")}</div>` : "";
   const transcript = md.segments?.length ? `<div class="meeting-section">
       <button class="meeting-transcript-toggle" data-meet="transcript"><span class="eyebrow">Transcript · ${md.segments.length} ${md.segments.length === 1 ? "turn" : "turns"}</span>${icon(state.transcriptOpen ? "chevron-left" : "chevron-right")}</button>
       ${state.transcriptOpen ? `<div class="meeting-transcript">${md.segments.map(sg =>
@@ -648,7 +652,7 @@ function meetingDetailHTML() {
       <div class="meeting-detail-actions">
         ${n ? `<button class="pill" data-meet="copy-notes">${icon("copy")} Notes</button>` : ""}
         ${md.segments?.length ? `<button class="pill" data-meet="copy-transcript">${icon("copy")} Transcript</button>` : ""}
-        ${md.segments?.length && !busy ? `<button class="pill" data-meet="summarize">${icon("sparkles")} ${n ? "Rewrite" : "Write notes"}</button>` : ""}
+        ${(md.segments?.length || md.dictated?.length) && !busy ? `<button class="pill" data-meet="summarize">${icon("sparkles")} ${n ? "Rewrite" : "Write notes"}</button>` : ""}
         ${md.status === "failed" ? `<button class="pill pill--invert" data-meet="process">Process again</button>` : ""}
         <button class="icon-btn icon-btn--danger" data-meet="delete" title="Delete">${icon("trash-2")}</button>
       </div>
@@ -659,11 +663,27 @@ function meetingDetailHTML() {
     ${section("Decisions", bullets(n?.decisions))}
     ${section("Action items", actions)}
     ${section("Key points", bullets(n?.topics))}
+    ${dictated}
     ${transcript}`;
+}
+
+function openMeeting(id) {
+  state.voiceTab = "meetings";
+  try { localStorage.setItem("matter.voiceTab", "meetings"); } catch {}
+  state.meetingID = id;
+  state.transcriptOpen = false;
+  state.meetingDetail = null;
+  voiceSignature = "";
+  loadAll();
 }
 
 function wireMeetings(host) {
   const reload = async () => { voiceSignature = ""; await loadAll(); };
+  host.querySelectorAll("[data-unassign]").forEach(b => b.addEventListener("click", async () => {
+    b.blur();
+    await api.post(`/api/dictation/entries/${b.dataset.unassign}/meeting`, { meetingID: null });
+    reload();
+  }));
   host.querySelectorAll("[data-meeting]").forEach(b => b.addEventListener("click", async () => {
     b.blur();
     state.meetingID = b.dataset.meeting;
@@ -796,7 +816,10 @@ function voiceProfileHTML(d, stats) {
 }
 
 function voiceSettingsHTML(d) {
-  const lang = (v, label) => `<button data-lang="${v}" class="${d.language === v ? "active" : ""}">${label}</button>`;
+  const names = Object.fromEntries(d.supportedLanguages.map(l => [l.code, l.name]));
+  const chosen = d.languages.map(code => `<button class="pill" data-lang-remove="${code}" ${d.languages.length > 1 ? "" : "disabled"} title="${d.languages.length > 1 ? "Remove" : "At least one language"}">${escapeHTML(names[code] || code)}${d.languages.length > 1 ? ` ${icon("x")}` : ""}</button>`).join("");
+  const more = d.supportedLanguages.filter(l => !d.languages.includes(l.code));
+  const add = more.length ? `<select class="select dict-lang-add" id="dictLangAdd"><option value="">Add language…</option>${more.map(l => `<option value="${l.code}">${escapeHTML(l.name)}</option>`).join("")}</select>` : "";
   return `<div class="dict-card dict-settings">
       <label class="switch-row"><span>Dictate with Ctrl</span><input type="checkbox" class="switch" data-setting="enabled" ${d.enabled ? "checked" : ""}></label>
       <label class="switch-row"><span>Keep the widget on screen — drag it to any edge</span><input type="checkbox" class="switch" data-setting="widget" ${d.widget ? "checked" : ""}></label>
@@ -805,10 +828,10 @@ function voiceSettingsHTML(d) {
         d.textModelState === "installed" ? `<span class="eyebrow">Installed</span>`
         : d.textModelState === "downloading" ? `<span class="eyebrow">Downloading ${Math.round((d.textModelProgress || 0) * 100)}%</span>`
         : `<button class="pill" data-dict="textmodel">${icon("download")} ${d.textModelState.startsWith("failed") ? "Retry" : "Install"}</button>`}</div>
-      <div class="dict-row"><span>Language</span><div class="segmented segmented--labels" id="dictLang">${lang("auto", "Auto IT/EN")}${lang("it", "Italiano")}${lang("en", "English")}</div></div>
+      <div class="dict-row"><span>Languages<span class="dict-sub">${d.languages.length > 1 ? "Whisper picks among these — in meetings, every half minute" : "Everything is written in this language"}</span></span><div class="dict-langs" id="dictLangs">${chosen}${add}</div></div>
       ${d.microphone === "denied" ? `<div class="dict-warn">The microphone is blocked for Matter in System Settings → Privacy &amp; Security.</div>` : ""}
     </div>
-    <div class="dict-hint"><span><span class="kbd">Ctrl</span> hold to dictate</span><span><span class="kbd">Ctrl</span><span class="kbd">Ctrl</span> hands-free</span><span><span class="kbd">Ctrl</span> again to stop · <span class="kbd">Esc</span> cancels</span></div>
+    <div class="dict-hint"><span><span class="kbd">Ctrl</span> hold to dictate</span><span><span class="kbd">Ctrl</span><span class="kbd">Ctrl</span> hands-free</span><span><span class="kbd">Ctrl</span> again to stop · <span class="kbd">Esc</span> keeps it here without pasting</span></div>
     <div class="dict-card dict-settings">
       <div class="dict-row"><span>History, recordings and voice profile stay on this Mac.</span><button class="pill" data-dict="clear">${icon("trash-2")} Clear history</button></div>
     </div>`;
@@ -837,10 +860,15 @@ function wireVoice(host, d) {
     state.dictation = await api.post("/api/dictation/settings", { [input.dataset.setting]: input.checked });
     input.blur(); refresh();
   }));
-  host.querySelectorAll("#dictLang button").forEach(b => b.addEventListener("click", async () => {
-    state.dictation = await api.post("/api/dictation/settings", { language: b.dataset.lang });
-    b.blur(); refresh();
+  const setLanguages = async (languages) => { state.dictation = await api.post("/api/dictation/settings", { languages }); refresh(); };
+  host.querySelectorAll("[data-lang-remove]").forEach(b => b.addEventListener("click", () => {
+    b.blur(); setLanguages(d.languages.filter(code => code !== b.dataset.langRemove));
   }));
+  host.querySelector("#dictLangAdd")?.addEventListener("change", (e) => {
+    const code = e.target.value;
+    e.target.blur();
+    if (code) setLanguages([...d.languages, code]);
+  });
   host.querySelectorAll("[data-play]").forEach(b => b.addEventListener("click", () => {
     b.blur();
     if (voicePlayingID === b.dataset.play) { voiceAudio.pause(); voicePlayingID = null; }
@@ -850,18 +878,43 @@ function wireVoice(host, d) {
   host.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", () => {
     b.blur(); api.post(`/api/dictation/copy/${b.dataset.copy}`); showToast("Copied");
   }));
-  host.querySelectorAll("[data-more]").forEach(b => b.addEventListener("click", (e) => {
-    b.blur();
-    const id = b.dataset.more, entry = d.entries.find(x => x.id === id);
-    const r = b.getBoundingClientRect();
+  const entryMenu = (id) => {
+    const entry = d.entries.find(x => x.id === id);
+    if (!entry) return [];
     const items = [];
-    if (entry && entry.raw !== entry.text) items.push({ label: state.voiceRawOpen.has(id) ? "Hide original" : "Show as spoken", action: () => {
+    if (entry.raw !== entry.text) items.push({ label: state.voiceRawOpen.has(id) ? "Hide original" : "Show as spoken", action: () => {
       state.voiceRawOpen.has(id) ? state.voiceRawOpen.delete(id) : state.voiceRawOpen.add(id); refresh();
     } });
     items.push({ label: "Copy as spoken", action: () => { navigator.clipboard.writeText(entry.raw); showToast("Copied"); } });
+    // Add to a meeting: the most recent ones, newest first.
+    if (entry.meetingID) {
+      items.push({ label: `Open “${entry.meetingTitle || "Meeting"}”`, action: () => openMeeting(entry.meetingID) });
+      items.push({ label: "Remove from meeting", action: async () => {
+        await api.post(`/api/dictation/entries/${id}/meeting`, { meetingID: null }); loadAll();
+      } });
+    }
+    const meetings = (state.meetings?.meetings || []).filter(m => m.id !== entry.meetingID).slice(0, 6);
+    for (const m of meetings) items.push({ label: `Add to “${m.title}”`, action: async () => {
+      await api.post(`/api/dictation/entries/${id}/meeting`, { meetingID: m.id });
+      showToast(`Added to “${m.title}”`); loadAll();
+    } });
+    items.push({ label: "New discussion from this", action: async () => {
+      const created = await api.post(`/api/dictation/entries/${id}/discussion`);
+      if (created?.id) openMeeting(created.id);
+    } });
     items.push({ label: "Delete", danger: true, action: async () => { await api.del(`/api/dictation/entries/${id}`); loadAll(); } });
-    showContextMenu(Math.min(r.left, window.innerWidth - 180), r.bottom + 4, items);
+    return items;
+  };
+  host.querySelectorAll("[data-more]").forEach(b => b.addEventListener("click", (e) => {
+    b.blur();
+    const r = b.getBoundingClientRect();
+    showContextMenu(Math.min(r.left, window.innerWidth - 180), r.bottom + 4, entryMenu(b.dataset.more));
     e.stopPropagation();
+  }));
+  host.querySelectorAll(".voice-row[data-id]").forEach(row => row.addEventListener("contextmenu", (e) => {
+    if (e.target.closest("[contenteditable]") && window.getSelection()?.toString()) return; // keep Copy for a selection
+    e.preventDefault();
+    showContextMenu(e.clientX, e.clientY, entryMenu(row.dataset.id));
   }));
   host.querySelectorAll("[data-edit]").forEach(el => {
     const original = el.textContent;

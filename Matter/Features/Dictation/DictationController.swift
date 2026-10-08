@@ -27,7 +27,8 @@ final class DictationController {
   private enum Keys {
     static let enabled = "dictation.enabled"
     static let refine = "dictation.refine"
-    static let language = "dictation.language"
+    static let language = "dictation.language" // before 2.1: "auto" | one code
+    static let languages = "dictation.languages"
     static let widget = "dictation.widget"
   }
 
@@ -70,10 +71,22 @@ final class DictationController {
     }
   }
 
-  /// "auto", or an ISO code such as "it" / "en".
-  var language: String {
-    get { UserDefaults.standard.string(forKey: Keys.language) ?? "auto" }
-    set { UserDefaults.standard.set(newValue, forKey: Keys.language) }
+  /// What Whisper may hear, as ISO codes ("it", "en", …). More than one:
+  /// it picks among them, each recording (or, in meetings, each half
+  /// minute) on its own. One: it always writes that language.
+  var languages: [String] {
+    get {
+      if let saved = UserDefaults.standard.stringArray(forKey: Keys.languages), !saved.isEmpty { return saved }
+      // The old single choice carries over: a forced language stays forced.
+      if let old = UserDefaults.standard.string(forKey: Keys.language), old != "auto" { return [old] }
+      return DictationTranscriber.defaultLanguages
+    }
+    set {
+      let known = newValue.filter { DictationTranscriber.supportedLanguages[$0] != nil }
+      var unique: [String] = []
+      for code in known where !unique.contains(code) { unique.append(code) }
+      UserDefaults.standard.set(unique.isEmpty ? DictationTranscriber.defaultLanguages : unique, forKey: Keys.languages)
+    }
   }
 
   private init() {
@@ -202,9 +215,9 @@ final class DictationController {
     MatterSound.dictationStart.play()
   }
 
-  /// The audio of an Esc'd dictation, kept for a few seconds so Undo can
-  /// still transcribe it.
-  private var cancelled: (samples: [Float], peak: Float, duration: TimeInterval)?
+  /// An Esc'd dictation: its audio is already on disk; for a few seconds Undo
+  /// can still paste it, then it is transcribed quietly into the history.
+  private var cancelled: (id: String, samples: [Float], peak: Float, duration: TimeInterval)?
   private var cancelledExpiry: DispatchWorkItem?
   /// Keep in step with the bar in DictationHUD's cancelled pill.
   private static let undoWindow: TimeInterval = 5
@@ -216,53 +229,89 @@ final class DictationController {
     guard byUser else { hud.hide(); return }
     hud.model.locked = false
     MatterSound.dictationCancel.play()
-    cancelled = (samples, peak, Date().timeIntervalSince(startedAt))
-    cancelledExpiry?.cancel()
-    let expiry = DispatchWorkItem { [weak self] in self?.cancelled = nil }
+    saveCancelledNow()
+    let pending = (id: UUID().uuidString, samples: samples, peak: peak, duration: Date().timeIntervalSince(startedAt))
+    guard Self.hasSpeech(samples: samples, peak: peak) else { hud.hide(); return }
+    DispatchQueue.global(qos: .utility).async { DictationHistoryStore.writeAudio(samples, id: pending.id) }
+    cancelled = pending
+    let expiry = DispatchWorkItem { [weak self] in self?.saveCancelledNow() }
     cancelledExpiry = expiry
     DispatchQueue.main.asyncAfter(deadline: .now() + Self.undoWindow, execute: expiry)
     hud.show(.cancelled(until: Date().addingTimeInterval(Self.undoWindow)), autoHideAfter: Self.undoWindow)
   }
 
-  /// Undo on "Transcript cancelled": the dictation goes on as if Esc had
-  /// never been pressed.
+  /// Undo on the cancelled pill: the dictation goes on as if Esc had never
+  /// been pressed, and is pasted wherever you are now.
   private func undoCancel() {
     guard let pending = cancelled, !isRecording, !isProcessing else { return }
     cancelled = nil
     cancelledExpiry?.cancel()
-    process(samples: pending.samples, peak: pending.peak, duration: pending.duration)
+    process(samples: pending.samples, peak: pending.peak, duration: pending.duration, id: pending.id)
+  }
+
+  /// Esc means "don't paste", not "throw away": the words still land in the
+  /// history, where they can be copied or added to a meeting later.
+  private func saveCancelledNow() {
+    cancelledExpiry?.cancel()
+    guard let pending = cancelled else { return }
+    cancelled = nil
+    let languages = self.languages
+    Task {
+      let heard = try? await transcriber.transcribe(pending.samples, languages: languages)
+      guard let raw = heard?.text, let spokenLanguage = heard?.language, !raw.isEmpty else {
+        try? FileManager.default.removeItem(at: DictationHistoryStore.audioURL(for: pending.id))
+        return
+      }
+      var text = raw
+      if refineEnabled, DictationRefiner.isAvailable,
+         let polished = await DictationRefiner.refine(raw, language: spokenLanguage, styleSamples: history.styleSamples()) {
+        text = polished
+      }
+      history.add(DictationEntry(
+        id: pending.id, date: Date().addingTimeInterval(-pending.duration), raw: raw, text: text,
+        refined: text != raw, edited: false, inserted: false, appName: nil, duration: pending.duration,
+        cancelled: true
+      ))
+    }
+  }
+
+  /// Under half a second, or never above a whisper: nothing was said.
+  private static func hasSpeech(samples: [Float], peak: Float) -> Bool {
+    Double(samples.count) / DictationAudioRecorder.sampleRate > 0.5 && peak > 0.01
   }
 
   private func finish() {
     guard isRecording else { return }
+    saveCancelledNow()
     let (samples, peak) = recorder.stop()
     isRecording = false
     hud.model.locked = false
     process(samples: samples, peak: peak, duration: Date().timeIntervalSince(startedAt), target: startedIn)
   }
 
-  /// `target` nil (Undo after Esc): paste wherever you are now.
-  private func process(samples: [Float], peak: Float, duration: TimeInterval, target: pid_t? = nil) {
-
-    // Under half a second, or never above a whisper: nothing was said.
-    guard Double(samples.count) / DictationAudioRecorder.sampleRate > 0.5, peak > 0.01 else {
+  /// `target` nil (Undo after Esc): paste wherever you are now. `id` set:
+  /// the audio is already saved under it.
+  private func process(samples: [Float], peak: Float, duration: TimeInterval, target: pid_t? = nil, id savedID: String? = nil) {
+    guard Self.hasSpeech(samples: samples, peak: peak) else {
       hud.show(.message(DictationError.noSpeech.localizedDescription), autoHideAfter: 1.4)
       return
     }
 
-    let id = UUID().uuidString
-    DispatchQueue.global(qos: .utility).async { DictationHistoryStore.writeAudio(samples, id: id) }
+    let id = savedID ?? UUID().uuidString
+    if savedID == nil {
+      DispatchQueue.global(qos: .utility).async { DictationHistoryStore.writeAudio(samples, id: id) }
+    }
 
     isProcessing = true
     hud.show(.transcribing)
-    let language = self.language == "auto" ? nil : self.language
+    let languages = self.languages
     Task {
       defer { isProcessing = false }
       let raw: String
       let spokenLanguage: String
       let transcribeStart = Date()
       do {
-        (raw, spokenLanguage) = try await transcriber.transcribe(samples, language: language)
+        (raw, spokenLanguage) = try await transcriber.transcribe(samples, languages: languages)
       } catch {
         hud.show(.message("Couldn't transcribe"), autoHideAfter: 2.5)
         return

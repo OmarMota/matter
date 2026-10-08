@@ -131,7 +131,7 @@ final class WallAPI {
       let dictation = DictationController.shared
       if let v: Bool = decode(request.body, key: "enabled") { dictation.isEnabled = v }
       if let v: Bool = decode(request.body, key: "refine") { dictation.refineEnabled = v }
-      if let v: String = decode(request.body, key: "language") { dictation.language = v }
+      if let v: [String] = decode(request.body, key: "languages") { dictation.languages = v }
       if let v: Bool = decode(request.body, key: "widget") { dictation.showsWidget = v }
       return .json(DictationStatusDTO(dictation))
     case ("POST", "/api/dictation/prepare"):
@@ -297,6 +297,10 @@ final class WallAPI {
       copyToClipboard(id: id)
       return .json(OKDTO())
     }
+    if let rest = request.pathComponent(after: "/api/dictation/entries/"), request.method == "POST",
+       let slash = rest.firstIndex(of: "/") {
+      return dictationEntrySubroute(id: String(rest[..<slash]), action: String(rest[rest.index(after: slash)...]), body: request.body)
+    }
     if let id = request.pathComponent(after: "/api/dictation/entries/") {
       let history = DictationController.shared.history
       if request.method == "DELETE" { history.delete(id: id); return .json(OKDTO()) }
@@ -359,6 +363,24 @@ final class WallAPI {
     return .notFound()
   }
 
+  // MARK: - Dictations: /api/dictation/entries/{id}/meeting, /{id}/discussion
+
+  private func dictationEntrySubroute(id: String, action: String, body: Data) -> HTTPResponse {
+    switch action {
+    case "meeting":
+      // {"meetingID": "…"} adds the dictation to that meeting; null takes it out.
+      let meetingID: String? = decode(body, key: "meetingID")
+      if let meetingID, NotetakerController.shared.store.meeting(meetingID) == nil { return .notFound() }
+      DictationController.shared.history.assign(id: id, to: meetingID)
+      return .json(OKDTO())
+    case "discussion":
+      guard let meetingID = NotetakerController.shared.startDiscussion(from: id) else { return .notFound() }
+      return .json(["id": meetingID])
+    default:
+      return .notFound()
+    }
+  }
+
   // MARK: - Meetings: /api/meetings/{id}, /{id}/process, /{id}/summarize, /{id}/copy
 
   private func meetingSubroute(_ rest: String, method: String, body: Data) -> HTTPResponse {
@@ -366,10 +388,11 @@ final class WallAPI {
     guard let id = parts.first else { return .notFound() }
     let notetaker = NotetakerController.shared
     if parts.count == 1, method == "GET" {
-      return notetaker.store.meeting(id).map { .json($0) } ?? .notFound()
+      guard let meeting = notetaker.store.meeting(id) else { return .notFound() }
+      return .json(MeetingDetailDTO(meeting: meeting, dictated: DictationController.shared.history.entries(inMeeting: id)))
     }
     if parts.count == 1, method == "DELETE" {
-      notetaker.store.delete(id)
+      notetaker.delete(id)
       return .json(OKDTO())
     }
     guard parts.count == 2, method == "POST" else { return .notFound() }

@@ -211,6 +211,14 @@ struct DictationStatusDTO: Encodable {
     var hasAudio: Bool
     var transcribeSeconds: Double?
     var polishSeconds: Double?
+    var cancelled: Bool
+    var meetingID: String?
+    var meetingTitle: String?
+  }
+
+  struct Language: Encodable {
+    var code: String
+    var name: String
   }
 
   struct Profile: Encodable {
@@ -225,7 +233,8 @@ struct DictationStatusDTO: Encodable {
   var enabled: Bool
   var widget: Bool
   var refine: Bool
-  var language: String
+  var languages: [String]
+  var supportedLanguages: [Language]
   var modelState: String
   var modelProgress: Double?
   var modelError: String?
@@ -246,7 +255,15 @@ struct DictationStatusDTO: Encodable {
     enabled = controller.isEnabled
     widget = controller.showsWidget
     refine = controller.refineEnabled
-    language = controller.language
+    languages = controller.languages
+    // The defaults first, then the rest by name.
+    let first = DictationTranscriber.defaultLanguages
+    supportedLanguages = DictationTranscriber.supportedLanguages
+      .map { Language(code: $0.key, name: $0.value) }
+      .sorted { a, b in
+        let (ia, ib) = (first.firstIndex(of: a.code) ?? first.count, first.firstIndex(of: b.code) ?? first.count)
+        return ia != ib ? ia < ib : a.name < b.name
+      }
     switch controller.modelState {
     case .notInstalled: modelState = "notInstalled"
     case .downloading(let p): modelState = "downloading"; modelProgress = p
@@ -269,11 +286,14 @@ struct DictationStatusDTO: Encodable {
     }
     let iso = ISO8601DateFormatter()
     let fm = FileManager.default
+    let meetings = NotetakerController.shared.store
     entries = controller.history.entries.map {
       Entry(id: $0.id, date: iso.string(from: $0.date), text: $0.text, raw: $0.raw, refined: $0.refined,
             edited: $0.edited, inserted: $0.inserted, appName: $0.appName, duration: $0.duration,
             hasAudio: fm.fileExists(atPath: DictationHistoryStore.audioURL(for: $0.id).path),
-            transcribeSeconds: $0.transcribeSeconds, polishSeconds: $0.polishSeconds)
+            transcribeSeconds: $0.transcribeSeconds, polishSeconds: $0.polishSeconds,
+            cancelled: $0.cancelled ?? false, meetingID: $0.meetingID,
+            meetingTitle: $0.meetingID.flatMap { meetings.meeting($0)?.title })
     }
     totalWords = controller.history.totalWords
     let voice = controller.voiceProfile
@@ -288,6 +308,31 @@ struct DictationStatusDTO: Encodable {
 }
 
 // MARK: - Meetings
+
+/// A meeting as stored, plus the dictations added to it from History.
+struct MeetingDetailDTO: Encodable {
+  struct Dictated: Encodable {
+    var id: String
+    var date: Date
+    var text: String
+  }
+
+  var meeting: Meeting
+  var dictated: [Dictated]
+
+  init(meeting: Meeting, dictated: [DictationEntry]) {
+    self.meeting = meeting
+    self.dictated = dictated.map { Dictated(id: $0.id, date: $0.date, text: $0.text) }
+  }
+
+  private enum CodingKeys: String, CodingKey { case dictated }
+
+  func encode(to encoder: Encoder) throws {
+    try meeting.encode(to: encoder)
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(dictated, forKey: .dictated)
+  }
+}
 
 struct MeetingsDTO: Encodable {
   struct Item: Encodable {

@@ -197,18 +197,22 @@ final class NotetakerController {
     store.update(id) { $0.status = .transcribing; $0.error = nil }
     let transcriber = dictation.transcriberForNotes
     let micURL = MeetingStore.micURL(id), systemURL = MeetingStore.systemURL(id)
-    let language = dictation.language == "auto" ? await transcriber.detectLanguage(of: micURL) : dictation.language
+    let languages = dictation.languages
+    var words: [String: Int] = [:]
 
     var segments: [Meeting.Segment] = []
     for (url, speaker, offset) in [(micURL, "me", micOffset), (systemURL, "others", systemOffset)] {
       guard Self.hasAudio(url) else { continue }
       do {
-        let timed = try await transcriber.transcribeFile(url, language: language)
+        let timed = try await transcriber.transcribeFile(url, languages: languages)
         segments += timed.map { Meeting.Segment(speaker: speaker, start: $0.start + offset, end: $0.end + offset, text: $0.text) }
+        for t in timed { words[t.language, default: 0] += t.text.split(whereSeparator: \.isWhitespace).count }
       } catch {
         DiagnosticLogger.shared.logError(.recording, error, "Notetaker transcription failed")
       }
     }
+    // The notes are written in the language most of the call was in.
+    let language = words.max { $0.value < $1.value }?.key ?? languages[0]
     segments = Self.merge(Self.removingEcho(segments).sorted { $0.start < $1.start })
     guard !segments.isEmpty else {
       store.update(id) { $0.status = .failed; $0.error = "No speech was heard in this recording." }
@@ -223,13 +227,17 @@ final class NotetakerController {
   }
 
   func summarize(_ id: String) async {
-    guard let meeting = store.meeting(id), !meeting.segments.isEmpty else { return }
+    guard let meeting = store.meeting(id) else { return }
+    let added = DictationController.shared.history.entries(inMeeting: id)
+    guard !meeting.segments.isEmpty || !added.isEmpty else { return }
     guard DictationRefiner.isAvailable else {
       store.update(id) { $0.status = .ready; $0.error = "Install the writing model to get notes; the transcript is ready." }
       return
     }
     store.update(id) { $0.status = .summarizing; $0.error = nil }
-    if let result = await MeetingSummarizer.summarize(meeting.segments, language: meeting.language, app: meeting.app) {
+    let dictated = added.map { (offset: $0.date.timeIntervalSince(meeting.startedAt), text: $0.text) }
+    let language = meeting.language ?? DictationController.shared.languages[0]
+    if let result = await MeetingSummarizer.summarize(meeting.segments, dictated: dictated, language: language, app: meeting.app) {
       store.update(id) {
         $0.title = result.title
         $0.notes = result.notes
@@ -240,6 +248,27 @@ final class NotetakerController {
     } else {
       store.update(id) { $0.status = .ready; $0.error = "The notes couldn't be written — try again from the meeting." }
     }
+  }
+
+  /// A discussion that starts from a dictation (right-click in History):
+  /// no recording, just what was dictated, and notes written from it.
+  func startDiscussion(from entryID: String) -> String? {
+    let history = DictationController.shared.history
+    guard let entry = history.entries.first(where: { $0.id == entryID }) else { return nil }
+    let id = UUID().uuidString
+    let words = entry.text.split(whereSeparator: \.isWhitespace).prefix(6).joined(separator: " ")
+    store.upsert(Meeting(
+      id: id, title: words.isEmpty ? "Discussion" : words, app: nil, startedAt: entry.date,
+      endedAt: entry.date.addingTimeInterval(entry.duration), status: .ready, error: nil,
+      language: nil, segments: [], notes: nil
+    ))
+    history.assign(id: entryID, to: id)
+    return id
+  }
+
+  func delete(_ id: String) {
+    store.delete(id)
+    DictationController.shared.history.detachAll(fromMeeting: id)
   }
 
   /// Without headphones the microphone also hears the call: a "Me" line that

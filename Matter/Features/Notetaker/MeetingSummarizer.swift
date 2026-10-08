@@ -19,10 +19,16 @@ enum MeetingSummarizer {
   /// Words per part: about 6–7k tokens, a few seconds of prefill.
   private static let partWords = 4_500
 
-  static func summarize(_ segments: [Meeting.Segment], language: String?, app: String?) async -> Result? {
-    let lines = segments.map { "[\(timestamp($0.start))] \($0.speaker == "me" ? "Me" : "Others"): \($0.text)" }
+  /// `dictated`: what the note taker dictated and added to the meeting
+  /// afterwards, at its offset from the start of the meeting.
+  static func summarize(
+    _ segments: [Meeting.Segment], dictated: [(offset: Double, text: String)] = [], language: String, app: String?
+  ) async -> Result? {
+    var timed = segments.map { (start: $0.start, line: "[\(timestamp($0.start))] \($0.speaker == "me" ? "Me" : "Others"): \($0.text)") }
+    timed += dictated.map { (start: $0.offset, line: "[\(timestamp(max(0, $0.offset)))] Me (dictated note): \($0.text)") }
+    let lines = timed.sorted { $0.start < $1.start }.map(\.line)
     guard !lines.isEmpty else { return nil }
-    let languageName = language == "en" ? "English" : "Italian"
+    let languageName = Locale(identifier: "en").localizedString(forLanguageCode: language) ?? "Italian"
 
     var material = lines.joined(separator: "\n")
     if material.split(whereSeparator: \.isWhitespace).count > partWords {
@@ -57,7 +63,9 @@ enum MeetingSummarizer {
 
     let system = """
     You write meeting notes from a meeting transcript (or from notes taken on its parts). "Me" is the person \
-    taking notes; "Others" is everyone else on the call — you cannot tell them apart unless they are named.
+    taking notes; "Others" is everyone else on the call — you cannot tell them apart unless they are named. \
+    "Me (dictated note)" lines are notes the person dictated about this meeting. Parts of the transcript may be \
+    in another language; understand them, but write the notes in one language.
     Write everything in \(languageName). Use only what is in the material; never invent names, dates or numbers.
     Reply with JSON only, no code fence:
     {"title": "specific title, at most 8 words",

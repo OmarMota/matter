@@ -37,4 +37,9 @@ Desktop con i crash e i log (niente dei tuoi file o delle tue dettature).
 Mandamelo insieme a due righe su cosa stavi facendo.
 
 AGGIORNAMENTI
-Ti mando un nuovo zip: sostituisci Matter.app in Applicazioni.
+Ti mando un nuovo zip: chiudi Matter, poi sostituisci Matter.app in
+Applicazioni. I tuoi dati restano: dettature, meeting, profilo voce,
+libreria, impostazioni e modelli AI stanno fuori dall'app (in
+~/Library/Application Support/Matter) e la nuova versione li legge così
+come sono. Può darsi che macOS ti richieda i permessi (schermo,
+Accessibilità, microfono): riattivali e riavvia Matter.

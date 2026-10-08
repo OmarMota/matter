@@ -22,6 +22,11 @@ struct DictationEntry: Codable, Identifiable, Equatable {
   /// How long each stage took — to see where the wait goes.
   var transcribeSeconds: Double?
   var polishSeconds: Double?
+  /// Esc'd: saved here instead of pasted. Optional, like everything added
+  /// after the first release, so older history files still decode.
+  var cancelled: Bool?
+  /// The meeting or discussion this dictation was added to.
+  var meetingID: String?
 }
 
 final class DictationHistoryStore {
@@ -44,9 +49,13 @@ final class DictationHistoryStore {
   var totalWords: Int { entries.reduce(0) { $0 + $1.text.split(whereSeparator: \.isWhitespace).count } }
 
   init() {
-    if let data = try? Data(contentsOf: fileURL),
-       let decoded = try? Self.decoder.decode([DictationEntry].self, from: data) {
+    guard let data = try? Data(contentsOf: fileURL) else { return }
+    if let decoded = try? Self.decoder.decode([DictationEntry].self, from: data) {
       entries = decoded
+    } else {
+      // Never let the next save overwrite a history this build can't read.
+      let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+      try? FileManager.default.copyItem(at: fileURL, to: Self.directory.appendingPathComponent("history-unreadable-\(stamp).json"))
     }
   }
 
@@ -63,6 +72,25 @@ final class DictationHistoryStore {
     guard let i = entries.firstIndex(where: { $0.id == id }) else { return }
     entries[i].text = text
     entries[i].edited = true
+    save()
+  }
+
+  /// `meetingID` nil takes the dictation out of its meeting.
+  func assign(id: String, to meetingID: String?) {
+    guard let i = entries.firstIndex(where: { $0.id == id }) else { return }
+    entries[i].meetingID = meetingID
+    save()
+  }
+
+  /// A meeting's added dictations, oldest first.
+  func entries(inMeeting meetingID: String) -> [DictationEntry] {
+    entries.filter { $0.meetingID == meetingID }.sorted { $0.date < $1.date }
+  }
+
+  /// The meeting is gone; its dictations stay, back on their own.
+  func detachAll(fromMeeting meetingID: String) {
+    guard entries.contains(where: { $0.meetingID == meetingID }) else { return }
+    for i in entries.indices where entries[i].meetingID == meetingID { entries[i].meetingID = nil }
     save()
   }
 
