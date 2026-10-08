@@ -51,6 +51,8 @@ struct MenuPanelItem: Identifiable, Equatable {
   let action: MenuPanelAction
   let icon: DotIconName
   let title: String
+  /// What it does, in a sentence: shown under the list while hovered.
+  var detail: String? = nil
   var keys = KeyCombo(groups: [])
   var isEnabled = true
 
@@ -120,6 +122,14 @@ final class MenuPanelModel: ObservableObject {
   @Published var anchor: UnitPoint = .topTrailing
 
   static let micHistoryLength = 120
+
+  /// The hovered item's one-line explanation.
+  var highlightedDetail: String? {
+    guard let highlighted else { return nil }
+    let c = content
+    let all = c.captures + c.moreCaptures + [c.recordScreen, c.recordApplication].compactMap { $0 } + c.studios + c.library
+    return all.first { $0.action == highlighted }?.detail
+  }
 
   var perform: (MenuPanelAction) -> Void = { _ in }
 

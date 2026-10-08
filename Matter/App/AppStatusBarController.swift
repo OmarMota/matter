@@ -906,65 +906,65 @@ final class AppStatusBarController: ObservableObject {
     var content = MenuPanelContent()
     content.captures = visible([
       (.captureArea, MenuPanelItem(
-        action: .captureArea, icon: .area, title: L10n.MenuPanel.captureArea,
+        action: .captureArea, icon: .area, title: L10n.MenuPanel.captureArea, detail: L10n.MenuPanelHelp.captureArea,
         keys: keys(.area), isEnabled: canCapture)),
       (.captureAreaAnnotate, MenuPanelItem(
-        action: .captureAreaAnnotate, icon: .markup, title: L10n.MenuPanel.captureMarkup,
+        action: .captureAreaAnnotate, icon: .markup, title: L10n.MenuPanel.captureMarkup, detail: L10n.MenuPanelHelp.captureMarkup,
         keys: keys(.areaAnnotate), isEnabled: canCapture)),
       (.captureFullscreen, MenuPanelItem(
-        action: .captureFullscreen, icon: .full, title: L10n.MenuPanel.fullscreen,
+        action: .captureFullscreen, icon: .full, title: L10n.MenuPanel.fullscreen, detail: L10n.MenuPanelHelp.fullscreen,
         keys: keys(.fullscreen), isEnabled: canCapture)),
       (.captureOCR, MenuPanelItem(
-        action: .captureOCR, icon: .text, title: L10n.MenuPanel.textFromScreen,
+        action: .captureOCR, icon: .text, title: L10n.MenuPanel.textFromScreen, detail: L10n.MenuPanelHelp.textFromScreen,
         keys: keys(.ocr), isEnabled: canCapture)),
     ])
     content.moreCaptures = visible([
       (.captureActiveWindow, MenuPanelItem(
-        action: .captureActiveWindow, icon: .full, title: L10n.MenuPanel.activeWindow,
+        action: .captureActiveWindow, icon: .full, title: L10n.MenuPanel.activeWindow, detail: L10n.MenuPanelHelp.activeWindow,
         keys: keys(.activeWindow), isEnabled: canCapture)),
       (.scrollingCapture, MenuPanelItem(
-        action: .scrollingCapture, icon: .markup, title: L10n.MenuPanel.scrolling,
+        action: .scrollingCapture, icon: .markup, title: L10n.MenuPanel.scrolling, detail: L10n.MenuPanelHelp.scrolling,
         keys: keys(.scrollingCapture), isEnabled: canCapture && !ScrollingCaptureCoordinator.shared.isActive)),
       (.captureObjectCutout, MenuPanelItem(
-        action: .captureObjectCutout, icon: .area, title: L10n.MenuPanel.subject,
+        action: .captureObjectCutout, icon: .area, title: L10n.MenuPanel.subject, detail: L10n.MenuPanelHelp.subject,
         keys: keys(.objectCutout), isEnabled: canCapture)),
       (.captureSmartElement, MenuPanelItem(
-        action: .captureSmartElement, icon: .text, title: L10n.MenuPanel.smartElement,
+        action: .captureSmartElement, icon: .text, title: L10n.MenuPanel.smartElement, detail: L10n.MenuPanelHelp.smartElement,
         keys: keys(.smartElement), isEnabled: canCapture)),
       (.captureApplication, MenuPanelItem(
-        action: .captureApplication, icon: .app, title: L10n.MenuPanel.application,
+        action: .captureApplication, icon: .app, title: L10n.MenuPanel.application, detail: L10n.MenuPanelHelp.application,
         keys: panelOverlayKeys(CaptureOverlayShortcutSettings.applicationCaptureShortcut, parentKind: .area, using: shortcuts),
         isEnabled: canCapture)),
       (.captureDelayed, MenuPanelItem(
-        action: .captureDelayed, icon: .history, title: L10n.MenuPanel.delayed(CaptureDelayOption.current().seconds),
+        action: .captureDelayed, icon: .history, title: L10n.MenuPanel.delayed(CaptureDelayOption.current().seconds), detail: L10n.MenuPanelHelp.delayed,
         keys: keys(.delayedCapture), isEnabled: canCapture)),
     ])
     let canRecord = canCapture && !recorder.isActive
     content.recordScreen = visible([
       (.recordScreen, MenuPanelItem(
-        action: .recordScreen, icon: .rec, title: L10n.MenuPanel.recordScreen,
+        action: .recordScreen, icon: .rec, title: L10n.MenuPanel.recordScreen, detail: L10n.MenuPanelHelp.recordScreen,
         keys: keys(.recording), isEnabled: canRecord)),
     ]).first
     content.recordApplication = visible([
       (.recordApplication, MenuPanelItem(
-        action: .recordApplication, icon: .app, title: L10n.MenuPanel.recordApp,
+        action: .recordApplication, icon: .app, title: L10n.MenuPanel.recordApp, detail: L10n.MenuPanelHelp.recordApp,
         keys: panelOverlayKeys(
           CaptureOverlayShortcutSettings.recordingApplicationCaptureShortcut, parentKind: .recording, using: shortcuts
         ),
         isEnabled: canRecord)),
     ]).first
     content.studios = visible([
-      (.browserStudio, MenuPanelItem(action: .browserStudio, icon: .browser, title: L10n.MenuPanel.browserStudio)),
-      (.cameraStudio, MenuPanelItem(action: .cameraStudio, icon: .camera, title: L10n.MenuPanel.cameraStudio)),
-      (.soundStudio, MenuPanelItem(action: .soundStudio, icon: .sound, title: L10n.MenuPanel.soundStudio)),
+      (.browserStudio, MenuPanelItem(action: .browserStudio, icon: .browser, title: L10n.MenuPanel.browserStudio, detail: L10n.MenuPanelHelp.browserStudio)),
+      (.cameraStudio, MenuPanelItem(action: .cameraStudio, icon: .camera, title: L10n.MenuPanel.cameraStudio, detail: L10n.MenuPanelHelp.cameraStudio)),
+      (.soundStudio, MenuPanelItem(action: .soundStudio, icon: .sound, title: L10n.MenuPanel.soundStudio, detail: L10n.MenuPanelHelp.soundStudio)),
     ])
     // Clipboard history has no classic menu entry, so nothing hides it.
     content.library = visible([
-      (.openHistory, MenuPanelItem(action: .history, icon: .history, title: L10n.MenuPanel.history, keys: keys(.history))),
+      (.openHistory, MenuPanelItem(action: .history, icon: .history, title: L10n.MenuPanel.history, detail: L10n.MenuPanelHelp.history, keys: keys(.history))),
     ]) + [
-      MenuPanelItem(action: .clipboard, icon: .clip, title: L10n.MenuPanel.clipboard, keys: keys(.clipboardHistory)),
+      MenuPanelItem(action: .clipboard, icon: .clip, title: L10n.MenuPanel.clipboard, detail: L10n.MenuPanelHelp.clipboard, keys: keys(.clipboardHistory)),
     ] + visible([
-      (.compressPDF, MenuPanelItem(action: .compress, icon: .compress, title: L10n.MenuPanel.compress)),
+      (.compressPDF, MenuPanelItem(action: .compress, icon: .compress, title: L10n.MenuPanel.compress, detail: L10n.MenuPanelHelp.compress)),
     ])
 
     if !viewModel.hasPermission {

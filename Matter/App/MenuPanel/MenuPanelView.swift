@@ -121,6 +121,7 @@ struct MenuPanelView: View {
         .padding(.top, 10)
       }
 
+      hint
       foot
     }
     .padding(S.padding)
@@ -187,6 +188,21 @@ struct MenuPanelView: View {
         }
       }
     }
+  }
+
+  // MARK: Hint
+
+  /// What the hovered item does, in a sentence; two lines kept free so the
+  /// panel doesn't jump while the pointer moves.
+  private var hint: some View {
+    let detail = model.highlightedDetail
+    return Text(detail ?? L10n.MenuPanelHelp.hoverHint)
+      .font(.system(size: 11.5))
+      .foregroundStyle(S.ink(detail == nil ? 0.3 : 0.7))
+      .lineLimit(2, reservesSpace: true)
+      .frame(maxWidth: .infinity, alignment: .topLeading)
+      .padding(EdgeInsets(top: 12, leading: 4, bottom: 0, trailing: 4))
+      .accessibilityHidden(true)
   }
 
   // MARK: Foot
@@ -290,6 +306,7 @@ private struct PanelRow: View {
     .opacity(item.isEnabled ? 1 : 0.35)
     .panelHover(model, item.action)
     .accessibilityLabel(item.title)
+    .accessibilityHint(item.detail ?? "")
   }
 }
 
@@ -321,6 +338,7 @@ private struct PanelTile: View {
     .buttonStyle(PanelPressStyle())
     .panelHover(model, item.action)
     .accessibilityLabel(item.title)
+    .accessibilityHint(item.detail ?? "")
   }
 }
 
@@ -363,6 +381,7 @@ private struct PanelButton: View {
     .buttonStyle(PanelPressStyle())
     .panelHover(model, item.action)
     .accessibilityLabel(item.title)
+    .accessibilityHint(item.detail ?? "")
   }
 }
 

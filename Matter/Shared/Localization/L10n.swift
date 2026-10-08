@@ -816,6 +816,29 @@ nonisolated enum L10n {
   }
 
   /// The menu bar panel (Settings › Menu Bar › Panel).
+  /// Menu bar panel: what each item does, shown under the list on hover.
+  enum MenuPanelHelp {
+    static let captureArea = string("menu.panel.help.capture-area", defaultValue: "Drag over any part of the screen to screenshot it.", comment: "Menu bar panel: explains the capture area item")
+    static let captureMarkup = string("menu.panel.help.capture-markup", defaultValue: "Screenshot an area and open it straight in the editor to draw, write and blur.", comment: "Menu bar panel: explains the capture markup item")
+    static let fullscreen = string("menu.panel.help.fullscreen", defaultValue: "Screenshot the whole display under the pointer.", comment: "Menu bar panel: explains the fullscreen item")
+    static let textFromScreen = string("menu.panel.help.text-from-screen", defaultValue: "Select an area and copy the text in it — works on images and videos too.", comment: "Menu bar panel: explains the text from screen item")
+    static let activeWindow = string("menu.panel.help.active-window", defaultValue: "Screenshot the window in front, right away, with no selection.", comment: "Menu bar panel: explains the active window item")
+    static let scrolling = string("menu.panel.help.scrolling", defaultValue: "Scroll a page while Matter stitches it into one long screenshot.", comment: "Menu bar panel: explains the scrolling item")
+    static let subject = string("menu.panel.help.subject", defaultValue: "Select an area and keep only the subject in it: the background is cut away.", comment: "Menu bar panel: explains the subject item")
+    static let smartElement = string("menu.panel.help.smart-element", defaultValue: "Hover a button, panel or card and click: just that element is captured.", comment: "Menu bar panel: explains the smart element item")
+    static let application = string("menu.panel.help.application", defaultValue: "Click a window to screenshot that app's window, edges and shadow included.", comment: "Menu bar panel: explains the application item")
+    static let delayed = string("menu.panel.help.delayed", defaultValue: "Counts down, then lets you select: time to open a menu or a hover state.", comment: "Menu bar panel: explains the delayed item")
+    static let recordScreen = string("menu.panel.help.record-screen", defaultValue: "Record an area you drag, or a whole display: everything visible in it ends up in the video.", comment: "Menu bar panel: explains the record screen item")
+    static let recordApp = string("menu.panel.help.record-app", defaultValue: "Click one window and record only that window: anything passing over it is left out.", comment: "Menu bar panel: explains the record app item")
+    static let browserStudio = string("menu.panel.help.browser-studio", defaultValue: "Load a web page in a clean 16:9 frame and record it as a crisp video, without browser chrome.", comment: "Menu bar panel: explains the browser studio item")
+    static let cameraStudio = string("menu.panel.help.camera-studio", defaultValue: "Record yourself on camera, reading your script from a teleprompter, with a blurred, colored or image background.", comment: "Menu bar panel: explains the camera studio item")
+    static let soundStudio = string("menu.panel.help.sound-studio", defaultValue: "Make a sound with your mouth and get clean variants back, for Matter's UI sounds or your videos.", comment: "Menu bar panel: explains the sound studio item")
+    static let history = string("menu.panel.help.history", defaultValue: "Every screenshot and recording, searchable.", comment: "Menu bar panel: explains the history item")
+    static let clipboard = string("menu.panel.help.clipboard", defaultValue: "The last things you copied: pick one to paste it.", comment: "Menu bar panel: explains the clipboard item")
+    static let compress = string("menu.panel.help.compress", defaultValue: "Make a PDF smaller.", comment: "Menu bar panel: explains the compress item")
+    static let hoverHint = string("menu.panel.help.hover", defaultValue: "Point at anything to see what it does.", comment: "Menu bar panel: hint shown when nothing is hovered")
+  }
+
   enum MenuPanel {
     static let captureArea = string(
       "menu.panel.capture-area",
