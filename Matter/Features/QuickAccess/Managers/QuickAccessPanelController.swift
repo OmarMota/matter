@@ -31,6 +31,10 @@ final class QuickAccessPanelController {
   }
 
   private var panel: QuickAccessPanel?
+  /// Panels on their way out, kept alive until any frame animation on them
+  /// has surely ended: releasing a window mid-animation crashed AppKit
+  /// (over-release in _NSWindowTransformAnimation's dealloc).
+  private var retiring: [QuickAccessPanel] = []
   var window: NSWindow? { panel }
   private var position: QuickAccessPosition = .bottomRight
   private let padding: CGFloat = 20
@@ -74,6 +78,10 @@ final class QuickAccessPanelController {
 
     let panel = QuickAccessPanel(contentRect: targetFrame)
     let hostingView = NSHostingView(rootView: content)
+    // The controller sizes the panel; a hosting view that also drives the
+    // window size fights the slide animation and can loop AppKit's
+    // update-constraints pass until it aborts.
+    hostingView.sizingOptions = []
     hostingView.frame = NSRect(origin: .zero, size: size)
     panel.contentView = hostingView
     panel.updatePassthroughRegion(itemCount: visibleItemCount, scale: overlayScale)
@@ -171,6 +179,7 @@ final class QuickAccessPanelController {
   func updateContent<Content: View>(_ content: Content) {
     guard let panel = panel else { return }
     let hostingView = NSHostingView(rootView: content)
+    hostingView.sizingOptions = []
     hostingView.frame = panel.contentView?.bounds ?? .zero
     panel.contentView = hostingView
     panel.updatePassthroughRegion(itemCount: visibleItemCount, scale: overlayScale)
@@ -229,7 +238,7 @@ final class QuickAccessPanelController {
           panel.animator().alphaValue = 0
         },
         completion: { [weak self] in
-          panel.close()
+          self?.retire(panel)
           if self?.panel === panel { self?.panel = nil }
         }
       )
@@ -252,10 +261,21 @@ final class QuickAccessPanelController {
           panel.animator().alphaValue = 0.5
         },
         completion: { [weak self] in
-          panel.close()
+          self?.retire(panel)
           if self?.panel === panel { self?.panel = nil }
         }
       )
+    }
+  }
+
+  /// Takes a panel off screen now and closes it a second later, once any
+  /// frame or alpha animation still running on it is over.
+  private func retire(_ panel: QuickAccessPanel) {
+    panel.orderOut(nil)
+    retiring.append(panel)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+      panel.close()
+      self?.retiring.removeAll { $0 === panel }
     }
   }
 
@@ -342,7 +362,7 @@ final class QuickAccessPanelController {
     transitionToken &+= 1  // invalidate pending animation completion + watchdog
     activeTransition = nil
     if let panel {
-      panel.close()
+      retire(panel)
       self.panel = nil
     }
     DiagnosticLogger.shared.log(

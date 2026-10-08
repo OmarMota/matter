@@ -305,7 +305,11 @@ final class AppToastManager {
       newPanel.hidesOnDeactivate = false
       newPanel.ignoresMouseEvents = true
       newPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-      newPanel.contentView = NSHostingView(rootView: AppToastView(viewModel: viewModel))
+      // The manager sizes the panel (and animates it); the hosting view must
+      // not drive the window size too, or AppKit loops its constraint pass.
+      let host = NSHostingView(rootView: AppToastView(viewModel: viewModel))
+      host.sizingOptions = []
+      newPanel.contentView = host
       newPanel.alphaValue = 0
       newPanel.orderFrontRegardless()
       panel = newPanel

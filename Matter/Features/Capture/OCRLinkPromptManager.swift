@@ -60,6 +60,7 @@ final class OCRLinkPromptManager {
     )
 
     let hostingView = NSHostingView(rootView: content)
+    hostingView.sizingOptions = []  // sized here, not by SwiftUI (see DictationHUD)
     let fittingSize = hostingView.fittingSize
     let size = CGSize(width: Self.panelWidth, height: max(52, fittingSize.height))
 

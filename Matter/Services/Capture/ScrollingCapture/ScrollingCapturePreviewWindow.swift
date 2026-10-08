@@ -35,7 +35,11 @@ final class ScrollingCapturePreviewWindow: NSPanel {
     ignoresMouseEvents = true
     collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
     appearance = ThemeManager.shared.nsAppearance
-    contentView = NSHostingView(rootView: ScrollingCapturePreviewView(model: model))
+    // Sized (and animated) by this window; see DictationHUD for the loop
+    // a self-sizing hosting view caused.
+    let host = NSHostingView(rootView: ScrollingCapturePreviewView(model: model))
+    host.sizingOptions = []
+    contentView = host
     modelObservation = model.objectWillChange.sink { [weak self] _ in
       DispatchQueue.main.async {
         self?.updateLayout()
