@@ -99,6 +99,8 @@ final class DictationHUDModel: ObservableObject {
   var onStartNotes: (() -> Void)?
   var onUndoCancel: () -> Void = {}
   var onClose: () -> Void = {}
+  /// The no-field card's Paste: into whatever field has focus now.
+  var onPasteTranscript: (String) -> Void = { _ in }
   var onDrag: (_ ended: Bool) -> Void = { _ in }
 
   var form: Form { Self.form(for: phase, expanded: expanded) }
@@ -699,7 +701,7 @@ struct DictationHUDView: View {
     case .meetingSuggestion:
       suggestionLabel(title)
     case .transcript(let text):
-      TranscriptCard(text: text, onClose: model.onClose)
+      TranscriptCard(text: text, onClose: model.onClose, onPaste: model.onPasteTranscript)
     case .message:
       Text(title).font(Voice.sans(12.5)).fixedSize().labelBox()
     default:
@@ -893,16 +895,19 @@ private struct ElapsedTime: View {
   }
 }
 
-/// The text of a dictation that had nowhere to go: read it, copy it.
+/// The text of a dictation that had nowhere to go: read it, copy it, or
+/// click into a field and Paste — the card never takes the focus, so the
+/// field you clicked keeps it.
 private struct TranscriptCard: View {
   let text: String
   let onClose: () -> Void
+  let onPaste: (String) -> Void
   @State private var copied = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       HStack(spacing: 10) {
-        Text("Select a text field first, then dictate")
+        Text("Click into a text field, then Paste")
           .font(Voice.sans(12, weight: .regular))
           .foregroundStyle(Voice.ink(0.5))
         Spacer()
@@ -924,7 +929,7 @@ private struct TranscriptCard: View {
       }
       .frame(maxHeight: 180)
       .fixedSize(horizontal: false, vertical: true)
-      HStack {
+      HStack(spacing: 8) {
         Spacer()
         Button {
           NSPasteboard.general.clearContents()
@@ -933,12 +938,22 @@ private struct TranscriptCard: View {
         } label: {
           Text(copied ? "Copied" : "Copy")
             .font(Voice.sans(13))
-            .foregroundStyle(copied ? Voice.chalk : Color.black)
+            .foregroundStyle(Voice.chalk)
             .padding(.horizontal, 16)
             .frame(height: 30)
-            .background(Rectangle().fill(copied ? Voice.ink(0.15) : Voice.chalk))
+            .overlay(Rectangle().strokeBorder(Voice.ink(0.2), lineWidth: 1))
         }
         .buttonStyle(.plain)
+        Button { onPaste(text) } label: {
+          Text("Paste")
+            .font(Voice.sans(13))
+            .foregroundStyle(Color.black)
+            .padding(.horizontal, 16)
+            .frame(height: 30)
+            .background(Rectangle().fill(Voice.chalk))
+        }
+        .buttonStyle(.plain)
+        .help("Paste into the field you clicked")
       }
     }
     .padding(16)

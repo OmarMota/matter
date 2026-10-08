@@ -96,6 +96,15 @@ final class DictationController {
     hotkeys.onCancel = { [weak self] byUser in self?.cancel(byUser: byUser) }
     hud.model.onStartHandsFree = { [weak self] in self?.beginHandsFree() }
     hud.model.onUndoCancel = { [weak self] in self?.undoCancel() }
+    hud.model.onPasteTranscript = { [weak self] text in
+      Task {
+        if await DictationInserter.pasteNow(text) {
+          self?.hud.show(.done(inserted: true), autoHideAfter: 1.2)
+        } else {
+          self?.hud.show(.message("Click into a text field first"), autoHideAfter: 1.6)
+        }
+      }
+    }
     // The widget's record button: meeting notes, as from the call prompt.
     hud.model.onStartNotes = { NotetakerController.shared.start() }
     hud.model.onStop = { [weak self] in

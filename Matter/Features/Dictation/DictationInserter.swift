@@ -7,7 +7,8 @@
 //  you had copied before (a link, an image) goes back on the clipboard, so
 //  dictating never costs you your copy (the dictation stays in ⌥⌘V history).
 //  Only when there is no field, or you moved to another app meanwhile, is
-//  nothing pasted: the text stays on the clipboard and the widget shows it.
+//  nothing pasted: the text stays on the clipboard and the widget shows it,
+//  with Paste to drop it into whatever field you click next.
 //  Many web and Electron fields don't report their contents promptly, so an
 //  unconfirmed paste counts as done; it never brings up the "no field" card.
 //  Needs Accessibility (already used for capture shortcuts).
@@ -35,7 +36,7 @@ enum DictationInserter {
     let front = NSWorkspace.shared.frontmostApplication
     let appName = front?.localizedName
     if let startedIn, front?.processIdentifier != startedIn { return Result(inserted: false, appName: appName) }
-    guard let element = focusedTextElement() else { return Result(inserted: false, appName: appName) }
+    guard let element = await focusedTextElement() else { return Result(inserted: false, appName: appName) }
     let before = fingerprint(of: element)
     postPaste()
 
@@ -52,6 +53,20 @@ enum DictationInserter {
     // Put back what was there, unless you copied something new meanwhile.
     if pasteboard.changeCount == ours { previous.restore(to: pasteboard) }
     return Result(inserted: true, appName: appName)
+  }
+
+  /// Paste on request (the card's Paste button): into the field focused
+  /// now, whatever the app. In Matter itself only into a real text field,
+  /// since a stray ⌘V there imports into the Base.
+  @discardableResult
+  static func pasteNow(_ text: String) async -> Bool {
+    let isMatter = NSWorkspace.shared.frontmostApplication?.processIdentifier == ProcessInfo.processInfo.processIdentifier
+    if isMatter, await focusedTextElement() == nil { return false }
+    let pasteboard = NSPasteboard.general
+    pasteboard.clearContents()
+    pasteboard.setString(text, forType: .string)
+    postPaste()
+    return true
   }
 
   /// The focused element's text length and caret: changes when a paste lands.
@@ -78,15 +93,31 @@ enum DictationInserter {
   }
 
 
-  private static func focusedTextElement() -> AXUIElement? {
+  private static func focusedTextElement() async -> AXUIElement? {
     guard AXIsProcessTrusted() else { return nil }
-    let system = AXUIElementCreateSystemWide()
+    if let element = focusedElement() { return textElement(element) }
+    // Electron apps (Slack, VS Code, Notion…) and Chromium only build their
+    // accessibility tree once asked to; ask the app in front, then look again.
+    guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
+    let appElement = AXUIElementCreateApplication(app.processIdentifier)
+    AXUIElementSetAttributeValue(appElement, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+    AXUIElementSetAttributeValue(appElement, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+    for _ in 0..<4 {
+      try? await Task.sleep(for: .milliseconds(60))
+      if let element = focusedElement() ?? focusedElement(in: appElement) { return textElement(element) }
+    }
+    return nil
+  }
+
+  private static func focusedElement(in container: AXUIElement = AXUIElementCreateSystemWide()) -> AXUIElement? {
     var focused: CFTypeRef?
-    guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
+    guard AXUIElementCopyAttributeValue(container, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
           let focused, CFGetTypeID(focused) == AXUIElementGetTypeID()
     else { return nil }
-    let element = focused as! AXUIElement
+    return (focused as! AXUIElement)
+  }
 
+  private static func textElement(_ element: AXUIElement) -> AXUIElement? {
     var roleValue: CFTypeRef?
     AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &roleValue)
     let role = roleValue as? String ?? ""
