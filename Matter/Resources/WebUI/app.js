@@ -784,6 +784,35 @@ function voiceInsightsHTML(d, stats) {
     </div>`;
 }
 
+// The coach: what to work on, written by the local model with the profile.
+function voiceCoachHTML(c, d) {
+  if (!c) return `<div class="dict-card voice-coach"><div class="eyebrow">Coach</div>
+      <div class="voice-coach-message">No feedback yet.</div>
+      <div class="voice-hero-text">Rewrite the profile and the local model also reads how you speak — dictations and your turns in meetings — and tells you what to work on.</div></div>`;
+  const strengths = c.strengths?.length ? `<div class="voice-coach-strengths"><span class="eyebrow">What works</span>${c.strengths.map(t => `<span>${escapeHTML(t)}</span>`).join("")}</div>` : "";
+  const improve = (c.improve || []).map((x, i) => `<li><span class="voice-coach-n">${i + 1}</span><div>
+      ${x.area ? `<div class="eyebrow">${escapeHTML(x.area)}</div>` : ""}
+      <div class="voice-coach-obs">${escapeHTML(x.observation)}</div>
+      ${x.tip ? `<div class="voice-coach-tip"><span>Try</span>${escapeHTML(x.tip)}</div>` : ""}</div></li>`).join("");
+  return `<div class="dict-card voice-coach"><div class="eyebrow">Coach</div>
+      <div class="voice-coach-message">${escapeHTML(c.message)}</div>
+      ${improve ? `<div class="eyebrow voice-coach-head">To work on</div><ol class="voice-coach-list">${improve}</ol>` : ""}
+      ${strengths}</div>`;
+}
+
+// Counted on what Whisper heard, before any polish.
+function voiceSpeakingHTML(m) {
+  if (!m || !m.words) return `<div class="voice-stack"></div>`;
+  const list = (items) => items.map(x => `${escapeHTML(x.word)} ×${x.count}`).join(" · ");
+  const per100 = m.words ? (m.fillers / m.words * 100) : 0;
+  const fact = (value, label, note) => `<div class="dict-card voice-fact"><div class="voice-fact-value">${value}</div><div class="eyebrow">${label}</div>${note ? `<div class="voice-fact-note">${note}</div>` : ""}</div>`;
+  return `<div class="voice-stack">
+      ${fact(m.swears.toLocaleString(), "Swear words", m.swears ? list(m.topSwears) : "Clean so far")}
+      ${fact(`${per100.toFixed(1)}<small> / 100 words</small>`, "Filler words", m.topFillers.length ? list(m.topFillers) : "")}
+      ${fact(`${Math.round(m.sentenceWords)}<small> words</small>`, "Average sentence", `${Math.round(m.longSentences * 100)}% over 30 words · ${m.repeats} repeated words`)}
+    </div>`;
+}
+
 function voiceProfileHTML(d, stats) {
   const p = d.profile;
   const total = d.totalWords || 0;
@@ -803,6 +832,7 @@ function voiceProfileHTML(d, stats) {
   }
   return head + `<div class="dict-card voice-hero"><div class="voice-hero-name">${escapeHTML(p.name)}</div><div class="eyebrow">Voice profile</div>
       <div class="voice-hero-text">${escapeHTML(p.summary)}</div></div>
+    <div class="voice-grid voice-grid--coach">${voiceCoachHTML(p.coach, d)}${voiceSpeakingHTML(d.speaking)}</div>
     <div class="voice-grid voice-grid--2">
       <div class="voice-stack">
         <div class="dict-card voice-fact"><div class="voice-fact-value">${p.catchphrase ? `“${escapeHTML(p.catchphrase.replace(/^["“]|["”]$/g, ""))}”` : "—"}</div><div class="eyebrow">Catchphrase</div></div>

@@ -228,6 +228,7 @@ struct DictationStatusDTO: Encodable {
     var peak: String
     var peakNote: String
     var createdAt: String
+    var coach: DictationCoach?
   }
 
   var enabled: Bool
@@ -246,6 +247,8 @@ struct DictationStatusDTO: Encodable {
   var entries: [Entry]
   var totalWords: Int
   var profile: Profile?
+  /// Measured on the raw dictations and your meeting turns, live.
+  var speaking: SpeakingMetrics
   var profileGenerating: Bool
   var profileError: String?
   var wordsUntilProfileUpdate: Int
@@ -299,8 +302,11 @@ struct DictationStatusDTO: Encodable {
     let voice = controller.voiceProfile
     profile = voice.profile.map {
       Profile(name: $0.name, summary: $0.summary, catchphrase: $0.catchphrase, peak: $0.peak,
-              peakNote: $0.peakNote, createdAt: iso.string(from: $0.createdAt))
+              peakNote: $0.peakNote, createdAt: iso.string(from: $0.createdAt), coach: $0.coach)
     }
+    speaking = SpeakingMetrics.measure(
+      controller.history.entries.prefix(300).map(\.raw) + DictationVoiceProfileStore.meetingTurns()
+    )
     profileGenerating = voice.isGenerating
     profileError = voice.lastError
     wordsUntilProfileUpdate = voice.wordsUntilNextUpdate(totalWords: totalWords)
