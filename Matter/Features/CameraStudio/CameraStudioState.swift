@@ -22,7 +22,7 @@ final class CameraStudioState: ObservableObject {
   }
 
   enum BackgroundMode: String, CaseIterable, Identifiable {
-    case none, blur, color, image
+    case none, blur, color, image, video
     var id: String { rawValue }
     var label: String {
       switch self {
@@ -30,6 +30,7 @@ final class CameraStudioState: ObservableObject {
       case .blur: "Blur"
       case .color: "Color"
       case .image: "Image"
+      case .video: "Video"
       }
     }
   }
@@ -52,10 +53,29 @@ final class CameraStudioState: ObservableObject {
   @Published private(set) var microphones: [RecordingMicrophoneDevice] = []
   @Published var cameraID: String { didSet { defaults.set(cameraID, forKey: Keys.camera); restartCapture() } }
   @Published var microphoneID: String { didSet { defaults.set(microphoneID, forKey: Keys.microphone); restartCapture() } }
-  @Published var backgroundMode: BackgroundMode { didSet { defaults.set(backgroundMode.rawValue, forKey: Keys.background); applyBackground() } }
-  @Published var backgroundColor: NSColor = .init(red: 0.06, green: 0.06, blue: 0.07, alpha: 1) { didSet { applyBackground() } }
+  @Published var backgroundMode: BackgroundMode {
+    didSet {
+      defaults.set(backgroundMode.rawValue, forKey: Keys.background)
+      // Behind a green screen there is no room to blur: blur means the AI cutout.
+      if backgroundMode == .blur, cutout == .screen { cutout = .person }
+      applyBackground()
+    }
+  }
+  /// sRGB hex, "#RRGGBB".
+  @Published var backgroundHex: String { didSet { defaults.set(backgroundHex, forKey: Keys.color); applyBackground() } }
+  /// The last colors used, newest first.
+  @Published private(set) var recentColors: [String]
+  /// Gaussian sigma at 1080 px.
+  @Published var blurAmount: Double { didSet { defaults.set(blurAmount, forKey: Keys.blur); applyBackground() } }
   @Published private(set) var backgroundImageURL: URL?
-  @Published var cutout: Cutout { didSet { defaults.set(cutout.rawValue, forKey: Keys.cutout); applyChromaKey() } }
+  @Published private(set) var backgroundVideoURL: URL?
+  @Published var cutout: Cutout {
+    didSet {
+      defaults.set(cutout.rawValue, forKey: Keys.cutout)
+      if cutout == .screen, backgroundMode == .blur { backgroundMode = .color }
+      applyChromaKey()
+    }
+  }
   @Published var chromaKey: CameraStudioChromaKey { didSet { saveChromaKey(); applyChromaKey() } }
   /// The next click on the preview picks the screen color.
   @Published var isPickingKeyColor = false
@@ -63,6 +83,19 @@ final class CameraStudioState: ObservableObject {
 
   @Published var prompterSpeed: Double { didSet { defaults.set(prompterSpeed, forKey: Keys.speed) } }
   @Published var prompterFontSize: Double { didSet { defaults.set(prompterFontSize, forKey: Keys.fontSize) } }
+  /// How many lines the teleprompter shows: its height follows.
+  @Published var prompterLines: Double { didSet { defaults.set(prompterLines, forKey: Keys.lines) } }
+  @Published var isPrompterVisible: Bool { didSet { defaults.set(isPrompterVisible, forKey: Keys.prompterVisible) } }
+
+  /// The teleprompter's height for a number of lines at a text size: the
+  /// header, the lines (font plus its 0.35 line spacing), the bottom fade.
+  static func prompterHeight(lines: Double, fontSize: Double) -> CGFloat {
+    CGFloat(36 + lines * fontSize * 1.55 + 28)
+  }
+
+  static func prompterLines(height: CGFloat, fontSize: Double) -> Double {
+    max(1, (Double(height) - 64) / (fontSize * 1.55))
+  }
   @Published var prompterOffset: CGFloat = 0
   @Published var prompterPaused = false
 
@@ -96,6 +129,11 @@ final class CameraStudioState: ObservableObject {
     static let project = "cameraStudio.lastProject"
     static let cutout = "cameraStudio.cutout"
     static let chromaKey = "cameraStudio.chromaKey"
+    static let color = "cameraStudio.color"
+    static let recentColors = "cameraStudio.recentColors"
+    static let blur = "cameraStudio.blur"
+    static let lines = "cameraStudio.prompterLines"
+    static let prompterVisible = "cameraStudio.prompterVisible"
   }
 
   init() {
@@ -107,7 +145,13 @@ final class CameraStudioState: ObservableObject {
     chromaKey = Self.loadChromaKey(defaults)
     prompterSpeed = defaults.object(forKey: Keys.speed) as? Double ?? 40
     prompterFontSize = defaults.object(forKey: Keys.fontSize) as? Double ?? 30
+    prompterLines = defaults.object(forKey: Keys.lines) as? Double ?? 4
+    isPrompterVisible = defaults.object(forKey: Keys.prompterVisible) as? Bool ?? true
+    backgroundHex = defaults.string(forKey: Keys.color) ?? "#0F0F12"
+    recentColors = defaults.stringArray(forKey: Keys.recentColors) ?? []
+    blurAmount = defaults.object(forKey: Keys.blur) as? Double ?? 28
     if FileManager.default.fileExists(atPath: Self.backgroundImageFile.path) { backgroundImageURL = Self.backgroundImageFile }
+    backgroundVideoURL = Self.existingBackgroundVideo()
 
     capture.onLevel = { [weak self] value, clipping in
       Task { @MainActor in self?.receiveLevel(value, clipping: clipping) }
@@ -194,6 +238,45 @@ final class CameraStudioState: ObservableObject {
     return support.appendingPathComponent("Matter/CameraStudio/background", isDirectory: false)
   }
 
+  private static var backgroundVideoFolder: URL {
+    let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    return support.appendingPathComponent("Matter/CameraStudio/BackgroundVideo", isDirectory: true)
+  }
+
+  private static func existingBackgroundVideo() -> URL? {
+    (try? FileManager.default.contentsOfDirectory(at: backgroundVideoFolder, includingPropertiesForKeys: nil))?.first
+  }
+
+  /// A looping, silent video behind you; copied into Matter's folder like
+  /// the image, keeping its extension so AVFoundation knows the type.
+  func chooseBackgroundVideo() {
+    let panel = NSOpenPanel()
+    panel.allowedContentTypes = [.movie]
+    panel.message = "Choose a background video — it loops, without sound"
+    guard panel.runModal() == .OK, let url = panel.url else { return }
+    let folder = Self.backgroundVideoFolder
+    let target = folder.appendingPathComponent("background.\(url.pathExtension.isEmpty ? "mov" : url.pathExtension)")
+    try? FileManager.default.removeItem(at: folder)
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    do {
+      try FileManager.default.copyItem(at: url, to: target)
+      backgroundVideoURL = target
+      backgroundMode = .video
+      applyBackground()
+    } catch {
+      errorMessage = "Couldn't use that video: \(error.localizedDescription)"
+    }
+  }
+
+  /// A color picked and kept: it goes first in the recent ones.
+  func commitColor(_ hex: String) {
+    guard let normalized = CameraStudioColor.normalize(hex) else { return }
+    backgroundHex = normalized
+    if backgroundMode != .color { backgroundMode = .color }
+    recentColors = Array(([normalized] + recentColors.filter { $0 != normalized }).prefix(8))
+    defaults.set(recentColors, forKey: Keys.recentColors)
+  }
+
   /// Copies the picked image into Matter's support folder so it stays
   /// available after the sandbox permission for the original ends.
   func chooseBackgroundImage() {
@@ -255,12 +338,14 @@ final class CameraStudioState: ObservableObject {
   private func applyBackground() {
     switch backgroundMode {
     case .none: capture.setBackground(.none)
-    case .blur: capture.setBackground(.blur)
+    case .blur: capture.setBackground(.blur(sigma: blurAmount))
     case .color:
-      let c = backgroundColor.usingColorSpace(.sRGB) ?? backgroundColor
-      capture.setBackground(.color(red: c.redComponent, green: c.greenComponent, blue: c.blueComponent))
+      let c = CameraStudioColor.rgb(backgroundHex) ?? (0.06, 0.06, 0.07)
+      capture.setBackground(.color(red: c.0, green: c.1, blue: c.2))
     case .image:
       capture.setBackground(backgroundImageURL.map { .image($0) } ?? .none)
+    case .video:
+      capture.setBackground(backgroundVideoURL.map { .video($0) } ?? .none)
     }
   }
 

@@ -15,9 +15,55 @@ import Vision
 
 nonisolated enum CameraStudioBackground: Equatable, Sendable {
   case none
-  case blur
+  /// Gaussian sigma at the 1080-px take.
+  case blur(sigma: Double)
   case color(red: Double, green: Double, blue: Double)
   case image(URL)
+  /// Plays on a loop, without sound, behind you.
+  case video(URL)
+}
+
+/// A looping, muted video read frame by frame for the background.
+nonisolated final class CameraStudioVideoBackground: @unchecked Sendable {
+  private let player: AVPlayer
+  private let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [
+    kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+  ])
+  private var observer: NSObjectProtocol?
+  private let lock = NSLock()
+  private var latest: CIImage?
+
+  init(url: URL) {
+    let item = AVPlayerItem(url: url)
+    item.add(output)
+    player = AVPlayer(playerItem: item)
+    player.isMuted = true
+    player.actionAtItemEnd = .none
+    observer = NotificationCenter.default.addObserver(
+      forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main
+    ) { [player] _ in
+      player.seek(to: .zero)
+      player.play()
+    }
+    player.play()
+  }
+
+  deinit {
+    if let observer { NotificationCenter.default.removeObserver(observer) }
+    player.pause()
+  }
+
+  /// The frame showing now, or the last one while none is new.
+  func currentFrame() -> CIImage? {
+    let time = output.itemTime(forHostTime: CACurrentMediaTime())
+    if output.hasNewPixelBuffer(forItemTime: time),
+       let buffer = output.copyPixelBuffer(forItemTime: time, itemTimeForDisplay: nil) {
+      let image = CIImage(cvPixelBuffer: buffer)
+      lock.withLock { latest = image }
+      return image
+    }
+    return lock.withLock { latest }
+  }
 }
 
 nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
@@ -56,6 +102,7 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
   private var format: CameraStudioFormat = .portrait
   private var background: CameraStudioBackground = .none
   private var backgroundImage: CIImage?
+  private var backgroundVideo: CameraStudioVideoBackground?
   /// Green screen cube; nil cuts the person out with Vision instead.
   private var chromaCube: Data?
   /// The last cropped frame, before any background work, for picking the
@@ -158,9 +205,17 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
       image = CIImage(contentsOf: url, options: [.applyOrientationProperty: true])
       if image == nil { resolved = .none }
     }
+    let current = lock.withLock { self.background }
+    var video = lock.withLock { backgroundVideo }
+    if case .video(let url) = background {
+      if current != background || video == nil { video = CameraStudioVideoBackground(url: url) }
+    } else {
+      video = nil
+    }
     lock.withLock {
       self.background = resolved
       self.backgroundImage = image
+      self.backgroundVideo = video
     }
     videoQueue.async { [self] in smoothedMask = nil }
   }
@@ -347,24 +402,24 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
     switch background {
     case .none:
       return framed
-    case .blur:
-      fill = framed.clampedToExtent().applyingGaussianBlur(sigma: 28).cropped(to: framed.extent)
+    case .blur(let sigma):
+      fill = framed.clampedToExtent().applyingGaussianBlur(sigma: sigma).cropped(to: framed.extent)
     case .color(let r, let g, let b):
       fill = CIImage(color: CIColor(red: r, green: g, blue: b)).cropped(to: framed.extent)
     case .image:
       guard let backgroundImage else { return framed }
-      let s = max(framed.extent.width / backgroundImage.extent.width, framed.extent.height / backgroundImage.extent.height)
-      let scaled = backgroundImage.transformed(by: CGAffineTransform(scaleX: s, y: s))
-      fill = scaled.transformed(by: CGAffineTransform(
-        translationX: (framed.extent.width - scaled.extent.width) / 2 - scaled.extent.minX,
-        y: (framed.extent.height - scaled.extent.height) / 2 - scaled.extent.minY
-      )).cropped(to: framed.extent)
+      fill = Self.aspectFill(backgroundImage, in: framed.extent)
+    case .video:
+      guard let frame = lock.withLock({ backgroundVideo })?.currentFrame() else { return framed }
+      fill = Self.aspectFill(frame, in: framed.extent)
     }
 
     if let chromaCube {
       // Blur would only smear the screen itself; behind a keyed screen it
-      // falls back to black.
-      let behind = background == .blur ? CIImage(color: .black).cropped(to: framed.extent) : fill
+      // falls back to black (the state switches to the AI cutout for blur).
+      var isBlur = false
+      if case .blur = background { isBlur = true }
+      let behind = isBlur ? CIImage(color: .black).cropped(to: framed.extent) : fill
       return CameraStudioChromaKey.apply(cube: chromaCube, to: framed).composited(over: behind)
     }
 
@@ -374,6 +429,16 @@ nonisolated final class CameraStudioCapture: NSObject, @unchecked Sendable,
     blend.backgroundImage = fill
     blend.maskImage = maskImage
     return blend.outputImage ?? framed
+  }
+
+  /// `image` scaled to cover `extent`, centered, cropped to it.
+  private static func aspectFill(_ image: CIImage, in extent: CGRect) -> CIImage {
+    let s = max(extent.width / image.extent.width, extent.height / image.extent.height)
+    let scaled = image.transformed(by: CGAffineTransform(scaleX: s, y: s))
+    return scaled.transformed(by: CGAffineTransform(
+      translationX: (extent.width - scaled.extent.width) / 2 - scaled.extent.minX,
+      y: (extent.height - scaled.extent.height) / 2 - scaled.extent.minY
+    )).cropped(to: extent)
   }
 
   /// The person matte at full frame size.

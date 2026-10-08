@@ -2,8 +2,8 @@
 //  CameraStudioView.swift
 //  Matter
 //
-//  Camera Studio chrome in Umbra. Top bar: project, format, camera, mic,
-//  background, Record. Left: the preview, already cropped and with the
+//  Camera Studio chrome in Umbra. Top bar: project, format, background and
+//  teleprompter on the left; camera, mic and Record on the right. Left: the preview, already cropped and with the
 //  background, i.e. exactly the take. Right: the copy as sections, each with
 //  its takes.
 //
@@ -51,6 +51,8 @@ struct CameraStudioView: View {
     HStack(spacing: 8) {
       projectMenu
       formatPicker
+      backgroundButton
+      prompterButton
       Spacer(minLength: 8)
       deviceMenu(
         title: state.cameras.first { $0.id == state.cameraID }?.displayName ?? "Camera",
@@ -70,7 +72,6 @@ struct CameraStudioView: View {
         MicWaveform(levels: state.levelHistory, color: state.micStatus == .clipping ? .red : Umbra.accent)
       }
       .help(micHelp)
-      backgroundPicker
       recordButton
     }
     .padding(.horizontal, 12)
@@ -178,47 +179,51 @@ struct CameraStudioView: View {
     .disabled(state.isBusy)
   }
 
-  private var backgroundPicker: some View {
-    HStack(spacing: 4) {
-      Menu {
-        ForEach(CameraStudioState.BackgroundMode.allCases) { mode in
-          Button {
-            if mode == .image && state.backgroundImageURL == nil {
-              state.chooseBackgroundImage()
-            } else {
-              state.backgroundMode = mode
-            }
-          } label: {
-            if mode == state.backgroundMode { Label(mode.label, systemImage: "checkmark") } else { Text(mode.label) }
-          }
+  @State private var showsBackground = false
+
+  /// Background and cutout live in a popover: modes, blur amount, the color
+  /// picker, image or video.
+  private var backgroundButton: some View {
+    Button { showsBackground.toggle() } label: {
+      HStack(spacing: 6) {
+        if state.backgroundMode == .color {
+          Circle().fill(CameraStudioColor.color(state.backgroundHex)).frame(width: 12, height: 12)
+            .overlay(Circle().strokeBorder(Umbra.control))
+        } else {
+          Image(systemName: "person.crop.rectangle").font(.system(size: 11)).foregroundStyle(Umbra.ink40)
         }
-        Divider()
-        Button("Choose Image…") { state.chooseBackgroundImage() }
-        Divider()
-        Section("Cut Out With") {
-          ForEach(CameraStudioState.Cutout.allCases) { cutout in
-            Button {
-              state.cutout = cutout
-            } label: {
-              if cutout == state.cutout { Label(cutout.label, systemImage: "checkmark") } else { Text(cutout.label) }
-            }
-          }
-        }
-      } label: {
-        pillLabel(symbol: "person.crop.rectangle", text: "Background: \(state.backgroundMode.label)")
+        Text("Background: \(state.backgroundMode.label)").font(.system(size: 12.5)).foregroundStyle(Umbra.ink).lineLimit(1)
       }
-      .menuStyle(.borderlessButton)
-      .menuIndicator(.hidden)
-      .fixedSize()
-      if state.backgroundMode == .color {
-        ColorPicker("", selection: Binding(
-          get: { Color(nsColor: state.backgroundColor) },
-          set: { state.backgroundColor = NSColor($0) }
-        ), supportsOpacity: false)
-        .labelsHidden()
-        .frame(width: 30)
-      }
+      .padding(.horizontal, 12)
+      .frame(height: 30)
+      .background(Capsule().fill(Umbra.glass))
+      .overlay(Capsule().strokeBorder(showsBackground ? Umbra.ink40 : Umbra.control))
+      .contentShape(Capsule())
     }
+    .buttonStyle(.plain)
+    .fixedSize()
+    .popover(isPresented: $showsBackground, arrowEdge: .bottom) {
+      CameraStudioBackgroundPanel(state: state)
+    }
+  }
+
+  /// Shows or hides the floating teleprompter.
+  private var prompterButton: some View {
+    Button { state.isPrompterVisible.toggle() } label: {
+      HStack(spacing: 6) {
+        Image(systemName: "text.alignleft").font(.system(size: 11))
+          .foregroundStyle(state.isPrompterVisible ? Umbra.accent : Umbra.ink40)
+        Text("Teleprompter").font(.system(size: 12.5)).foregroundStyle(Umbra.ink).lineLimit(1)
+      }
+      .padding(.horizontal, 12)
+      .frame(height: 30)
+      .background(Capsule().fill(Umbra.glass))
+      .overlay(Capsule().strokeBorder(state.isPrompterVisible ? Umbra.accent.opacity(0.6) : Umbra.control))
+      .contentShape(Capsule())
+    }
+    .buttonStyle(.plain)
+    .fixedSize()
+    .help(state.isPrompterVisible ? "Hide the teleprompter" : "Show the teleprompter")
   }
 
   private var recordButton: some View {
@@ -409,6 +414,7 @@ struct CameraStudioView: View {
       }
       sliderRow("Speed", value: $state.prompterSpeed, range: 10...140)
       sliderRow("Size", value: $state.prompterFontSize, range: 18...56)
+      sliderRow("Lines", value: $state.prompterLines, range: 2...12)
       Toggle("Mirror the preview", isOn: $state.mirrorPreview)
         .toggleStyle(.checkbox).font(.system(size: 11.5)).foregroundStyle(Umbra.ink60)
     }

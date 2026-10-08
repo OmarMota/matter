@@ -9,6 +9,7 @@
 //
 
 import AppKit
+import Combine
 import SwiftUI
 
 @MainActor
@@ -17,6 +18,7 @@ final class CameraStudioWindowController: NSWindowController, NSWindowDelegate {
 
   private let state = CameraStudioState()
   private var prompter: NSPanel?
+  private var observers: Set<AnyCancellable> = []
 
   private init() {
     let window = NSWindow(
@@ -35,6 +37,15 @@ final class CameraStudioWindowController: NSWindowController, NSWindowDelegate {
     super.init(window: window)
     window.delegate = self
     window.contentView = NSHostingView(rootView: CameraStudioView(state: state))
+
+    // The top bar's Teleprompter button, and Lines/Size setting its height.
+    state.$isPrompterVisible.removeDuplicates().dropFirst().sink { [weak self] visible in
+      guard let self, self.window?.isVisible == true else { return }
+      if visible { self.showPrompter() } else { self.prompter?.orderOut(nil) }
+    }.store(in: &observers)
+    Publishers.CombineLatest(state.$prompterLines, state.$prompterFontSize).sink { [weak self] lines, size in
+      self?.fitPrompter(lines: lines, fontSize: size)
+    }.store(in: &observers)
   }
 
   @available(*, unavailable)
@@ -47,7 +58,7 @@ final class CameraStudioWindowController: NSWindowController, NSWindowDelegate {
     window?.makeKeyAndOrderFront(nil)
     // Studio content is meant to be filmed: keep it in Matter's own recordings.
     if let window { CapturableAppWindows.register(CGWindowID(window.windowNumber)) }
-    showPrompter()
+    if state.isPrompterVisible { showPrompter() }
     Task { await state.activate() }
   }
 
@@ -83,9 +94,10 @@ final class CameraStudioWindowController: NSWindowController, NSWindowDelegate {
       panel.hasShadow = true
       panel.sharingType = .none
       panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-      panel.minSize = NSSize(width: 420, height: 140)
+      panel.minSize = NSSize(width: 360, height: 90)
+      panel.delegate = self
       panel.setFrameAutosaveName("MatterCameraStudioPrompter")
-      panel.contentView = NSHostingView(rootView: TeleprompterView(state: state))
+      panel.contentView = NSHostingView(rootView: TeleprompterView(state: state) { [weak self] in self?.prompter })
       if !panel.setFrameUsingName("MatterCameraStudioPrompter") {
         let screen = window?.screen ?? NSScreen.main
         if let visible = screen?.visibleFrame {
@@ -93,8 +105,26 @@ final class CameraStudioWindowController: NSWindowController, NSWindowDelegate {
         }
       }
       prompter = panel
+      fitPrompter(lines: state.prompterLines, fontSize: state.prompterFontSize)
     }
     prompter?.orderFrontRegardless()
+  }
+
+  /// Height from the number of lines, keeping the top edge where it is.
+  private func fitPrompter(lines: Double, fontSize: Double) {
+    guard let panel = prompter, !panel.inLiveResize else { return }
+    let height = CameraStudioState.prompterHeight(lines: lines, fontSize: fontSize)
+    var frame = panel.frame
+    guard abs(frame.height - height) > 1 else { return }
+    frame.origin.y = frame.maxY - height
+    frame.size.height = height
+    panel.setFrame(frame, display: true, animate: false)
+  }
+
+  /// Resizing the panel by hand sets the number of lines.
+  func windowDidResize(_ notification: Notification) {
+    guard let panel = prompter, notification.object as? NSPanel === panel, panel.inLiveResize else { return }
+    state.prompterLines = CameraStudioState.prompterLines(height: panel.frame.height, fontSize: state.prompterFontSize)
   }
 }
 
@@ -104,6 +134,8 @@ final class CameraStudioWindowController: NSWindowController, NSWindowDelegate {
 /// the way down. During the countdown it shows the number instead.
 private struct TeleprompterView: View {
   @ObservedObject var state: CameraStudioState
+  let panel: () -> NSWindow?
+  @State private var hovering = false
 
   var body: some View {
     GeometryReader { geometry in
@@ -139,6 +171,16 @@ private struct TeleprompterView: View {
 
         header
 
+        if hovering && !isRecording {
+          controls.frame(maxHeight: .infinity, alignment: .bottom)
+        }
+        ResizeGrip(window: panel) { height in
+          state.prompterLines = CameraStudioState.prompterLines(height: height, fontSize: state.prompterFontSize)
+        }
+        .frame(width: 22, height: 22)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        .opacity(hovering ? 1 : 0)
+
         if case .countdown(let n) = state.phase {
           Text("\(n)")
             .font(.system(size: 120, weight: .semibold))
@@ -149,7 +191,22 @@ private struct TeleprompterView: View {
       }
       .clipShape(RoundedRectangle(cornerRadius: 18))
       .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(isRecording ? Color.red.opacity(0.7) : Color.white.opacity(0.12)))
+      .onHover { hovering = $0 }
     }
+  }
+
+  /// Text size, lines and speed right on the prompter, while the pointer
+  /// is over it (never while recording).
+  private var controls: some View {
+    HStack(spacing: 6) {
+      MatterSlider(label: "Size", value: $state.prompterFontSize, range: 18...56, height: 26)
+      MatterSlider(label: "Lines", value: $state.prompterLines, range: 2...12, height: 26)
+      MatterSlider(label: "Speed", value: $state.prompterSpeed, range: 10...140, height: 26)
+    }
+    .padding(.horizontal, 12)
+    .padding(.trailing, 18)
+    .padding(.bottom, 8)
+    .background(LinearGradient(colors: [.black.opacity(0), .black.opacity(0.9)], startPoint: .top, endPoint: .bottom))
   }
 
   private var isRecording: Bool {
@@ -170,5 +227,67 @@ private struct TeleprompterView: View {
     .foregroundStyle(Color.white.opacity(0.45))
     .padding(.horizontal, 16)
     .padding(.top, 10)
+  }
+}
+
+/// A corner grip that resizes the borderless teleprompter panel, keeping its
+/// top-left corner in place; reports the new height when you let go.
+private struct ResizeGrip: NSViewRepresentable {
+  let window: () -> NSWindow?
+  let onEnd: (CGFloat) -> Void
+
+  func makeNSView(context: Context) -> GripView {
+    let view = GripView()
+    view.window_ = window
+    view.onEnd = onEnd
+    return view
+  }
+
+  func updateNSView(_ view: GripView, context: Context) {
+    view.window_ = window
+    view.onEnd = onEnd
+  }
+
+  final class GripView: NSView {
+    var window_: () -> NSWindow? = { nil }
+    var onEnd: (CGFloat) -> Void = { _ in }
+    private var start: (mouse: NSPoint, frame: NSRect)?
+
+    override func draw(_ dirtyRect: NSRect) {
+      NSColor.white.withAlphaComponent(0.45).setStroke()
+      for i in 0..<3 {
+        let path = NSBezierPath()
+        let inset = CGFloat(5 + i * 4)
+        path.move(to: NSPoint(x: bounds.maxX - inset, y: 4))
+        path.line(to: NSPoint(x: bounds.maxX - 4, y: inset))
+        path.lineWidth = 1.2
+        path.stroke()
+      }
+    }
+
+    override func resetCursorRects() {
+      addCursorRect(bounds, cursor: .crosshair)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+      guard let window = window_() else { return }
+      start = (NSEvent.mouseLocation, window.frame)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+      guard let window = window_(), let start else { return }
+      let now = NSEvent.mouseLocation
+      let width = max(window.minSize.width, start.frame.width + now.x - start.mouse.x)
+      let height = max(window.minSize.height, start.frame.height - (now.y - start.mouse.y))
+      window.setFrame(NSRect(x: start.frame.minX, y: start.frame.maxY - height, width: width, height: height), display: true)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+      guard let window = window_(), start != nil else { return }
+      start = nil
+      onEnd(window.frame.height)
+    }
+
+    override var mouseDownCanMoveWindow: Bool { false }
   }
 }
