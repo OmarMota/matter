@@ -12,6 +12,7 @@ import SwiftUI
 struct ZoomableVideoPlayerSection: View {
   @ObservedObject var state: VideoEditorState
   @ObservedObject private var playbackState: VideoEditorPlaybackState
+  @ObservedObject private var guides = VideoEditorGuideSettings.shared
 
   @State private var currentZoomLevel: CGFloat = 1.0
   @State private var currentZoomCenter: CGPoint = .init(x: 0.5, y: 0.5)
@@ -70,9 +71,9 @@ struct ZoomableVideoPlayerSection: View {
             .allowsHitTesting(false)
         }
 
-        if state.isGridVisible {
-          PictureThirds()
-            .allowsHitTesting(false)
+        // Preview only: the guides are never part of a render.
+        if guides.isVisible, !guides.layers.isEmpty {
+          VideoEditorSafeGuidesOverlay(layers: guides.layers)
         }
 
         // Custom size: the crop frame over the recording (source pixels), not over
@@ -363,20 +364,6 @@ struct ZoomableVideoPlayerSection: View {
 }
 
 // MARK: - Picture Chrome
-
-/// Thirds over the picture (the grid toggle).
-private struct PictureThirds: View {
-  var body: some View {
-    Canvas { context, size in
-      var path = Path()
-      for fraction in [1.0 / 3.0, 2.0 / 3.0] {
-        path.addRect(CGRect(x: size.width * fraction, y: 0, width: 1, height: size.height))
-        path.addRect(CGRect(x: 0, y: size.height * fraction, width: size.width, height: 1))
-      }
-      context.fill(path, with: .color(EditorBrand.ink(0.55)))
-    }
-  }
-}
 
 /// The current time in the picture's bottom-right corner, mono on black.
 private struct PictureTimeStamp: View {

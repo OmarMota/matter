@@ -4,8 +4,9 @@
 //
 //  Sends any file to the editor that fits it: videos to the video editor
 //  (trim, cut, speed, zoom, export), images to the annotation editor, PDFs
-//  to the compressor. Used by Finder "Open With → Matter", Dock drops, the
-//  "Edit a File…" menu item and the Base's Edit action.
+//  to the compressor, `.matter` project folders to the video editor with their
+//  sounds. Used by Finder "Open With → Matter", Dock drops, the "Edit a File…"
+//  menu item and the Base's Edit action.
 //
 
 import AppKit
@@ -33,6 +34,11 @@ enum MediaOpenRouter {
   static func open(_ urls: [URL]) -> [URL] {
     var unhandled: [URL] = []
     for url in urls {
+      // A `.matter` folder from a recorder: a video project with its sounds.
+      if VideoProjectManifest.isProjectBundle(url) {
+        VideoEditorProjectOpener.openBundle(at: url)
+        continue
+      }
       switch destination(for: url) {
       case .videoEditor: VideoEditorManager.shared.openEditor(for: url)
       case .annotate: AnnotateManager.shared.openAnnotation(url: url)

@@ -169,19 +169,22 @@ struct VideoEditorToolbarView: View {
           }
           .onExitCommand(perform: cancelRename)
       } else {
-        Text(state.filename)
+        Text(state.displayTitle)
           .font(.system(size: 13, weight: .medium))
           .lineLimit(1)
           .truncationMode(.middle)
           .frame(maxWidth: 320)
 
-        ToolbarButton(
-          icon: "pencil",
-          isSelected: false
-        ) {
-          startRename()
+        // A project's video is Matter's own copy: its title is the project's.
+        if state.project == nil {
+          ToolbarButton(
+            icon: "pencil",
+            isSelected: false
+          ) {
+            startRename()
+          }
+          .help(L10n.Common.renameFile)
         }
-        .help(L10n.Common.renameFile)
       }
 
       if let error = renameError {

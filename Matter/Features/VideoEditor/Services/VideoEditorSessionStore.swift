@@ -50,7 +50,7 @@ final class VideoEditorSessionStore {
     let manifestURL = directory.appendingPathComponent("manifest.json")
 
     guard let manifest = Self.readManifest(at: manifestURL),
-          manifest.schemaVersion == PersistedVideoEditorSession.currentSchemaVersion,
+          PersistedVideoEditorSession.canRead(schemaVersion: manifest.schemaVersion),
           manifest.sourceFilePath == normalizedPath,
           manifest.sourceFilePathHash == pathHash,
           let currentSignature = fileSignature(for: sourceURL),

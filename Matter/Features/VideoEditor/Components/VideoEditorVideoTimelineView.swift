@@ -3,7 +3,8 @@
 //  Matter
 //
 //  The timeline (brand/editor.html): a ruler with mono labels, then the lanes —
-//  video (pieces as frame strips, spaces hatched), zoom, speed and audio — each
+//  video (pieces as frame strips, spaces hatched), zoom, speed, a video
+//  project's sounds and music, and audio — each
 //  with its icon in the gutter on the left. The playhead is a chalk line through
 //  every lane with the time in a chalk pill on top; drag the pill or click the
 //  ruler to move it.
@@ -25,6 +26,9 @@ struct VideoTimelineView: View {
   static let videoLaneHeight: CGFloat = 96
   static let effectLaneHeight: CGFloat = 26
   static let audioLaneHeight: CGFloat = 46
+  /// A video project's Sounds and Music lanes.
+  static let soundLaneHeight: CGFloat = 30
+  static let musicLaneHeight: CGFloat = 30
   static let laneGap: CGFloat = 10
   static let bottomPadding: CGFloat = 16
   /// Fixed column on the left holding the lane icons.
@@ -47,6 +51,8 @@ struct VideoTimelineView: View {
   private var showsZoomLane: Bool { state.isZoomTrackVisible && !state.isGIF }
   private var showsSpeedLane: Bool { state.isSpeedTrackVisible && !state.isGIF }
   private var showsAudioLane: Bool { !state.isGIF }
+  private var showsSoundsLane: Bool { !state.isGIF && (state.project != nil || !state.effectSounds.isEmpty) }
+  private var showsMusicLane: Bool { !state.isGIF && (state.project != nil || !state.musicSounds.isEmpty) }
 
   /// Lanes in order, with the y each one starts at.
   private var lanes: [(lane: Lane, y: CGFloat, height: CGFloat)] {
@@ -64,6 +70,16 @@ struct VideoTimelineView: View {
       result.append((.speed, y, Self.effectLaneHeight))
       y += Self.effectLaneHeight
     }
+    if showsSoundsLane {
+      y += Self.laneGap
+      result.append((.sounds, y, Self.soundLaneHeight))
+      y += Self.soundLaneHeight
+    }
+    if showsMusicLane {
+      y += Self.laneGap
+      result.append((.music, y, Self.musicLaneHeight))
+      y += Self.musicLaneHeight
+    }
     if showsAudioLane {
       y += Self.laneGap
       result.append((.audio, y, Self.audioLaneHeight))
@@ -77,7 +93,7 @@ struct VideoTimelineView: View {
   }
 
   enum Lane {
-    case video, zoom, speed, audio
+    case video, zoom, speed, sounds, music, audio
   }
 
   var body: some View {
@@ -147,6 +163,10 @@ struct VideoTimelineView: View {
       gutterGlyph("plus.magnifyingglass", help: L10n.VideoEditor.zooms)
     case .speed:
       gutterGlyph("gauge.with.dots.needle.67percent", help: L10n.VideoEditor.speeds)
+    case .sounds:
+      gutterGlyph("speaker.wave.2", help: L10n.VideoProject.soundsLaneHint)
+    case .music:
+      gutterGlyph("music.quarternote.3", help: L10n.VideoProject.musicLaneHint)
     case .audio:
       Button {
         isAudioSettingsOpen.toggle()
@@ -220,6 +240,14 @@ struct VideoTimelineView: View {
       ZoomTimelineTrack(state: state, timelineWidth: width, visibleRange: renderRange).equatable()
     case .speed:
       SpeedTimelineTrack(state: state, timelineWidth: width, visibleRange: renderRange).equatable()
+    case .sounds:
+      VideoEditorSoundLaneView(
+        state: state, content: .effects, timelineWidth: width, height: height, visibleRange: renderRange
+      )
+    case .music:
+      VideoEditorSoundLaneView(
+        state: state, content: .music, timelineWidth: width, height: height, visibleRange: renderRange
+      )
     case .audio:
       VideoEditorAudioLaneView(state: state, timelineWidth: width, height: height, visibleRange: renderRange)
     }
@@ -299,6 +327,13 @@ struct VideoTimelineView: View {
       .onEnded { _ in
         state.endScrubbing()
       }
+  }
+
+  /// Time → x on every lane: the inverse of `time(atX:)`, the same mapping the
+  /// playhead and the video strip use.
+  static func x(for seconds: TimeInterval, timelineWidth: CGFloat, state: VideoEditorState) -> CGFloat {
+    let axisSeconds = max(0.0001, CMTimeGetSeconds(state.timelineDuration))
+    return CGFloat(seconds / axisSeconds) * timelineWidth
   }
 
   static func time(atX x: CGFloat, timelineWidth: CGFloat, state: VideoEditorState) -> CMTime {

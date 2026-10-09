@@ -29,6 +29,10 @@ nonisolated struct VideoEditorSessionData: Equatable {
   var backgroundAspectRatio: AspectRatioOption
   var exportSettings: ExportSettings
   var isMuted: Bool
+  /// Sounds on the Sounds lane (video projects). Empty for ordinary captures.
+  var soundClips: [VideoEditorSoundClip]
+  /// Master level of the sound effects, 0…1.
+  var soundsLevel: Double
 
   init(
     sourceSnapshotURL: URL,
@@ -43,7 +47,9 @@ nonisolated struct VideoEditorSessionData: Equatable {
     backgroundAlignment: ImageAlignment = .center,
     backgroundAspectRatio: AspectRatioOption = .auto,
     exportSettings: ExportSettings = .init(),
-    isMuted: Bool = false
+    isMuted: Bool = false,
+    soundClips: [VideoEditorSoundClip] = [],
+    soundsLevel: Double = 1
   ) {
     self.sourceSnapshotURL = sourceSnapshotURL
     self.recordingMetadata = recordingMetadata
@@ -58,6 +64,8 @@ nonisolated struct VideoEditorSessionData: Equatable {
     self.backgroundAspectRatio = backgroundAspectRatio
     self.exportSettings = exportSettings
     self.isMuted = isMuted
+    self.soundClips = soundClips
+    self.soundsLevel = soundsLevel
   }
 }
 
@@ -75,6 +83,10 @@ nonisolated struct PersistedVideoEditorEditState: Codable, Equatable {
   var backgroundAspectRatio: String
   var exportSettings: ExportSettings
   var isMuted: Bool
+  /// Added in schema 2. Absent in older recipes, which decode with no sounds.
+  var soundClips: [VideoEditorSoundClip]?
+  /// Absent before the Sounds master level existed (= 1).
+  var soundsLevel: Double?
 
   init(sessionData: VideoEditorSessionData) {
     clips = sessionData.clips
@@ -89,6 +101,8 @@ nonisolated struct PersistedVideoEditorEditState: Codable, Equatable {
     backgroundAspectRatio = sessionData.backgroundAspectRatio.rawValue
     exportSettings = sessionData.exportSettings
     isMuted = sessionData.isMuted
+    soundClips = sessionData.soundClips
+    soundsLevel = sessionData.soundsLevel
   }
 
   func sessionData(
@@ -108,14 +122,23 @@ nonisolated struct PersistedVideoEditorEditState: Codable, Equatable {
       backgroundAlignment: ImageAlignment(rawValue: backgroundAlignment) ?? .center,
       backgroundAspectRatio: AspectRatioOption(rawValue: backgroundAspectRatio) ?? .auto,
       exportSettings: exportSettings,
-      isMuted: isMuted
+      isMuted: isMuted,
+      soundClips: soundClips ?? [],
+      soundsLevel: soundsLevel ?? 1
     )
   }
 }
 
 /// Versioned manifest for a committed editor session.
 nonisolated struct PersistedVideoEditorSession: Codable {
-  static let currentSchemaVersion = 1
+  /// 2 added sound clips to the edit state. Every version from
+  /// `oldestReadableSchemaVersion` up decodes: the new fields are optional.
+  static let currentSchemaVersion = 2
+  static let oldestReadableSchemaVersion = 1
+
+  static func canRead(schemaVersion: Int) -> Bool {
+    (oldestReadableSchemaVersion ... currentSchemaVersion).contains(schemaVersion)
+  }
 
   var schemaVersion: Int
   var sourceFilePath: String
@@ -181,7 +204,9 @@ extension VideoEditorSessionData {
       backgroundAlignment: state.backgroundAlignment,
       backgroundAspectRatio: state.backgroundAspectRatio,
       exportSettings: state.exportSettings,
-      isMuted: state.isMuted
+      isMuted: state.isMuted,
+      soundClips: state.soundClips,
+      soundsLevel: state.soundsLevel
     )
   }
 }

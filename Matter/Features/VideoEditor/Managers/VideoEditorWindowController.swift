@@ -45,6 +45,8 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
   private var state: VideoEditorState?
   private var sessionData: VideoEditorSessionData?
   private var documentEditedCancellable: AnyCancellable?
+  /// Saves a video project's edit as it changes.
+  private var projectAutosaveCancellable: AnyCancellable?
   private var isEmptyState: Bool = false
 
   /// Callback when video is loaded in empty state - (workingURL, originalURL)
@@ -84,7 +86,8 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
   init(
     url: URL,
     originalURL: URL?,
-    sessionData: VideoEditorSessionData? = nil
+    sessionData: VideoEditorSessionData? = nil,
+    project: VideoEditorProject? = nil
   ) {
     quickAccessItemID = nil
     sourceFileAccess = fileAccessManager.beginAccessingURL(url)
@@ -96,7 +99,8 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     state = VideoEditorState(
       url: url,
       originalURL: originalURL,
-      sessionData: sessionData
+      sessionData: sessionData,
+      project: project
     )
     isEmptyState = false
 
@@ -155,7 +159,14 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
       onSave: { [weak self] in self?.showSaveConfirmation() },
       onCancel: { [weak self] in self?.handleCancel() }
     )
-    bindDocumentEditedState(to: state)
+    if state.project != nil {
+      // A project saves itself: no edited dot, no "save changes?" on close.
+      bindDocumentEditedState(to: nil)
+      bindProjectAutosave(to: state)
+      window?.title = state.project?.record.title ?? state.filename
+    } else {
+      bindDocumentEditedState(to: state)
+    }
     (window as? VideoEditorWindow)?.onTogglePlayback = { [weak state] in
       guard state?.isExporting != true else { return }
       state?.togglePlayback()
@@ -190,6 +201,28 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
       }
   }
 
+  // MARK: - Video Project
+
+  private func bindProjectAutosave(to state: VideoEditorState) {
+    projectAutosaveCancellable = state.objectWillChange
+      .debounce(for: .seconds(1), scheduler: RunLoop.main)
+      .merge(with: NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification).map { _ in () })
+      .sink { [weak self] _ in
+        self?.saveProject()
+      }
+  }
+
+  /// Write the recipe (sounds included) into the project. Cheap when nothing
+  /// changed: the store skips identical recipes.
+  private func saveProject() {
+    guard let state, let project = state.project, !state.isGIF, !state.clips.isEmpty else { return }
+    let snapshot = VideoEditorSessionData.snapshot(from: state, sourceSnapshotURL: project.videoURL)
+    VideoEditorProjectStore.shared.saveEditState(
+      PersistedVideoEditorEditState(sessionData: snapshot),
+      for: project.id
+    )
+  }
+
   func showWindow() {
     window?.makeKeyAndOrderFront(nil)
     window?.makeMain()
@@ -222,7 +255,8 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
   }
 
   private var primaryActionTitle: String {
-    isTempCaptureSource ? L10n.VideoEditor.save : L10n.VideoEditor.convert
+    if state?.project != nil { return L10n.VideoProject.export }
+    return isTempCaptureSource ? L10n.VideoEditor.save : L10n.VideoEditor.convert
   }
 
   // MARK: - NSWindowDelegate
@@ -230,6 +264,12 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
   func windowShouldClose(_ sender: NSWindow) -> Bool {
     // Empty state can always close
     guard let state else { return true }
+
+    if state.project != nil {
+      saveProject()
+      state.pause()
+      return true
+    }
 
     guard state.hasUnsavedChanges else {
       state.pause()
@@ -241,6 +281,9 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
   }
 
   func windowWillClose(_: Notification) {
+    // Quitting closes windows without asking: the last edit still lands.
+    saveProject()
+    projectAutosaveCancellable = nil
     state?.cancelPendingPerformanceWork()
     window?.alphaValue = 0
     if let itemId = quickAccessItemID {
@@ -280,6 +323,18 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
 
   private func showSaveConfirmation() {
     guard let window, let state else { return }
+
+    // A project's video is Matter's own copy of the picture: it is never
+    // replaced. Export renders the edit (sounds mixed in) to a new file.
+    if state.project != nil {
+      saveProject()
+      if state.exportSettings.format.isGIF, let reason = state.gifUnavailability {
+        showGIFUnavailableAlert(reason, in: window)
+        return
+      }
+      performSaveAsCopy()
+      return
+    }
 
     // Audio only and GIF turn the capture into a different kind of file, so they are
     // always a new file beside it, never a replacement of the video.
@@ -608,6 +663,14 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
       from: state.sourceURL,
       fileExtension: outputExtension
     )
+    if let project = state.project {
+      savePanel.nameFieldStringValue = Self.exportFileName(for: project, fileExtension: outputExtension)
+      // Next to the bundle it was recorded into, when that is still there.
+      let bundleParent = URL(fileURLWithPath: project.record.sourceBundlePath).deletingLastPathComponent()
+      if FileManager.default.fileExists(atPath: bundleParent.path) {
+        savePanel.directoryURL = bundleParent
+      }
+    }
     // Only the chosen format's type, so the panel keeps the extension the exporter writes.
     savePanel.allowedContentTypes = UTType(filenameExtension: outputExtension).map { [$0] }
       ?? [.movie, .mpeg4Movie, .quickTimeMovie]
@@ -617,6 +680,14 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
       guard response == .OK, let outputURL = savePanel.url else { return }
       self?.exportToCopy(outputURL: outputURL)
     }
+  }
+
+  static func exportFileName(for project: VideoEditorProject, fileExtension: String) -> String {
+    let bundleName = URL(fileURLWithPath: project.record.sourceBundlePath)
+      .deletingPathExtension().lastPathComponent
+    let base = bundleName.isEmpty ? project.record.title : bundleName
+    let safe = base.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+    return "\(safe).\(fileExtension)"
   }
 
   private func exportToCopy(outputURL: URL) {
@@ -807,6 +878,12 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
 
   private func handleCancel() {
     guard let window else { return }
+
+    if state?.project != nil {
+      saveProject()
+      forceClose()
+      return
+    }
 
     if let state, state.hasUnsavedChanges {
       showUnsavedChangesAlert(for: window)

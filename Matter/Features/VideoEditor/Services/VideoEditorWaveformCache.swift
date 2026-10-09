@@ -39,6 +39,17 @@ final class VideoEditorWaveformCache: ObservableObject {
     }
   }
 
+  /// The peaks for `url`, reading them now if they are not cached (export uses
+  /// this so music ducking under the recording's audio never depends on
+  /// whether the lane had drawn yet).
+  func loadPeaks(for url: URL) async -> [Float] {
+    if let cached = peaks[url] { return cached }
+    let result = await Self.read(url: url)
+    peaks[url] = result
+    inFlight.remove(url)
+    return result
+  }
+
   /// Peak (0…1) over a span of source time, or nil before the asset is read.
   static func peak(in values: [Float], from start: TimeInterval, to end: TimeInterval) -> Float {
     guard !values.isEmpty else { return 0 }

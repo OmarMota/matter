@@ -27,6 +27,9 @@ struct VideoEditorExportSnapshot {
   let placements: [TimelineSequence.Placement]
   let sequenceMap: TimelineSequenceMap
   private let clipAssets: [UUID: AVAsset]
+  /// Sounds at their output times, with the files their settings render to.
+  let soundPlacements: [VideoEditorSoundPlacement]
+  let soundGains: [String: VideoEditorSoundComposer.Gain]
   var autoFocusPaths: [UUID: [AutoFocusCameraSample]] = [:]
 
   init(state: VideoEditorState) {
@@ -51,6 +54,8 @@ struct VideoEditorExportSnapshot {
     placements = TimelineSequence.layout(clips)
     sequenceMap = TimelineSequenceMap(clips: clips, speedSegments: speedSegments)
     clipAssets = Dictionary(uniqueKeysWithValues: clips.map { ($0.id, state.clipAsset(for: $0)) })
+    soundPlacements = state.soundPlacements()
+    soundGains = state.soundGains
   }
 
   var sequenceDuration: TimeInterval { sequenceMap.sequenceDuration }
@@ -59,6 +64,8 @@ struct VideoEditorExportSnapshot {
   /// Space between pieces (or before the first) renders as black and silence.
   var hasGaps: Bool { !TimelineSequence.gaps(in: placements).isEmpty }
   var hasSequenceEdits: Bool { clips.count > 1 || hasInsertedClips || hasGaps }
+  /// Sounds only exist in a composition, so they force the composition path.
+  var hasSoundClips: Bool { !soundPlacements.isEmpty }
   /// A custom crop of the source picture (source pixels), when one is set.
   var cropRect: CGRect? { exportSettings.effectiveCropRect(for: naturalSize) }
 

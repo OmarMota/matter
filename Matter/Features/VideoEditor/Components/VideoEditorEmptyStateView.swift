@@ -12,6 +12,8 @@ import UniformTypeIdentifiers
 ///
 /// Monochrome and quiet: the plain window background, one dashed drop card, and the
 /// app's Liquid Glass buttons. Drag-over is the only state that changes the scene.
+/// Under the card, the imported video projects, to reopen one; a `.matter`
+/// project folder dropped here is imported and opened with its sounds.
 struct VideoEditorEmptyStateView: View {
   /// Callback with (workingURL, originalURL) - originalURL is the user's actual file for "Replace Original"
   var onVideoDropped: (URL, URL?) -> Void
@@ -28,12 +30,16 @@ struct VideoEditorEmptyStateView: View {
 
       dropZone
 
+      VideoEditorProjectsListView()
+        .frame(width: 520)
+        .padding(.top, Spacing.lg)
+
       Spacer()
 
       footer
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .onDrop(of: supportedTypes, isTargeted: $isTargeted) { providers in
+    .onDrop(of: supportedTypes + [.fileURL], isTargeted: $isTargeted) { providers in
       handleDrop(providers: providers)
     }
     .animation(.spring(response: 0.35, dampingFraction: 0.8), value: isTargeted)
@@ -126,6 +132,22 @@ struct VideoEditorEmptyStateView: View {
       "Video editor drop received",
       context: ["registeredTypeCount": "\(provider.registeredTypeIdentifiers.count)"]
     )
+
+    // A `.matter` project folder arrives as a file URL, not as a movie.
+    if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
+       !supportedTypes.contains(where: { provider.hasItemConformingToTypeIdentifier($0.identifier) }) {
+      _ = provider.loadObject(ofClass: URL.self) { url, _ in
+        DispatchQueue.main.async {
+          guard let url else { return }
+          if VideoProjectManifest.isProjectBundle(url) {
+            VideoEditorProjectOpener.openBundle(at: url)
+          } else {
+            validateAndLoad(url: url, originalURL: url)
+          }
+        }
+      }
+      return true
+    }
 
     // Find the first video type the provider can load
     guard let videoType = supportedTypes.first(where: {

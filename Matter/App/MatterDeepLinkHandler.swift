@@ -88,6 +88,9 @@ struct MatterDeepLinkHandler {
     case .openVideoEditor:
       VideoEditorManager.shared.openEmptyEditor()
       NSApp.activate(ignoringOtherApps: true)
+    case .openVideoProject(let bundleURL):
+      VideoEditorProjectOpener.openBundle(at: bundleURL)
+      NSApp.activate(ignoringOtherApps: true)
     case .openBase:
       BaseWindowController.shared.toggle()
     case .openStudio(let url):
@@ -130,6 +133,9 @@ enum MatterDeepLinkAction: Equatable {
   case openAnnotate
   case openCombine([URL])
   case openVideoEditor
+  /// `matter://open/video-editor?project=<absolute path or file URL>`: import
+  /// (or reopen) a `.matter` project bundle.
+  case openVideoProject(URL)
   case openBase
   case openStudio(URL?)
   case openCameraStudio
@@ -181,7 +187,11 @@ enum MatterDeepLinkAction: Equatable {
     case "open/combine", "combine", "combine-images", "open-combine":
       self = .openCombine(Self.combineFileURLs(from: components))
     case "open/video-editor", "video-editor", "edit-video", "open-video-editor":
-      self = .openVideoEditor
+      if let project = Self.projectBundleURL(from: components) {
+        self = .openVideoProject(project)
+      } else {
+        self = .openVideoEditor
+      }
     case "open/base", "base", "library", "open-base":
       self = .openBase
     case "open/liquid-glass-playground", "open/liquid-glass-preview", "open/liquid-glass", "liquid-glass-playground", "liquid-glass":
@@ -225,6 +235,7 @@ enum MatterDeepLinkAction: Equatable {
     case .openAnnotate: return "openAnnotate"
     case .openCombine(let fileURLs): return "openCombine(\(fileURLs.count))"
     case .openVideoEditor: return "openVideoEditor"
+    case .openVideoProject: return "openVideoProject"
     case .openBase: return "openBase"
     case .openStudio: return "openStudio"
     case .openCameraStudio: return "openCameraStudio"
@@ -234,6 +245,19 @@ enum MatterDeepLinkAction: Equatable {
     case .openSettings(let tab): return "openSettings(\(String(describing: tab)))"
     case .openLiquidGlassPlayground: return "openLiquidGlassPlayground"
     }
+  }
+
+  private static func projectBundleURL(from components: URLComponents?) -> URL? {
+    guard let value = components?.queryItems?
+      .first(where: { $0.name.lowercased() == "project" })?
+      .value?
+      .trimmingCharacters(in: .whitespacesAndNewlines),
+      !value.isEmpty
+    else { return nil }
+    if let url = URL(string: value), url.isFileURL {
+      return url.standardizedFileURL
+    }
+    return URL(fileURLWithPath: (value as NSString).expandingTildeInPath).standardizedFileURL
   }
 
   private static func combineFileURLs(from components: URLComponents?) -> [URL] {

@@ -4,8 +4,8 @@
 //
 //  The one row of controls under the picture (brand/editor.html): history and
 //  delete on the left, playback in the middle around a big chalk play button, and
-//  on the right the two timeline tools (Select V, Cut C), the thirds grid over the
-//  picture, and the timeline zoom.
+//  on the right the two timeline tools (Select V, Cut C), the safe-area guides
+//  over the picture, and the timeline zoom.
 //
 
 import AppKit
@@ -133,14 +133,8 @@ struct VideoControlsView: View {
         }
       }
 
-      Button {
-        state.isGridVisible.toggle()
-      } label: {
-        Image(systemName: "grid")
-          .font(.system(size: 14, weight: .medium))
-      }
-      .buttonStyle(EditorIconButtonStyle(isOn: state.isGridVisible))
-      .help(L10n.VideoEditor.gridHint)
+      // Title/Action Safe guides (and the layers menu beside it).
+      VideoEditorGuidesControl()
 
       if !state.isGIF {
         zoomSlider

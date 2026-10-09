@@ -99,6 +99,17 @@ final class VideoEditorManager {
 
   /// Open video editor for a video URL directly
   func openEditor(for url: URL, originalURL: URL? = nil) {
+    // A `.matter` folder is a video project: import it (once) and open that.
+    if VideoProjectManifest.isProjectBundle(url) {
+      VideoEditorProjectOpener.openBundle(at: url)
+      return
+    }
+    // A project's own video (History, Finder) opens as its project, with sounds.
+    if let project = VideoEditorProjectStore.shared.project(forVideoAt: url) {
+      openProject(project)
+      return
+    }
+
     // Validate it's a video file
     guard isVideoFile(url) else { return }
 
@@ -141,6 +152,64 @@ final class VideoEditorManager {
     urlWindowControllers[sessionKey] = controller
 
     // Remove from tracking when window closes
+    if let window = controller.window {
+      let observer = NotificationCenter.default.addObserver(
+        forName: NSWindow.willCloseNotification,
+        object: window,
+        queue: .main
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          self?.cleanupURLWindow(for: sessionKey)
+          self?.becomeAccessoryAppIfNeeded()
+        }
+      }
+      urlObservers[sessionKey] = observer
+    }
+
+    controller.showWindow()
+  }
+
+  /// Open a video project: its video, its sounds on the Sounds lane, and the
+  /// edit saved in the project.
+  func openProject(_ project: VideoEditorProject) {
+    // Re-read the record: the list may hold an older copy than the last save.
+    let project = VideoEditorProjectStore.shared.project(id: project.id) ?? project
+    let sessionKey = project.videoURL.standardizedFileURL
+    // The empty editor is a launcher; the project replaces it.
+    if let empty = emptyWindowController {
+      emptyWindowController = nil
+      empty.window?.close()
+    }
+    if let existing = urlWindowControllers[sessionKey] {
+      existing.showWindow()
+      return
+    }
+    guard FileManager.default.fileExists(atPath: project.videoURL.path) else {
+      NSSound.beep()
+      DiagnosticLogger.shared.log(.warning, .editor, "Video project video missing", context: [
+        "project": project.id.uuidString,
+      ])
+      return
+    }
+
+    becomeRegularApp()
+    DiagnosticLogger.shared.log(.info, .editor, "Opening video project", context: [
+      "title": project.record.title,
+      "sounds": "\(project.record.currentSounds.count)",
+    ])
+
+    let sessionData = project.record.editState?.sessionData(
+      sourceSnapshotURL: project.videoURL,
+      recordingMetadata: nil
+    )
+    let controller = VideoEditorWindowController(
+      url: project.videoURL,
+      originalURL: nil,
+      sessionData: sessionData,
+      project: project
+    )
+    urlWindowControllers[sessionKey] = controller
+
     if let window = controller.window {
       let observer = NotificationCenter.default.addObserver(
         forName: NSWindow.willCloseNotification,

@@ -275,6 +275,11 @@ enum EditorAction: Equatable {
   /// A whole-sequence edit (delete a piece, insert, remove space, delete before/after
   /// the playhead) undone in one step.
   case replaceClips(old: [TimelineClip], new: [TimelineClip])
+  /// Any edit on the Sounds lane (move, volume, preset, delete…) as a whole-lane
+  /// snapshot. Slider drags coalesce into one entry.
+  case replaceSoundClips(old: [VideoEditorSoundClip], new: [VideoEditorSoundClip])
+  /// The Sounds lane's master level.
+  case soundsLevel(old: Double, new: Double)
 }
 
 /// Playback state changes frequently, so it stays isolated from the broader editor model.
@@ -459,8 +464,6 @@ final class VideoEditorState: ObservableObject {
   @Published private(set) var canDeleteSelectedClip: Bool = false
   /// The pointer tool on the timeline (V / C).
   @Published var timelineTool: VideoEditorTimelineTool = .select
-  /// Thirds over the picture.
-  @Published var isGridVisible: Bool = false
   /// Aspect locked for the Custom size crop (width / height); nil is Free. UI only.
   @Published var cropAspect: CGFloat? = nil
 
@@ -631,6 +634,68 @@ final class VideoEditorState: ObservableObject {
 
   private var initialIsMuted: Bool = false
 
+  // MARK: - Sounds (video projects)
+
+  /// The project this editor edits, when it was opened from one. Its sounds
+  /// live on the Sounds lane; the edit is saved into the project.
+  let project: VideoEditorProject?
+
+  /// Sound effects and music, each at its own time (see `VideoEditorSoundClip`).
+  @Published var soundClips: [VideoEditorSoundClip] = [] {
+    didSet {
+      guard soundClips != oldValue else { return }
+      if let selectedSoundId, !soundClips.contains(where: { $0.id == selectedSoundId }) {
+        self.selectedSoundId = nil
+      }
+      let liveIDs = Set(soundClips.map(\.id))
+      if !selectedSoundIds.isSubset(of: liveIDs) {
+        selectedSoundIds = selectedSoundIds.intersection(liveIDs)
+      }
+      if let inspectedSoundId, !liveIDs.contains(inspectedSoundId) {
+        self.inspectedSoundId = nil
+      }
+      updateHasUnsavedChanges()
+      refreshSoundRenders()
+      if Self.soundLayoutSignature(soundClips) != Self.soundLayoutSignature(oldValue) {
+        scheduleSpeedPreviewRebuild()
+      } else {
+        // Volume, mute and fades are mix parameters: no new composition.
+        syncPlayerAudioWithExportSettings()
+      }
+    }
+  }
+
+  /// The sound clicked last (the inspector's and Replace's sound).
+  @Published var selectedSoundId: String?
+  /// Every selected sound (⇧/⌘-click adds); volume and ⌫ act on all of them.
+  @Published var selectedSoundIds: Set<String> = []
+  /// The sound whose inspector popover is open on its block.
+  @Published var inspectedSoundId: String?
+  /// The sound library sheet, when open (add at the playhead, or replace).
+  @Published var soundLibraryRequest: VideoEditorSoundLibraryRequest?
+  /// Master level of the sound effects (not the music), 0…1.
+  @Published var soundsLevel: Double = 1 {
+    didSet {
+      guard soundsLevel != oldValue else { return }
+      updateHasUnsavedChanges()
+      syncPlayerAudioWithExportSettings()
+    }
+  }
+  private var initialSoundsLevel: Double = 1
+  /// Sounds rendered with their preset/boost, by clip id.
+  @Published var renderedSounds: [String: VideoEditorRenderedSound] = [:]
+  @Published var renderingSoundIDs: Set<String> = []
+  var soundRenderTasks: [String: (key: String, task: Task<Void, Never>)] = [:]
+  /// Where the preview composition put each sound, for its audio mix.
+  private var previewSoundLayout = VideoEditorSoundComposer.Layout()
+  private var initialSoundClips: [VideoEditorSoundClip] = []
+  /// Coalesces slider drags into one undo entry.
+  private var lastSoundEdit: (key: String, at: TimeInterval)?
+  /// Plays one sound on its own (the inspector's Play).
+  var soundAuditionPlayer: AVAudioPlayer?
+  /// Re-mixes when the recording's waveform arrives (music ducks under it).
+  var duckingPeaksCancellable: AnyCancellable?
+
   /// Sync player preview audio with export audio mode and custom volume settings.
   func syncPlayerAudioWithExportSettings() {
     let shouldMute = exportSettings.audioMode == .mute
@@ -640,9 +705,18 @@ final class VideoEditorState: ObservableObject {
       player.isMuted = shouldMute
     }
 
+    // The sounds ride the preview composition on their own tracks.
+    let soundLayout = player.currentItem === speedPreviewItem && speedPreviewItem != nil
+      ? previewSoundLayout
+      : VideoEditorSoundComposer.Layout()
+
     guard exportSettings.audioMode == .custom else {
       player.volume = 1.0
-      player.currentItem?.audioMix = nil
+      player.currentItem?.audioMix = VideoEditorSoundComposer.audioMix(
+        base: nil,
+        layout: soundLayout,
+        gains: soundGains
+      )
       return
     }
 
@@ -654,16 +728,21 @@ final class VideoEditorState: ObservableObject {
     Task { @MainActor [weak self] in
       do {
         let audioTracks = try await assetSnapshot.loadTracks(withMediaType: .audio)
+          .filter { !soundLayout.trackIDs.contains($0.trackID) }
         guard let self,
               player.currentItem === itemSnapshot,
               exportSettings == settingsSnapshot,
               exportSettings.audioMode == .custom
         else { return }
 
-        player.currentItem?.audioMix = VideoEditorAudioMixFactory.makeAudioMix(
-          for: audioTracks,
-          settings: settingsSnapshot,
-          roles: audioTrackRolesSnapshot
+        player.currentItem?.audioMix = VideoEditorSoundComposer.audioMix(
+          base: VideoEditorAudioMixFactory.makeAudioMix(
+            for: audioTracks,
+            settings: settingsSnapshot,
+            roles: audioTrackRolesSnapshot
+          ),
+          layout: soundLayout,
+          gains: soundGains
         )
       } catch {
         DiagnosticLogger.shared.logError(.editor, error, "Preview audio mix failed")
@@ -801,7 +880,7 @@ final class VideoEditorState: ObservableObject {
   private var sourceSizeTask: Task<Int64?, Never>?
   private var cachedSourceFileSize: Int64?
   private var estimateRevision: UInt64 = 0
-  private var isPerformanceWorkClosed = false
+  private(set) var isPerformanceWorkClosed = false
   private let restoredSessionData: VideoEditorSessionData?
   private var didRestoreSession = false
 
@@ -837,6 +916,11 @@ final class VideoEditorState: ObservableObject {
 
   var isAutoZoomActiveAtCurrentTime: Bool {
     activeZoomSegment(atTimeline: CMTimeGetSeconds(currentTime))?.isAutoMode == true
+  }
+
+  /// What the window shows: a project's title, else the file's name.
+  var displayTitle: String {
+    project?.record.title ?? filename
   }
 
   var filename: String {
@@ -946,7 +1030,8 @@ final class VideoEditorState: ObservableObject {
   init(
     url: URL,
     originalURL: URL? = nil,
-    sessionData: VideoEditorSessionData? = nil
+    sessionData: VideoEditorSessionData? = nil,
+    project: VideoEditorProject? = nil
   ) {
     let initialMetadata = sessionData?.recordingMetadata
       ?? Self.loadRecordingMetadata(for: url, originalURL: originalURL)
@@ -957,6 +1042,15 @@ final class VideoEditorState: ObservableObject {
     self.originalURL = originalURL ?? url
     assetURL = editorAssetURL
     restoredSessionData = sessionData
+    self.project = project
+    // A saved recipe carries its sounds; a project opened for the first time
+    // starts from the sounds it was imported with.
+    let initialSounds = sessionData?.soundClips ?? project?.record.currentSounds ?? []
+    soundClips = initialSounds
+    initialSoundClips = initialSounds
+    let initialLevel = sessionData?.soundsLevel ?? 1
+    soundsLevel = initialLevel
+    initialSoundsLevel = initialLevel
     asset = AVAsset(url: editorAssetURL)
     let item = AVPlayerItem(asset: asset)
     primaryPlayerItem = item
@@ -1129,6 +1223,11 @@ final class VideoEditorState: ObservableObject {
       ])
       // Calculate initial file size estimate after metadata loads
       recalculateEstimatedFileSize()
+      refreshSoundRenders()
+      observeDuckingWaveforms()
+      if !soundClips.isEmpty {
+        scheduleSpeedPreviewRebuild(immediate: true)
+      }
     } catch {
       DiagnosticLogger.shared.logError(.editor, error, "Failed to load video metadata")
       print("Failed to load video metadata: \(error)")
@@ -1437,7 +1536,7 @@ final class VideoEditorState: ObservableObject {
   /// the per-clip item handoff cannot express the edit: speed blocks scale time, and
   /// spaces need black and silence for their length.
   private var needsCompositionPreview: Bool {
-    hasSpeedSegments || hasGaps
+    hasSpeedSegments || hasGaps || !soundClips.isEmpty
   }
 
   /// Rebuild the preview media timeline when clips or speed blocks change. The
@@ -1480,6 +1579,7 @@ final class VideoEditorState: ObservableObject {
     }
     let clipsSnapshot = clips
     let mapSnapshot = sequenceMap
+    let soundsSnapshot = soundPlacements()
     speedPreviewBuildTask = Task { @MainActor [weak self] in
       guard let self else { return }
       do {
@@ -1488,9 +1588,14 @@ final class VideoEditorState: ObservableObject {
         if debounceBuild {
           try await Task.sleep(nanoseconds: 120_000_000)
         }
-        let item = try await makeSpeedPreviewItem(clips: clipsSnapshot, map: mapSnapshot)
+        let (item, soundLayout) = try await makeSpeedPreviewItem(
+          clips: clipsSnapshot,
+          map: mapSnapshot,
+          sounds: soundsSnapshot
+        )
         guard !Task.isCancelled, speedPreviewRevision == revision else { return }
         speedPreviewItem = item
+        previewSoundLayout = soundLayout
         speedPreviewIsPreparing = false
         activeItemSource = nil
         player.replaceCurrentItem(with: item)
@@ -1528,8 +1633,9 @@ final class VideoEditorState: ObservableObject {
 
   private func makeSpeedPreviewItem(
     clips clipsSnapshot: [TimelineClip],
-    map: TimelineSequenceMap
-  ) async throws -> AVPlayerItem {
+    map: TimelineSequenceMap,
+    sounds: [VideoEditorSoundPlacement]
+  ) async throws -> (AVPlayerItem, VideoEditorSoundComposer.Layout) {
     let composition = AVMutableComposition()
     guard let videoTrack = composition.addMutableTrack(
       withMediaType: .video,
@@ -1598,7 +1704,13 @@ final class VideoEditorState: ObservableObject {
       }
       Self.scalePreviewTrack(audioTrack, with: map)
     }
-    return AVPlayerItem(asset: composition)
+    // Sounds go in after scaling, at output time, exactly as the export lays them.
+    let soundLayout = try await VideoEditorSoundComposer.addSoundTracks(
+      sounds,
+      to: composition,
+      outputDuration: map.outputDuration
+    )
+    return (AVPlayerItem(asset: composition), soundLayout)
   }
 
   /// Insert the space before `placement` (if any) as an empty range and return the
@@ -1979,6 +2091,8 @@ final class VideoEditorState: ObservableObject {
     initialBackgroundShadowIntensity = backgroundShadowIntensity
     initialBackgroundCornerRadius = backgroundCornerRadius
     initialExportSettings = exportSettings
+    initialSoundClips = soundClips
+    initialSoundsLevel = soundsLevel
     clearUndoHistory()
   }
 
@@ -2101,6 +2215,16 @@ final class VideoEditorState: ObservableObject {
     case .replaceClips(let old, let new):
       replaceClipsSilently(with: old)
       redoStack.append(.replaceClips(old: new, new: old))
+
+    case .replaceSoundClips(let old, let new):
+      soundClips = old
+      lastSoundEdit = nil
+      redoStack.append(.replaceSoundClips(old: new, new: old))
+
+    case .soundsLevel(let old, let new):
+      soundsLevel = old
+      lastSoundEdit = nil
+      redoStack.append(.soundsLevel(old: new, new: old))
     }
   }
 
@@ -2201,6 +2325,16 @@ final class VideoEditorState: ObservableObject {
     case .replaceClips(let old, let new):
       replaceClipsSilently(with: old)
       undoStack.append(.replaceClips(old: new, new: old))
+
+    case .replaceSoundClips(let old, let new):
+      soundClips = old
+      lastSoundEdit = nil
+      undoStack.append(.replaceSoundClips(old: new, new: old))
+
+    case .soundsLevel(let old, let new):
+      soundsLevel = old
+      lastSoundEdit = nil
+      undoStack.append(.soundsLevel(old: new, new: old))
     }
   }
 
@@ -2214,7 +2348,67 @@ final class VideoEditorState: ObservableObject {
   private func clearUndoHistory() {
     undoStack.removeAll()
     redoStack.removeAll()
+    lastSoundEdit = nil
     updateUndoRedoState()
+  }
+
+  /// Set the sound effects' master level; a slider drag is one undo step.
+  func setSoundsLevel(_ level: Double) {
+    let clamped = min(1, max(0, level))
+    let old = soundsLevel
+    guard clamped != old else { return }
+    let now = ProcessInfo.processInfo.systemUptime
+    if let last = lastSoundEdit, last.key == "sounds-level", now - last.at < 1.0,
+       case .soundsLevel(let original, _)? = undoStack.last {
+      undoStack[undoStack.count - 1] = .soundsLevel(old: original, new: clamped)
+      redoStack.removeAll()
+    } else {
+      recordAction(.soundsLevel(old: old, new: clamped))
+    }
+    soundsLevel = clamped
+    lastSoundEdit = ("sounds-level", now)
+    updateUndoRedoState()
+  }
+
+  /// The player item the preview plays for the current recipe — the same
+  /// composition and audio mix — so a measurement can render exactly what the
+  /// preview plays (`VideoEditorPreviewSyncProbe`).
+  func makePreviewItemForMeasurement() async throws -> AVPlayerItem {
+    let (item, layout) = try await makeSpeedPreviewItem(
+      clips: clips,
+      map: sequenceMap,
+      sounds: soundPlacements()
+    )
+    item.audioMix = VideoEditorSoundComposer.audioMix(base: nil, layout: layout, gains: soundGains)
+    return item
+  }
+
+  /// A sound finished rendering: lay the new file into the preview.
+  func rebuildPreviewForSounds() {
+    scheduleSpeedPreviewRebuild()
+  }
+
+  /// Replace the Sounds lane and record one undo step. Edits sharing a
+  /// `coalescingKey` within a second (a slider drag) merge into the first one.
+  func commitSoundClips(_ newClips: [VideoEditorSoundClip], coalescingKey: String? = nil) {
+    let old = soundClips
+    guard newClips != old else { return }
+    let now = ProcessInfo.processInfo.systemUptime
+    if let coalescingKey,
+       let last = lastSoundEdit,
+       last.key == coalescingKey,
+       now - last.at < 1.0,
+       case .replaceSoundClips(let original, _)? = undoStack.last {
+      undoStack[undoStack.count - 1] = .replaceSoundClips(old: original, new: newClips)
+      redoStack.removeAll()
+      soundClips = newClips
+      lastSoundEdit = (coalescingKey, now)
+      updateUndoRedoState()
+      return
+    }
+    soundClips = newClips
+    recordAction(.replaceSoundClips(old: old, new: newClips))
+    lastSoundEdit = coalescingKey.map { ($0, now) }
   }
 
   // MARK: - File Operations
@@ -2474,6 +2668,7 @@ final class VideoEditorState: ObservableObject {
   /// Select a zoom segment
   func selectZoom(id: UUID?) {
     selectedZoomId = id
+    if id != nil { clearSoundSelection() }
   }
 
   /// Select a zoom segment and open its configuration in the left sidebar rail.
@@ -2603,6 +2798,7 @@ final class VideoEditorState: ObservableObject {
   /// Select a speed segment (nil clears selection).
   func selectSpeed(id: UUID?) {
     selectedSpeedId = id
+    if id != nil { clearSoundSelection() }
   }
 
   /// Toggle a speed segment's enabled state (undoable — affects output duration).
@@ -2666,6 +2862,7 @@ final class VideoEditorState: ObservableObject {
 
   func selectClip(id: UUID?) {
     selectedClipId = id
+    if id != nil { clearSoundSelection() }
     if id != nil { selectedGapStart = nil }
     updateClipActionAvailability()
   }
@@ -2857,7 +3054,9 @@ final class VideoEditorState: ObservableObject {
     case .cutAtPlayhead:
       splitAtPlayhead()
     case .deleteSelection:
-      if let id = selectedZoomId {
+      if !selectedSoundIds.isEmpty || selectedSoundId != nil {
+        deleteSelectedSounds()
+      } else if let id = selectedZoomId {
         removeZoom(id: id)
       } else if let id = selectedSpeedId {
         removeSpeed(id: id)
@@ -3330,13 +3529,20 @@ final class VideoEditorState: ObservableObject {
         guard latestItemTime.isNumeric else { return }
         // AVPlayer's interval is measured in source time. At 8x, a 30 fps
         // interval can publish the whole editor over 200 times per wall second.
+        // Throttle against wall time only above normal speed: at 1x the ticks
+        // arrive every ~33 ms with jitter, and a strict 1/30 s gate dropped every
+        // other one, so the playhead moved at 15 Hz and trailed the picture and
+        // the sounds by up to 66 ms.
         let now = ProcessInfo.processInfo.systemUptime
-        guard now - self.lastTimeObserverUpdate >= 1.0 / 30.0 else { return }
+        guard now - self.lastTimeObserverUpdate >= Self.playheadMinimumTickInterval else { return }
         self.lastTimeObserverUpdate = now
         self.handlePlaybackTick(itemTime: CMTimeGetSeconds(latestItemTime))
       }
     }
   }
+
+  /// Shortest wall time between two playhead updates (a 30 Hz tick, minus jitter).
+  nonisolated static let playheadMinimumTickInterval: TimeInterval = 0.75 / 30.0
 
   /// Periodic playback tick. `itemTime` is in the ACTIVE source asset's coordinates,
   /// so it has to be folded back onto the sequence axis before it reaches the playhead.
@@ -3561,8 +3767,9 @@ final class VideoEditorState: ObservableObject {
     let bgCornerChanged = backgroundCornerRadius != initialBackgroundCornerRadius
     let backgroundChanged = bgStyleChanged || bgPaddingChanged || bgShadowChanged || bgCornerChanged
     let exportSettingsChanged = exportSettings != initialExportSettings
+    let soundsChanged = soundClips != initialSoundClips || soundsLevel != initialSoundsLevel
     let changed = clipsChanged || muteChanged || zoomsChanged || speedsChanged
-      || backgroundChanged || exportSettingsChanged
+      || backgroundChanged || exportSettingsChanged || soundsChanged
     if hasUnsavedChanges != changed { hasUnsavedChanges = changed }
   }
 
@@ -3722,6 +3929,8 @@ final class VideoEditorState: ObservableObject {
     estimateTask?.cancel()
     sourceSizeTask?.cancel()
     speedPreviewBuildTask?.cancel()
+    for entry in soundRenderTasks.values { entry.task.cancel() }
+    soundRenderTasks.removeAll()
   }
 
   /// Apply Gaussian blur to image (computed once, reused during render)

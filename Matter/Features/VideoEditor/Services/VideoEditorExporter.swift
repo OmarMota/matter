@@ -31,6 +31,8 @@ enum VideoEditorExporter {
     to outputURL: URL,
     progress: @escaping (Float) -> Void
   ) async throws {
+    // A sound's preset may still be rendering; export what its settings say.
+    await state.awaitSoundRenders()
     let state = try await prepareSnapshot(for: state)
     DiagnosticLogger.shared.log(.info, .export, "Video export started", context: [
       "file": state.sourceURL.lastPathComponent,
@@ -41,6 +43,7 @@ enum VideoEditorExporter {
       "clips": "\(state.clips.count)",
       "hasInsertedClips": "\(state.hasInsertedClips)",
       "hasGaps": "\(state.hasGaps)",
+      "sounds": "\(state.soundPlacements.count)",
       "hasCrop": "\(state.cropRect != nil)",
       "quality": state.exportSettings.quality.exportPreset,
       "format": state.exportSettings.format.rawValue,
@@ -142,12 +145,14 @@ enum VideoEditorExporter {
     let hasSequenceEdits = state.hasSequenceEdits
     // A crop is applied by the composition's compositor, before zoom and background.
     let hasCrop = state.cropRect != nil
+    // Project sounds are extra composition tracks.
+    let hasSounds = state.hasSoundClips
 
     // If visual effects, custom audio, speed scaling, a crop, or a multi-clip sequence
     // are in play, use composition-based export. Speed scaling requires the composition
     // path even with no other effects (and even when muted — audio is simply dropped
     // while the video is still time-scaled).
-    if hasCameraEffects || hasBackground || hasCustomAudio || hasSpeed || hasSequenceEdits || hasCrop {
+    if hasCameraEffects || hasBackground || hasCustomAudio || hasSpeed || hasSequenceEdits || hasCrop || hasSounds {
       try await exportWithZooms(state: state, to: scopedOutputURL, progress: progress)
       try await normalizeExportAudioForCompatibilityIfNeeded(
         at: scopedOutputURL,
@@ -939,7 +944,7 @@ enum VideoEditorExporter {
     let sourceAudioTracks = try await asset.loadTracks(withMediaType: .audio)
     guard !sourceAudioTracks.isEmpty else {
       print("\(logPrefix) No audio tracks in source")
-      return nil
+      return try await addSoundTracks(to: composition, state: state, base: nil, logPrefix: logPrefix)
     }
 
     let placements = state.placements
@@ -1004,12 +1009,31 @@ enum VideoEditorExporter {
       logPrefix: logPrefix
     )
     // Preserve pitch on scaled audio (independent of volume/custom mode).
-    return applyPitchPreservation(
+    let recordingMix = applyPitchPreservation(
       to: baseMix,
       tracks: compositionAudioTracks,
       speedMap: speedMap,
       logPrefix: logPrefix
     )
+    return try await addSoundTracks(to: composition, state: state, base: recordingMix, logPrefix: logPrefix)
+  }
+
+  /// The project's sounds, after the recording's audio is laid and scaled: at
+  /// output time, 1x, through the same composer and mix as the preview.
+  private static func addSoundTracks(
+    to composition: AVMutableComposition,
+    state: VideoEditorExportSnapshot,
+    base: AVMutableAudioMix?,
+    logPrefix: String
+  ) async throws -> AVMutableAudioMix? {
+    guard state.hasSoundClips else { return base }
+    let layout = try await VideoEditorSoundComposer.addSoundTracks(
+      state.soundPlacements,
+      to: composition,
+      outputDuration: state.sequenceMap.outputDuration
+    )
+    print("\(logPrefix) Added \(layout.lanes.count) sound track(s) for \(state.soundPlacements.count) sound(s)")
+    return VideoEditorSoundComposer.audioMix(base: base, layout: layout, gains: state.soundGains)
   }
 
   /// Apply per-segment `scaleTimeRange` to a composition track. Scales in reverse order

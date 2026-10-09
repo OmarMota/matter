@@ -117,6 +117,9 @@ struct VideoEditorMainView: View {
       }
     }
     .animation(.spring(response: 0.4, dampingFraction: 0.85), value: state.isExporting)
+    .sheet(item: $state.soundLibraryRequest) { request in
+      VideoEditorSoundLibrarySheet(state: state, request: request)
+    }
     .ignoresSafeArea(.all, edges: .top)
     .task {
       await state.loadMetadata()
@@ -140,6 +143,14 @@ struct VideoEditorMainView: View {
     VStack(spacing: 0) {
       videoWorkspaceRow
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+      // A project's sounds: master level, Library, and the selection's volume.
+      if state.project != nil {
+        VideoEditorSoundBar(state: state)
+          .overlay(alignment: .top) {
+            Rectangle().fill(EditorBrand.hairline).frame(height: 1)
+          }
+      }
 
       // Keep this GeometryReader responsive to parent/window width changes;
       // equatable-wrapping the container can freeze its initial viewport size.

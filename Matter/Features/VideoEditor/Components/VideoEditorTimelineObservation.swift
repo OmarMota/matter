@@ -4,7 +4,7 @@ import Foundation
 
 @MainActor
 final class VideoEditorTimelineObservation: ObservableObject {
-  enum Surface { case container, zoom, speed, clips }
+  enum Surface { case container, zoom, speed, clips, sounds }
   @Published private(set) var revision: UInt64 = 0
   private var subscriptions = Set<AnyCancellable>()
 
@@ -19,7 +19,9 @@ final class VideoEditorTimelineObservation: ObservableObject {
         state.$frameThumbnails.map { _ in () }.eraseToAnyPublisher(),
         state.$isExtractingFrames.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$isZoomTrackVisible.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
-        state.$isSpeedTrackVisible.removeDuplicates().map { _ in () }.eraseToAnyPublisher()
+        state.$isSpeedTrackVisible.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        // Only which lanes exist (sounds / music), not every sound edit.
+        state.$soundClips.map { $0.map(\.isMusic) }.removeDuplicates().map { _ in () }.eraseToAnyPublisher()
       ]
     case .zoom:
       changes += [
@@ -31,6 +33,17 @@ final class VideoEditorTimelineObservation: ObservableObject {
         state.$speedSegments.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$selectedSpeedId.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$zoomSegments.removeDuplicates().map { _ in () }.eraseToAnyPublisher()
+      ]
+    case .sounds:
+      changes += [
+        state.$speedSegments.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$soundClips.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$selectedSoundId.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$selectedSoundIds.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$inspectedSoundId.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$soundsLevel.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$renderedSounds.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$renderingSoundIDs.removeDuplicates().map { _ in () }.eraseToAnyPublisher()
       ]
     case .clips:
       changes += [
