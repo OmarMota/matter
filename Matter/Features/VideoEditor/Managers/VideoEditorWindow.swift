@@ -25,6 +25,10 @@ enum VideoEditorKeyCommand: Equatable {
   case deleteSelection
   case step(frames: Int)
   case jump(seconds: Double)
+  /// ⌘A: every sound on the Sounds lane.
+  case selectAll
+  /// Esc: drop the sound selection.
+  case deselect
 }
 
 /// Custom NSWindow for video editing with dark mode appearance
@@ -33,6 +37,7 @@ class VideoEditorWindow: NSWindow {
   private static let copyKeyCode: UInt16 = 8 // kVK_ANSI_C
   private static let spaceKeyCode: UInt16 = 49 // kVK_Space
   private static let deleteKeyCode: UInt16 = 51 // kVK_Delete
+  private static let escapeKeyCode: UInt16 = 53 // kVK_Escape
   private static let forwardDeleteKeyCode: UInt16 = 117 // kVK_ForwardDelete
   private static let leftArrowKeyCode: UInt16 = 123 // kVK_LeftArrow
   private static let rightArrowKeyCode: UInt16 = 124 // kVK_RightArrow
@@ -45,6 +50,8 @@ class VideoEditorWindow: NSWindow {
   /// The command a bare key stands for, or nil. Shift only changes the arrows.
   static func keyCommand(keyCode: UInt16, characters: String?, modifiers: NSEvent.ModifierFlags) -> VideoEditorKeyCommand? {
     let relevant = modifiers.intersection([.command, .shift, .option, .control])
+    if relevant == .command, characters?.lowercased() == "a" { return .selectAll }
+    if relevant.isEmpty, keyCode == escapeKeyCode { return .deselect }
     if relevant.isEmpty || relevant == .shift {
       switch keyCode {
       case leftArrowKeyCode: return relevant == .shift ? .jump(seconds: -5) : .step(frames: -1)

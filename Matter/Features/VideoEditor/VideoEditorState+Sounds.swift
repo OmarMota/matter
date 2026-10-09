@@ -117,10 +117,10 @@ extension VideoEditorState {
   var soundGains: [String: VideoEditorSoundComposer.Gain] {
     let effectTriggers = soundEffectTriggers()
     var videoTriggers: [ClosedRange<TimeInterval>]?
-    let level = Float(min(1, max(0, soundsLevel)))
+    let mix = laneMix
     return Dictionary(uniqueKeysWithValues: soundClips.map { clip in
-      // The Sounds master level scales every effect; the music has its own volume.
-      let volume = clip.isMusic ? clip.mixVolume : clip.mixVolume * level
+      // Each lane's header level and mute scale its clips.
+      let volume = clip.mixVolume * (clip.isMusic ? mix.musicGain : mix.soundsGain)
       var gain = VideoEditorSoundComposer.Gain(volume: volume, fadeIn: clip.fadeIn, fadeOut: clip.fadeOut)
       if clip.isMusic, clip.ducking.isEnabled {
         var triggers = effectTriggers
@@ -233,6 +233,35 @@ extension VideoEditorState {
     }
     if selectedZoomId != nil { selectedZoomId = nil }
     if selectedSpeedId != nil { selectedSpeedId = nil }
+  }
+
+  var hasSoundSelection: Bool {
+    selectedSoundId != nil || !selectedSoundIds.isEmpty
+  }
+
+  func selectAllSoundEffects() {
+    let ids = Set(effectSounds.map(\.id))
+    selectedSoundIds = ids
+    if selectedSoundId == nil || !ids.contains(selectedSoundId ?? "") { selectedSoundId = effectSounds.first?.id }
+    if selectedZoomId != nil { selectedZoomId = nil }
+    if selectedSpeedId != nil { selectedSpeedId = nil }
+  }
+
+  /// Select the sounds whose blocks fall between two timeline times (a
+  /// marquee), adding to the selection when `extending`.
+  func selectSounds(inSequence range: ClosedRange<TimeInterval>, music: Bool, extending: Bool) {
+    let hit = soundClips.filter { clip in
+      guard clip.isMusic == music, let span = soundSequenceRange(for: clip) else { return false }
+      return span.lowerBound <= range.upperBound && span.upperBound >= range.lowerBound
+    }.map(\.id)
+    var ids = extending ? selectedSoundIds.union([selectedSoundId].compactMap { $0 }) : []
+    ids.formUnion(hit)
+    selectedSoundIds = ids
+    selectedSoundId = hit.first ?? (ids.contains(selectedSoundId ?? "") ? selectedSoundId : ids.first)
+    if !ids.isEmpty {
+      if selectedZoomId != nil { selectedZoomId = nil }
+      if selectedSpeedId != nil { selectedSpeedId = nil }
+    }
   }
 
   func clearSoundSelection() {

@@ -41,8 +41,13 @@ struct VideoTimelineView: View {
 
   @State private var isAudioSettingsOpen = false
 
-  init(state: VideoEditorState) {
+  /// Height the timeline has (the divider above it sets it); nil lays the
+  /// lanes out at their natural sizes.
+  let availableHeight: CGFloat?
+
+  init(state: VideoEditorState, availableHeight: CGFloat? = nil) {
     self.state = state
+    self.availableHeight = availableHeight
     _observation = StateObject(wrappedValue: VideoEditorTimelineObservation(state: state, surface: .container))
     _viewport = ObservedObject(wrappedValue: state.timelineViewport)
     self.playbackState = state.playbackState
@@ -50,42 +55,56 @@ struct VideoTimelineView: View {
 
   private var showsZoomLane: Bool { state.isZoomTrackVisible && !state.isGIF }
   private var showsSpeedLane: Bool { state.isSpeedTrackVisible && !state.isGIF }
-  private var showsAudioLane: Bool { !state.isGIF }
+  /// The recording's own sound. A silent recording (a project's video) has
+  /// nothing to show, so the lane goes.
+  private var showsAudioLane: Bool { !state.isGIF && (!state.audioTrackRoles.isEmpty || state.hasInsertedClips) }
   private var showsSoundsLane: Bool { !state.isGIF && (state.project != nil || !state.effectSounds.isEmpty) }
   private var showsMusicLane: Bool { !state.isGIF && (state.project != nil || !state.musicSounds.isEmpty) }
 
-  /// Lanes in order, with the y each one starts at.
+  /// One row of the timeline: its natural height and the least it may be
+  /// squeezed to when the divider above the timeline is pulled down.
+  struct RowSize: Equatable {
+    var natural: CGFloat
+    var minimum: CGFloat
+  }
+
+  /// Lanes in order, with the y each one starts at, fitted to the available
+  /// height: rows shrink together towards their minimums, and below that the
+  /// timeline scrolls.
   private var lanes: [(lane: Lane, y: CGFloat, height: CGFloat)] {
+    var rows: [(lane: Lane?, size: RowSize)] = [(nil, RowSize(natural: Self.videoLaneTop, minimum: 18))]
+    rows.append((.video, RowSize(natural: Self.videoLaneHeight, minimum: 40)))
+    func add(_ lane: Lane, _ size: RowSize) {
+      rows.append((nil, RowSize(natural: Self.laneGap, minimum: 4)))
+      rows.append((lane, size))
+    }
+    if showsZoomLane { add(.zoom, RowSize(natural: Self.effectLaneHeight, minimum: Self.effectLaneHeight)) }
+    if showsSpeedLane { add(.speed, RowSize(natural: Self.effectLaneHeight, minimum: Self.effectLaneHeight)) }
+    if showsSoundsLane { add(.sounds, RowSize(natural: Self.soundLaneHeight, minimum: 22)) }
+    if showsMusicLane { add(.music, RowSize(natural: Self.musicLaneHeight, minimum: 22)) }
+    if showsAudioLane { add(.audio, RowSize(natural: Self.audioLaneHeight, minimum: 24)) }
+
+    let heights = Self.fit(
+      rows.map(\.size),
+      into: availableHeight.map { $0 - Self.rulerHeight - Self.bottomPadding }
+    )
     var result: [(Lane, CGFloat, CGFloat)] = []
-    var y = Self.rulerHeight + Self.videoLaneTop
-    result.append((.video, y, Self.videoLaneHeight))
-    y += Self.videoLaneHeight
-    if showsZoomLane {
-      y += Self.laneGap
-      result.append((.zoom, y, Self.effectLaneHeight))
-      y += Self.effectLaneHeight
-    }
-    if showsSpeedLane {
-      y += Self.laneGap
-      result.append((.speed, y, Self.effectLaneHeight))
-      y += Self.effectLaneHeight
-    }
-    if showsSoundsLane {
-      y += Self.laneGap
-      result.append((.sounds, y, Self.soundLaneHeight))
-      y += Self.soundLaneHeight
-    }
-    if showsMusicLane {
-      y += Self.laneGap
-      result.append((.music, y, Self.musicLaneHeight))
-      y += Self.musicLaneHeight
-    }
-    if showsAudioLane {
-      y += Self.laneGap
-      result.append((.audio, y, Self.audioLaneHeight))
-      y += Self.audioLaneHeight
+    var y = Self.rulerHeight
+    for (row, height) in zip(rows, heights) {
+      if let lane = row.lane { result.append((lane, y, height)) }
+      y += height
     }
     return result
+  }
+
+  /// Heights for rows in `available` points: natural when they fit, else each
+  /// squeezed by the same share of its slack, never below its minimum.
+  static func fit(_ rows: [RowSize], into available: CGFloat?) -> [CGFloat] {
+    let natural = rows.reduce(0) { $0 + $1.natural }
+    let minimum = rows.reduce(0) { $0 + $1.minimum }
+    guard let available, available < natural, natural > minimum else { return rows.map(\.natural) }
+    let share = max(0, min(1, (available - minimum) / (natural - minimum)))
+    return rows.map { $0.minimum + ($0.natural - $0.minimum) * share }
   }
 
   private var totalHeight: CGFloat {
@@ -99,7 +118,31 @@ struct VideoTimelineView: View {
   var body: some View {
     let _ = observation.revision
     let laneLayout = lanes
-    return HStack(spacing: 0) {
+    let height = totalHeight
+    // Squeezed past every row's minimum: the lanes scroll.
+    if let availableHeight, height > availableHeight + 0.5 {
+      ScrollView(.vertical) {
+        timelineBody(laneLayout)
+      }
+      .scrollIndicators(.visible)
+      .overlay(alignment: .topTrailing) { zoomControl }
+    } else {
+      timelineBody(laneLayout)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .overlay(alignment: .topTrailing) { zoomControl }
+    }
+  }
+
+  // MARK: - Zoom (the ruler's right end)
+
+  private var zoomControl: some View {
+    VideoEditorTimelineZoomSlider(state: state)
+      .padding(.trailing, 8)
+      .padding(.top, 5)
+  }
+
+  private func timelineBody(_ laneLayout: [(lane: Lane, y: CGFloat, height: CGFloat)]) -> some View {
+    HStack(spacing: 0) {
       gutter(laneLayout)
         .frame(width: Self.gutterWidth, height: totalHeight, alignment: .topLeading)
 
@@ -142,12 +185,31 @@ struct VideoTimelineView: View {
     .background(EditorBrand.panel)
   }
 
+  /// Where the selection's floating actions go: just above the first selected
+  /// sound, on the lane it belongs to.
+  private func selectionToolbarPosition(
+    _ laneLayout: [(lane: Lane, y: CGFloat, height: CGFloat)],
+    width: CGFloat
+  ) -> CGPoint? {
+    guard let primary = state.selectedSounds.first,
+          let entry = laneLayout.first(where: { $0.lane == (primary.isMusic ? .music : .sounds) })
+    else { return nil }
+    let starts = state.selectedSounds
+      .filter { $0.isMusic == primary.isMusic }
+      .compactMap { state.soundSequenceRange(for: $0)?.lowerBound }
+    guard let first = starts.min() else { return nil }
+    let visibleLeft = viewport.scrollOffset + 2
+    let visibleRight = viewport.scrollOffset + viewport.viewportWidth - VideoEditorSoundSelectionToolbar.width - 2
+    let x = max(visibleLeft, min(Self.x(for: first, timelineWidth: width, state: state), max(visibleLeft, visibleRight)))
+    return CGPoint(x: x, y: max(Self.rulerHeight, entry.y - VideoEditorSoundSelectionToolbar.height - 3))
+  }
+
   // MARK: - Gutter
 
   private func gutter(_ laneLayout: [(lane: Lane, y: CGFloat, height: CGFloat)]) -> some View {
     ZStack(alignment: .topLeading) {
       ForEach(laneLayout, id: \.lane) { entry in
-        laneIcon(entry.lane)
+        laneIcon(entry.lane, height: entry.height)
           .frame(width: Self.gutterWidth, height: entry.height)
           .offset(y: entry.y)
       }
@@ -155,7 +217,7 @@ struct VideoTimelineView: View {
   }
 
   @ViewBuilder
-  private func laneIcon(_ lane: Lane) -> some View {
+  private func laneIcon(_ lane: Lane, height: CGFloat) -> some View {
     switch lane {
     case .video:
       gutterGlyph("play.rectangle", help: L10n.VideoEditor.videoLane)
@@ -164,9 +226,9 @@ struct VideoTimelineView: View {
     case .speed:
       gutterGlyph("gauge.with.dots.needle.67percent", help: L10n.VideoEditor.speeds)
     case .sounds:
-      gutterGlyph("speaker.wave.2", help: L10n.VideoProject.soundsLaneHint)
+      VideoEditorLaneHeader(state: state, lane: .sounds, height: height)
     case .music:
-      gutterGlyph("music.quarternote.3", help: L10n.VideoProject.musicLaneHint)
+      VideoEditorLaneHeader(state: state, lane: .music, height: height)
     case .audio:
       Button {
         isAudioSettingsOpen.toggle()
@@ -209,6 +271,12 @@ struct VideoTimelineView: View {
       ForEach(laneLayout, id: \.lane) { entry in
         lane(entry.lane, height: entry.height, width: contentWidth)
           .offset(y: entry.y)
+      }
+
+      // The selected sounds' actions, floating over the lane above them.
+      if let position = selectionToolbarPosition(laneLayout, width: contentWidth) {
+        VideoEditorSoundSelectionToolbar(state: state)
+          .offset(x: position.x, y: position.y)
       }
     }
   }
@@ -426,5 +494,51 @@ private struct PlayheadArrowCap: Shape {
     path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
     path.closeSubpath()
     return path
+  }
+}
+
+// MARK: - Zoom
+
+/// The timeline's zoom, at the ruler's right end: a slider and Fit. Pinch and
+/// ⌘= / ⌘- / ⌘0 drive the same viewport.
+struct VideoEditorTimelineZoomSlider: View {
+  let state: VideoEditorState
+  @ObservedObject private var viewport: VideoEditorTimelineViewport
+
+  init(state: VideoEditorState) {
+    self.state = state
+    _viewport = ObservedObject(wrappedValue: state.timelineViewport)
+  }
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Image(systemName: "minus.magnifyingglass")
+        .font(.system(size: 10, weight: .medium))
+        .foregroundStyle(EditorBrand.ink40)
+      Slider(
+        value: Binding(
+          get: { Double(log(max(1, viewport.zoomLevel))) },
+          set: { value in
+            viewport.setZoom(CGFloat(exp(value)), anchorTime: CMTimeGetSeconds(state.currentTime))
+          }
+        ),
+        in: 0 ... Double(log(max(1.0001, viewport.effectiveMaxZoom)))
+      )
+      .controlSize(.mini)
+      .tint(EditorBrand.chalk)
+      .frame(width: 96)
+      .help(L10n.VideoEditorTimeline.zoomIn)
+      Image(systemName: "plus.magnifyingglass")
+        .font(.system(size: 10, weight: .medium))
+        .foregroundStyle(EditorBrand.ink40)
+      Button(L10n.VideoEditorTimeline.fit) { viewport.fit() }
+        .buttonStyle(.plain)
+        .font(EditorBrand.mono(9.5))
+        .foregroundStyle(viewport.isFit ? EditorBrand.ink40 : EditorBrand.chalk)
+    }
+    .padding(.horizontal, 8)
+    .frame(height: 22)
+    .background(EditorBrand.panel.opacity(0.92))
+    .overlay(Rectangle().strokeBorder(EditorBrand.hairline, lineWidth: 1))
   }
 }

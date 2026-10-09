@@ -278,8 +278,8 @@ enum EditorAction: Equatable {
   /// Any edit on the Sounds lane (move, volume, preset, delete…) as a whole-lane
   /// snapshot. Slider drags coalesce into one entry.
   case replaceSoundClips(old: [VideoEditorSoundClip], new: [VideoEditorSoundClip])
-  /// The Sounds lane's master level.
-  case soundsLevel(old: Double, new: Double)
+  /// The Sounds / Music lane headers' level and mute.
+  case laneMix(old: VideoEditorLaneMix, new: VideoEditorLaneMix)
 }
 
 /// Playback state changes frequently, so it stays isolated from the broader editor model.
@@ -673,15 +673,20 @@ final class VideoEditorState: ObservableObject {
   @Published var inspectedSoundId: String?
   /// The sound library sheet, when open (add at the playhead, or replace).
   @Published var soundLibraryRequest: VideoEditorSoundLibraryRequest?
-  /// Master level of the sound effects (not the music), 0…1.
-  @Published var soundsLevel: Double = 1 {
+  /// The Sounds and Music lanes' level and mute (their headers).
+  @Published var laneMix: VideoEditorLaneMix = .default {
     didSet {
-      guard soundsLevel != oldValue else { return }
+      guard laneMix != oldValue else { return }
       updateHasUnsavedChanges()
       syncPlayerAudioWithExportSettings()
     }
   }
-  private var initialSoundsLevel: Double = 1
+  private var initialLaneMix: VideoEditorLaneMix = .default
+
+  /// The sound effects' lane level, 0…1.
+  var soundsLevel: Double {
+    laneMix.soundsLevel
+  }
   /// Sounds rendered with their preset/boost, by clip id.
   @Published var renderedSounds: [String: VideoEditorRenderedSound] = [:]
   @Published var renderingSoundIDs: Set<String> = []
@@ -1048,9 +1053,9 @@ final class VideoEditorState: ObservableObject {
     let initialSounds = sessionData?.soundClips ?? project?.record.currentSounds ?? []
     soundClips = initialSounds
     initialSoundClips = initialSounds
-    let initialLevel = sessionData?.soundsLevel ?? 1
-    soundsLevel = initialLevel
-    initialSoundsLevel = initialLevel
+    let initialMix = sessionData?.laneMix ?? .default
+    laneMix = initialMix
+    initialLaneMix = initialMix
     asset = AVAsset(url: editorAssetURL)
     let item = AVPlayerItem(asset: asset)
     primaryPlayerItem = item
@@ -1369,6 +1374,9 @@ final class VideoEditorState: ObservableObject {
   private var speedPreviewBuildTask: Task<Void, Never>?
   private var speedTrackDragInProgress = false
   private var speedTrackDragDidChange = false
+  /// Scrub chase: a seek is landing, and where to go once it has.
+  private var scrubChaseInFlight = false
+  private var scrubChaseTarget: TimeInterval?
   /// Pre-drag snapshot for clip trim gestures (one undo entry per gesture).
   private var clipTrimOriginal: TimelineClip?
   private let primaryPlayerItem: AVPlayerItem
@@ -1519,15 +1527,62 @@ final class VideoEditorState: ObservableObject {
   }
 
   /// Scrubbing follows the timeline, spaces included.
+  ///
+  /// While a scrub gesture is live the picture "chases" the pointer: one exact
+  /// seek at a time, and when it lands the latest position is sought next. A
+  /// new exact seek per drag tick cancelled the one before, so on long-GOP
+  /// recordings no seek ever finished and the frame froze until release.
   func scrub(to time: CMTime) {
     let clampedTime = normalizedTimelineTime(time)
     playbackState.setCurrentTime(clampedTime)
-    seekPlayerInternally(to: CMTimeGetSeconds(clampedTime))
+    if playbackState.isScrubbing {
+      chaseScrub(to: CMTimeGetSeconds(clampedTime))
+    } else {
+      seekPlayerInternally(to: CMTimeGetSeconds(clampedTime))
+    }
     updateClipActionAvailability()
   }
 
   func endScrubbing() {
     playbackState.setScrubbing(false)
+    scrubChaseTarget = nil
+    // Land exactly where the gesture ended, through the normal seek path.
+    seekPlayerInternally(to: CMTimeGetSeconds(currentTime))
+  }
+
+  private func chaseScrub(to sequenceSeconds: TimeInterval) {
+    guard !speedPreviewIsPreparing else { return }
+    if scrubChaseInFlight {
+      scrubChaseTarget = sequenceSeconds
+      return
+    }
+    let itemTime: TimeInterval
+    if speedPreviewItem === player.currentItem {
+      guard let output = previewOutputTime(atTimeline: sequenceSeconds) else { return }
+      itemTime = output
+    } else if let context = sourceContext(atSequence: sequenceSeconds) {
+      activeClipId = context.clip.id
+      activateItemIfNeeded(for: context.clip)
+      itemTime = context.sourceTime
+    } else {
+      return
+    }
+    scrubChaseInFlight = true
+    internalSeekToken = nil
+    player.seek(
+      to: CMTime(seconds: itemTime, preferredTimescale: 600),
+      toleranceBefore: .zero,
+      toleranceAfter: .zero
+    ) { [weak self] _ in
+      Task { @MainActor [weak self] in
+        guard let self else { return }
+        scrubChaseInFlight = false
+        if let next = scrubChaseTarget, playbackState.isScrubbing {
+          scrubChaseTarget = nil
+          chaseScrub(to: next)
+        }
+      }
+    }
   }
 
   // MARK: - Player Item Management (clip sequence)
@@ -2092,7 +2147,7 @@ final class VideoEditorState: ObservableObject {
     initialBackgroundCornerRadius = backgroundCornerRadius
     initialExportSettings = exportSettings
     initialSoundClips = soundClips
-    initialSoundsLevel = soundsLevel
+    initialLaneMix = laneMix
     clearUndoHistory()
   }
 
@@ -2221,10 +2276,10 @@ final class VideoEditorState: ObservableObject {
       lastSoundEdit = nil
       redoStack.append(.replaceSoundClips(old: new, new: old))
 
-    case .soundsLevel(let old, let new):
-      soundsLevel = old
+    case .laneMix(let old, let new):
+      laneMix = old
       lastSoundEdit = nil
-      redoStack.append(.soundsLevel(old: new, new: old))
+      redoStack.append(.laneMix(old: new, new: old))
     }
   }
 
@@ -2331,10 +2386,10 @@ final class VideoEditorState: ObservableObject {
       lastSoundEdit = nil
       undoStack.append(.replaceSoundClips(old: new, new: old))
 
-    case .soundsLevel(let old, let new):
-      soundsLevel = old
+    case .laneMix(let old, let new):
+      laneMix = old
       lastSoundEdit = nil
-      undoStack.append(.soundsLevel(old: new, new: old))
+      undoStack.append(.laneMix(old: new, new: old))
     }
   }
 
@@ -2352,22 +2407,30 @@ final class VideoEditorState: ObservableObject {
     updateUndoRedoState()
   }
 
-  /// Set the sound effects' master level; a slider drag is one undo step.
-  func setSoundsLevel(_ level: Double) {
-    let clamped = min(1, max(0, level))
-    let old = soundsLevel
-    guard clamped != old else { return }
+  /// Change a lane header's level or mute; a drag (same key) is one undo step.
+  func setLaneMix(coalescingKey: String? = nil, _ change: (inout VideoEditorLaneMix) -> Void) {
+    var new = laneMix
+    change(&new)
+    new.soundsLevel = min(1, max(0, new.soundsLevel))
+    new.musicLevel = min(1, max(0, new.musicLevel))
+    let old = laneMix
+    guard new != old else { return }
     let now = ProcessInfo.processInfo.systemUptime
-    if let last = lastSoundEdit, last.key == "sounds-level", now - last.at < 1.0,
-       case .soundsLevel(let original, _)? = undoStack.last {
-      undoStack[undoStack.count - 1] = .soundsLevel(old: original, new: clamped)
+    if let coalescingKey, let last = lastSoundEdit, last.key == coalescingKey, now - last.at < 1.0,
+       case .laneMix(let original, _)? = undoStack.last {
+      undoStack[undoStack.count - 1] = .laneMix(old: original, new: new)
       redoStack.removeAll()
     } else {
-      recordAction(.soundsLevel(old: old, new: clamped))
+      recordAction(.laneMix(old: old, new: new))
     }
-    soundsLevel = clamped
-    lastSoundEdit = ("sounds-level", now)
+    laneMix = new
+    lastSoundEdit = coalescingKey.map { ($0, now) }
     updateUndoRedoState()
+  }
+
+  /// The sound effects' lane level, 0…1 (one undo step per drag).
+  func setSoundsLevel(_ level: Double) {
+    setLaneMix(coalescingKey: "sounds-level") { $0.soundsLevel = level }
   }
 
   /// The player item the preview plays for the current recipe — the same
@@ -3027,7 +3090,9 @@ final class VideoEditorState: ObservableObject {
 
   /// ⌫: remove the selected space, else delete the selected piece.
   func deleteSelection() {
-    if selectedGap != nil {
+    if hasSoundSelection {
+      deleteSelectedSounds()
+    } else if selectedGap != nil {
       removeSelectedGap()
     } else {
       deleteSelectedClip()
@@ -3036,7 +3101,7 @@ final class VideoEditorState: ObservableObject {
 
   /// Whether ⌫ / the delete button would do anything.
   var canDeleteSelection: Bool {
-    selectedGap != nil || canDeleteSelectedClip
+    hasSoundSelection || selectedGap != nil || canDeleteSelectedClip
   }
 
   // MARK: Keys
@@ -3053,8 +3118,17 @@ final class VideoEditorState: ObservableObject {
       timelineTool = .cut
     case .cutAtPlayhead:
       splitAtPlayhead()
+    case .selectAll:
+      // ⌘A selects every sound effect of a project (the lane is the only
+      // multi-selection on the timeline).
+      guard !effectSounds.isEmpty else { return false }
+      selectAllSoundEffects()
+    case .deselect:
+      guard hasSoundSelection || inspectedSoundId != nil else { return false }
+      inspectedSoundId = nil
+      clearSoundSelection()
     case .deleteSelection:
-      if !selectedSoundIds.isEmpty || selectedSoundId != nil {
+      if hasSoundSelection {
         deleteSelectedSounds()
       } else if let id = selectedZoomId {
         removeZoom(id: id)
@@ -3767,7 +3841,7 @@ final class VideoEditorState: ObservableObject {
     let bgCornerChanged = backgroundCornerRadius != initialBackgroundCornerRadius
     let backgroundChanged = bgStyleChanged || bgPaddingChanged || bgShadowChanged || bgCornerChanged
     let exportSettingsChanged = exportSettings != initialExportSettings
-    let soundsChanged = soundClips != initialSoundClips || soundsLevel != initialSoundsLevel
+    let soundsChanged = soundClips != initialSoundClips || laneMix != initialLaneMix
     let changed = clipsChanged || muteChanged || zoomsChanged || speedsChanged
       || backgroundChanged || exportSettingsChanged || soundsChanged
     if hasUnsavedChanges != changed { hasUnsavedChanges = changed }

@@ -7,9 +7,11 @@
 //  room), the music a long block with its waveform. Same chips as the zoom and
 //  speed lanes: one flat fill, a hairline, chalk when selected.
 //
-//  Click a sound to select it (⇧/⌘-click for more; its volume is in the Sounds
-//  bar above the timeline), double-click for its inspector, drag its volume
-//  line up or down, drag it anywhere else to move it in
+//  Click a sound to select it (⇧/⌘-click for more, ⌘A all, Esc none, or drag a
+//  marquee from empty space); the selection's actions float just above it
+//  (volume, mute, Replace, Edit, Delete). Click empty space to add a sound
+//  there from the library. Double-click a sound for its inspector, drag its
+//  volume line up or down, drag it anywhere else to move it in
 //  time (the picture follows the drag so the sound can be lined up with its
 //  frame; it snaps to 1/60 s, ⌥ drags freely); right-click for the quick
 //  actions and to add audio. Blocks are drawn in one Canvas, so a project with
@@ -44,6 +46,8 @@ struct VideoEditorSoundLaneView: View {
   @State private var dragGrabOffset: TimeInterval = 0
   @State private var dragPreviewStart: TimeInterval?
   @State private var hoverLocation: CGPoint?
+  /// A marquee from empty lane space: where it started and where it is now.
+  @State private var marquee: (from: CGFloat, to: CGFloat)?
 
   /// Drags land on 1/60 s unless ⌥ is held.
   static let snapRate: Double = 60
@@ -87,23 +91,42 @@ struct VideoEditorSoundLaneView: View {
       }
       .allowsHitTesting(false)
 
+      // An empty lane says what a click does.
       if laneClips.isEmpty, state.project != nil {
-        Button {
-          presentAddPanel()
-        } label: {
-          Label(
-            content == .music ? L10n.VideoProject.addMusic : L10n.VideoProject.addSoundAtPlayhead,
-            systemImage: "plus"
-          )
-          .font(EditorBrand.mono(10))
-          .foregroundStyle(EditorBrand.ink50)
-          .padding(.horizontal, 8)
-          .frame(height: height)
-          .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+        Label(
+          content == .music ? L10n.VideoProject.musicLanePlaceholder : L10n.VideoProject.soundsLanePlaceholder,
+          systemImage: "plus"
+        )
+        .font(EditorBrand.mono(10))
+        .foregroundStyle(EditorBrand.ink40)
+        .padding(.horizontal, 8)
+        .frame(height: height)
         .offset(x: max(0, (visibleRange?.lowerBound ?? 0)))
+        .allowsHitTesting(false)
       }
+
+      // Over empty space: a ghost of what a click adds, at the pointer.
+      if let hover = hoverLocation, marquee == nil, dragSoundId == nil, state.project != nil,
+         hit(blocks, atX: hover.x) == nil, !state.hasSoundSelection {
+        Text("+ " + (content == .music ? L10n.VideoProject.musicCaption : L10n.VideoProject.soundCaption))
+          .font(EditorBrand.mono(9.5))
+          .foregroundStyle(EditorBrand.chalk)
+          .padding(.horizontal, 5)
+          .frame(height: height - Self.blockInset * 2)
+          .overlay(Rectangle().strokeBorder(EditorBrand.ink(0.45), style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
+          .offset(x: min(hover.x, timelineWidth - 70), y: Self.blockInset)
+          .allowsHitTesting(false)
+      }
+
+      if let marquee {
+        Rectangle()
+          .fill(EditorBrand.ink(0.12))
+          .overlay(Rectangle().strokeBorder(EditorBrand.ink(0.7), lineWidth: 1))
+          .frame(width: abs(marquee.to - marquee.from), height: height)
+          .offset(x: min(marquee.from, marquee.to))
+          .allowsHitTesting(false)
+      }
+
 
       if let id = state.inspectedSoundId, let block = blocks.first(where: { $0.id == id }) {
         TimelineSegmentPopoverAnchor(
@@ -139,16 +162,28 @@ struct VideoEditorSoundLaneView: View {
       let modifiers = NSEvent.modifierFlags
       if let block = hit(blocks, atX: location.x) {
         state.selectSound(id: block.id, extending: modifiers.contains(.shift) || modifiers.contains(.command))
-      } else {
+      } else if state.hasSoundSelection || state.inspectedSoundId != nil {
+        // The first click on empty space drops the selection…
         state.selectSound(id: nil)
         state.inspectedSoundId = nil
+      } else if state.project != nil {
+        // …and on an empty row it adds a sound right there.
+        switch content {
+        case .effects: state.soundLibraryRequest = .add(atSequence: time(atX: location.x))
+        case .music: presentAddPanel()
+        }
       }
     }
     .onContinuousHover { phase in
       switch phase {
       case .active(let location):
         hoverLocation = location
-        if hit(blocks, atX: location.x) != nil { NSCursor.openHand.set() } else { NSCursor.arrow.set() }
+        if let block = hit(blocks, atX: location.x) {
+          let onVolume = abs(location.y - Self.volumeY(block.clip.volume, in: block.rect)) <= 4
+          (onVolume ? NSCursor.resizeUpDown : NSCursor.openHand).set()
+        } else {
+          NSCursor.arrow.set()
+        }
       case .ended:
         hoverLocation = nil
         NSCursor.arrow.set()
@@ -371,10 +406,18 @@ struct VideoEditorSoundLaneView: View {
           }
           return
         }
+        if let current = marquee {
+          marquee = (current.from, max(0, min(timelineWidth, value.location.x)))
+          return
+        }
         if dragSoundId == nil {
           guard let block = hit(blocks, atX: value.startLocation.x),
                 let span = state.soundSequenceRange(for: block.clip)
-          else { return }
+          else {
+            // From empty space: a marquee.
+            marquee = (value.startLocation.x, max(0, min(timelineWidth, value.location.x)))
+            return
+          }
           // Grabbed on its volume line: change the volume, not the time.
           if abs(value.startLocation.y - Self.volumeY(block.clip.volume, in: block.rect)) <= 4 {
             if !state.isSoundSelected(block.id) { state.selectSound(id: block.id) }
@@ -401,6 +444,16 @@ struct VideoEditorSoundLaneView: View {
         state.scrub(to: CMTime(seconds: start, preferredTimescale: 600))
       }
       .onEnded { _ in
+        if let box = marquee {
+          marquee = nil
+          let modifiers = NSEvent.modifierFlags
+          state.selectSounds(
+            inSequence: time(atX: min(box.from, box.to)) ... time(atX: max(box.from, box.to)),
+            music: content == .music,
+            extending: modifiers.contains(.shift) || modifiers.contains(.command)
+          )
+          return
+        }
         if volumeDrag != nil {
           volumeDrag = nil
           NSCursor.arrow.set()
@@ -478,6 +531,13 @@ struct VideoEditorSoundLaneView: View {
           content == .music ? L10n.VideoProject.addMusic : L10n.VideoProject.addSoundAtPlayhead,
           systemImage: "plus"
         )
+      }
+      if content == .effects, !state.effectSounds.isEmpty {
+        Button {
+          state.selectAllSoundEffects()
+        } label: {
+          Label(L10n.VideoProject.selectAllSounds, systemImage: "checkmark.rectangle.stack")
+        }
       }
       if target != nil { Divider() }
     }

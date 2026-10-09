@@ -18,7 +18,7 @@ final class VideoEditorWaveformCache: ObservableObject {
   /// the asset has no audio.
   @Published private(set) var peaks: [URL: [Float]] = [:]
 
-  nonisolated static let bucketsPerSecond: Double = 20
+  nonisolated static let bucketsPerSecond: Double = 100
 
   private var inFlight: Set<URL> = []
 

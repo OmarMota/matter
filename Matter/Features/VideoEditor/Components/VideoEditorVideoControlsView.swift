@@ -4,8 +4,8 @@
 //
 //  The one row of controls under the picture (brand/editor.html): history and
 //  delete on the left, playback in the middle around a big chalk play button, and
-//  on the right the two timeline tools (Select V, Cut C), the safe-area guides
-//  over the picture, and the timeline zoom.
+//  on the right the two timeline tools (Select V, Cut C) and the safe-area
+//  guides over the picture. The zoom lives on the timeline's ruler.
 //
 
 import AppKit
@@ -20,6 +20,8 @@ struct VideoControlsView: View {
 
   /// The long jump of the outer transport buttons (and ⇧← / ⇧→).
   static let jumpSeconds: Double = 5
+  /// The row's buttons: compact, so the picture and the timeline get the room.
+  static let buttonSize: CGFloat = 28
 
   init(state: VideoEditorState) {
     _state = ObservedObject(wrappedValue: state)
@@ -38,8 +40,8 @@ struct VideoControlsView: View {
       rightGroup
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 12)
+    .padding(.horizontal, 12)
+    .padding(.vertical, 5)
     .background(EditorBrand.black)
     .overlay(alignment: .top) {
       Rectangle().fill(EditorBrand.hairline).frame(height: 1)
@@ -89,9 +91,9 @@ struct VideoControlsView: View {
         state.togglePlayback()
       } label: {
         Image(systemName: playbackState.isPlaying ? "pause.fill" : "play.fill")
-          .font(.system(size: 18, weight: .bold))
+          .font(.system(size: 14, weight: .bold))
       }
-      .buttonStyle(EditorPlayButtonStyle())
+      .buttonStyle(EditorPlayButtonStyle(size: 34))
       .help(playbackState.isPlaying ? L10n.VideoEditor.pauseHint : L10n.VideoEditor.playHint)
       .accessibilityLabel(playbackState.isPlaying ? L10n.VideoEditor.pauseHint : L10n.VideoEditor.playHint)
 
@@ -127,7 +129,7 @@ struct VideoControlsView: View {
             ),
           ],
           selection: state.timelineTool,
-          height: 38
+          height: 28
         ) { tool in
           state.timelineTool = tool
         }
@@ -136,41 +138,15 @@ struct VideoControlsView: View {
       // Title/Action Safe guides (and the layers menu beside it).
       VideoEditorGuidesControl()
 
-      if !state.isGIF {
-        zoomSlider
-      }
     }
-  }
-
-  private var zoomSlider: some View {
-    HStack(spacing: 8) {
-      Text(L10n.VideoEditor.zoomLabel.uppercased())
-        .font(EditorBrand.mono(11))
-        .foregroundStyle(EditorBrand.ink40)
-        .fixedSize()
-      Slider(
-        value: Binding(
-          get: { Double(log(max(1, viewport.zoomLevel))) },
-          set: { value in
-            viewport.setZoom(CGFloat(exp(value)), anchorTime: CMTimeGetSeconds(playbackState.currentTime))
-          }
-        ),
-        in: 0 ... Double(log(max(1.0001, viewport.effectiveMaxZoom)))
-      )
-      .controlSize(.mini)
-      .tint(EditorBrand.chalk)
-      .frame(width: 110)
-      .help(L10n.VideoEditorTimeline.zoomIn)
-    }
-    .padding(.leading, 6)
   }
 
   private func iconButton(_ systemName: String, help: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: systemName)
-        .font(.system(size: 14, weight: .medium))
+        .font(.system(size: 12, weight: .medium))
     }
-    .buttonStyle(EditorIconButtonStyle())
+    .buttonStyle(EditorIconButtonStyle(size: Self.buttonSize))
     .help(help)
     .accessibilityLabel(help)
   }

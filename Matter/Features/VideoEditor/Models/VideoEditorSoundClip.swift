@@ -139,6 +139,48 @@ extension VideoEditorSoundClip {
   }
 }
 
+// MARK: - Lane mix
+
+/// The Sounds and Music lanes' own level and mute (their lane headers). The
+/// sound effects start 10 dB down: the recorder's clicks peak near -8 dBFS,
+/// which on a silent screen recording reads far too loud.
+nonisolated struct VideoEditorLaneMix: Equatable, Hashable, Codable {
+  var soundsLevel: Double
+  var soundsMuted: Bool
+  var musicLevel: Double
+  var musicMuted: Bool
+
+  static let defaultSoundsLevel = pow(10, -10.0 / 20)
+
+  static let `default` = VideoEditorLaneMix(
+    soundsLevel: defaultSoundsLevel, soundsMuted: false, musicLevel: 1, musicMuted: false
+  )
+
+  /// What the mixer multiplies the sound effects by.
+  var soundsGain: Float {
+    soundsMuted ? 0 : Float(min(1, max(0, soundsLevel)))
+  }
+
+  var musicGain: Float {
+    musicMuted ? 0 : Float(min(1, max(0, musicLevel)))
+  }
+}
+
+// MARK: - Decibels
+
+nonisolated enum VideoEditorDecibels {
+  /// The bottom of a dB slider: at or below it the slider means silence.
+  static let floor: Double = -40
+
+  static func decibels(fromLinear linear: Double) -> Double {
+    linear <= 0.000_01 ? floor : max(floor, 20 * log10(linear))
+  }
+
+  static func linear(fromDecibels decibels: Double) -> Double {
+    decibels <= floor + 0.001 ? 0 : pow(10, decibels / 20)
+  }
+}
+
 // MARK: - Ducking
 
 /// How the music bed dips while something else plays. Times in seconds.

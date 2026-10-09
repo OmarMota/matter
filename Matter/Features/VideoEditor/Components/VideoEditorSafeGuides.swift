@@ -218,9 +218,9 @@ struct VideoEditorGuidesControl: View {
         settings.isVisible.toggle()
       } label: {
         Image(systemName: "grid")
-          .font(.system(size: 14, weight: .medium))
+          .font(.system(size: 12, weight: .medium))
       }
-      .buttonStyle(EditorIconButtonStyle(isOn: settings.isVisible))
+      .buttonStyle(EditorIconButtonStyle(size: VideoControlsView.buttonSize, isOn: settings.isVisible))
       .help(L10n.VideoProject.guidesHint)
       .contextMenu { layerItems }
 
@@ -233,7 +233,7 @@ struct VideoEditorGuidesControl: View {
       .menuStyle(.borderlessButton)
       .menuIndicator(.hidden)
       .fixedSize()
-      .frame(width: 18, height: 40)
+      .frame(width: 16, height: VideoControlsView.buttonSize)
       .help(L10n.VideoProject.guideLayersHint)
     }
   }

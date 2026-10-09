@@ -307,3 +307,50 @@ extension L10n.VideoProject {
     L10n.format("video-editor.project.selected-count", defaultValue: "%d sounds", comment: "Selection count", count)
   }
 }
+
+extension L10n.VideoProject {
+  // MARK: Lanes, headers, layout
+
+  nonisolated static let soundCaption = L10n.string("video-editor.project.sound-caption", defaultValue: "Sound", comment: "Ghost label: a click adds a sound here")
+  nonisolated static let musicCaption = L10n.string("video-editor.project.music-caption", defaultValue: "Music", comment: "Music lane name")
+  nonisolated static let soundsLanePlaceholder = L10n.string(
+    "video-editor.project.sounds-placeholder",
+    defaultValue: "Sounds — click anywhere in this row to add one there",
+    comment: "Empty Sounds lane"
+  )
+  nonisolated static let musicLanePlaceholder = L10n.string(
+    "video-editor.project.music-placeholder",
+    defaultValue: "Music — click to add a track",
+    comment: "Empty Music lane"
+  )
+  nonisolated static let soundsLaneHeaderHint = L10n.string(
+    "video-editor.project.sounds-header-hint",
+    defaultValue: "Sounds level: drag up or down, click for the slider and mute",
+    comment: "Tooltip on the Sounds lane header"
+  )
+  nonisolated static let musicLaneHeaderHint = L10n.string(
+    "video-editor.project.music-header-hint",
+    defaultValue: "Music level: drag up or down, click for the slider and mute",
+    comment: "Tooltip on the Music lane header"
+  )
+  nonisolated static let muteLane = L10n.string("video-editor.project.mute-lane", defaultValue: "Mute this lane", comment: "Lane mute")
+  nonisolated static let musicLevelHint = L10n.string(
+    "video-editor.project.music-level-hint",
+    defaultValue: "Every music clip together, on top of each clip's own volume",
+    comment: "Tooltip"
+  )
+  nonisolated static let timelineDividerHint = L10n.string(
+    "video-editor.project.timeline-divider-hint",
+    defaultValue: "Drag to give the picture or the timeline more room",
+    comment: "Tooltip on the divider above the timeline"
+  )
+  nonisolated static let selectAllSounds = L10n.string("video-editor.project.select-all-sounds", defaultValue: "Select All Sounds", comment: "Menu item (⌘A)")
+}
+
+extension L10n.VideoProject {
+  nonisolated static let inThisProject = L10n.string("video-editor.project.in-this-project", defaultValue: "In this project", comment: "Library filter / detail")
+
+  nonisolated static func usedByClips(_ count: Int) -> String {
+    L10n.format("video-editor.project.used-by-clips", defaultValue: "×%d in project", comment: "How many clips use a sound", count)
+  }
+}

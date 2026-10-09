@@ -141,7 +141,7 @@ final class VideoEditorSoundLibraryTests: XCTestCase {
     XCTAssertEqual(decoded.sessionData(sourceSnapshotURL: project.videoURL, recordingMetadata: nil).soundsLevel, 0.5)
 
     state.undo()
-    XCTAssertEqual(state.soundsLevel, 1)
+    XCTAssertEqual(state.soundsLevel, VideoEditorLaneMix.defaultSoundsLevel, accuracy: 0.000_1, "Back to the lane's default, 10 dB down")
   }
 
   func testPlayheadTicksAreNotThinnedAtNormalSpeed() {

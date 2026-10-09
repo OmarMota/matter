@@ -31,8 +31,14 @@ nonisolated struct VideoEditorSessionData: Equatable {
   var isMuted: Bool
   /// Sounds on the Sounds lane (video projects). Empty for ordinary captures.
   var soundClips: [VideoEditorSoundClip]
-  /// Master level of the sound effects, 0…1.
-  var soundsLevel: Double
+  /// The Sounds and Music lanes' level and mute.
+  var laneMix: VideoEditorLaneMix
+
+  /// The sound effects' lane level, 0…1.
+  var soundsLevel: Double {
+    get { laneMix.soundsLevel }
+    set { laneMix.soundsLevel = newValue }
+  }
 
   init(
     sourceSnapshotURL: URL,
@@ -49,7 +55,7 @@ nonisolated struct VideoEditorSessionData: Equatable {
     exportSettings: ExportSettings = .init(),
     isMuted: Bool = false,
     soundClips: [VideoEditorSoundClip] = [],
-    soundsLevel: Double = 1
+    laneMix: VideoEditorLaneMix = .default
   ) {
     self.sourceSnapshotURL = sourceSnapshotURL
     self.recordingMetadata = recordingMetadata
@@ -65,7 +71,7 @@ nonisolated struct VideoEditorSessionData: Equatable {
     self.exportSettings = exportSettings
     self.isMuted = isMuted
     self.soundClips = soundClips
-    self.soundsLevel = soundsLevel
+    self.laneMix = laneMix
   }
 }
 
@@ -85,8 +91,11 @@ nonisolated struct PersistedVideoEditorEditState: Codable, Equatable {
   var isMuted: Bool
   /// Added in schema 2. Absent in older recipes, which decode with no sounds.
   var soundClips: [VideoEditorSoundClip]?
-  /// Absent before the Sounds master level existed (= 1).
+  /// Round 3's sounds level, still written for older builds to read.
   var soundsLevel: Double?
+  /// Both lanes' level and mute. Absent in older recipes: they get the
+  /// default (effects 10 dB down) unless the old level had been moved.
+  var laneMix: VideoEditorLaneMix?
 
   init(sessionData: VideoEditorSessionData) {
     clips = sessionData.clips
@@ -102,7 +111,8 @@ nonisolated struct PersistedVideoEditorEditState: Codable, Equatable {
     exportSettings = sessionData.exportSettings
     isMuted = sessionData.isMuted
     soundClips = sessionData.soundClips
-    soundsLevel = sessionData.soundsLevel
+    soundsLevel = sessionData.laneMix.soundsLevel
+    laneMix = sessionData.laneMix
   }
 
   func sessionData(
@@ -124,7 +134,11 @@ nonisolated struct PersistedVideoEditorEditState: Codable, Equatable {
       exportSettings: exportSettings,
       isMuted: isMuted,
       soundClips: soundClips ?? [],
-      soundsLevel: soundsLevel ?? 1
+      laneMix: laneMix ?? {
+        var mix = VideoEditorLaneMix.default
+        if let soundsLevel, abs(soundsLevel - 1) > 0.000_1 { mix.soundsLevel = soundsLevel }
+        return mix
+      }()
     )
   }
 }
@@ -206,7 +220,7 @@ extension VideoEditorSessionData {
       exportSettings: state.exportSettings,
       isMuted: state.isMuted,
       soundClips: state.soundClips,
-      soundsLevel: state.soundsLevel
+      laneMix: state.laneMix
     )
   }
 }

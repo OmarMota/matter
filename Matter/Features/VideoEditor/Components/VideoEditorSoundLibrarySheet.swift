@@ -56,6 +56,7 @@ struct VideoEditorSoundLibrarySheet: View {
 
   private static let allCategory = "All"
   private static let favoritesCategory = "★ Favourites"
+  private static let inProjectCategory = L10n.VideoProject.inThisProject
 
   var body: some View {
     VStack(spacing: 0) {
@@ -137,9 +138,9 @@ struct VideoEditorSoundLibrarySheet: View {
   private var categories: [String] {
     var counts: [String: Int] = [:]
     for item in contents.items { counts[item.category, default: 0] += 1 }
-    let fixed = [VideoEditorSoundLibrary.projectCategory, VideoEditorSoundLibrary.soundStudioCategory]
-    let rest = counts.keys.filter { !fixed.contains($0) }.sorted { counts[$0, default: 0] > counts[$1, default: 0] }
-    return [Self.allCategory, Self.favoritesCategory] + fixed.filter { counts[$0] != nil } + rest
+    let jobs = counts.keys.sorted { counts[$0, default: 0] > counts[$1, default: 0] }
+    let inProject = contents.items.contains { $0.usageCount > 0 } ? [Self.inProjectCategory] : []
+    return [Self.allCategory, Self.favoritesCategory] + inProject + jobs
   }
 
   private var filteredItems: [VideoEditorSoundLibraryItem] {
@@ -147,6 +148,7 @@ struct VideoEditorSoundLibrarySheet: View {
       let inCategory = switch category {
       case Self.allCategory: true
       case Self.favoritesCategory: item.isFavorite
+      case Self.inProjectCategory: item.usageCount > 0
       default: item.category == category
       }
       return inCategory && item.matches(query)
@@ -196,6 +198,14 @@ struct VideoEditorSoundLibrarySheet: View {
           .lineLimit(1)
       }
       Spacer(minLength: 8)
+      if item.usageCount > 0 {
+        Text(L10n.VideoProject.usedByClips(item.usageCount))
+          .font(EditorBrand.mono(9.5))
+          .foregroundStyle(EditorBrand.chalk)
+          .padding(.horizontal, 5)
+          .frame(height: 16)
+          .overlay(Rectangle().strokeBorder(EditorBrand.ink(0.35), lineWidth: 1))
+      }
       if let duration = item.duration {
         Text(String(format: "%.2f s", duration))
           .font(EditorBrand.mono(10))
@@ -305,7 +315,7 @@ struct VideoEditorSoundLibrarySheet: View {
     let projectDirectory = state.project?.directoryURL
     let projectSounds = state.soundClips
     let studioFolder = MatterSound.folder
-    let bundled = MatterSound.allCases.compactMap { sound in sound.bundledURL.map { (sound.title, $0) } }
+    let bundled = MatterSound.allCases.compactMap { sound in sound.bundledURL.map { (sound, $0) } }
     let root = VideoProducerLocation.url ?? {
       let fallback = VideoEditorSoundLibrary.defaultVideoProducerRoot
       return FileManager.default.fileExists(atPath: fallback.path) ? fallback : nil

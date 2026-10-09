@@ -18,6 +18,13 @@ struct VideoEditorMainView: View {
   var onSave: (() -> Void)?
   var onCancel: (() -> Void)?
 
+  /// The timeline's height, set by the divider above it and kept across windows.
+  @AppStorage("videoEditor.timelineHeight") private var timelineHeight: Double = 300
+  @State private var dividerDragStart: Double?
+
+  static let minimumTimelineHeight: CGFloat = 110
+  static let minimumPreviewHeight: CGFloat = 220
+
   /// Computed property for current frame preview
   private var currentFrameImage: NSImage? {
     guard !state.frameThumbnails.isEmpty else { return nil }
@@ -140,26 +147,52 @@ struct VideoEditorMainView: View {
   }
 
   private var videoEditorContent: some View {
-    VStack(spacing: 0) {
-      videoWorkspaceRow
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    GeometryReader { geometry in
+      let height = Self.clampedTimelineHeight(timelineHeight, in: geometry.size.height)
+      VStack(spacing: 0) {
+        videoWorkspaceRow
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-      // A project's sounds: master level, Library, and the selection's volume.
-      if state.project != nil {
-        VideoEditorSoundBar(state: state)
-          .overlay(alignment: .top) {
-            Rectangle().fill(EditorBrand.hairline).frame(height: 1)
-          }
+        timelineDivider(containerHeight: geometry.size.height)
+
+        // Keep this GeometryReader responsive to parent/window width changes;
+        // equatable-wrapping the container can freeze its initial viewport size.
+        VideoTimelineView(state: state, availableHeight: height)
+          .frame(height: height, alignment: .top)
+          .clipped()
       }
-
-      // Keep this GeometryReader responsive to parent/window width changes;
-      // equatable-wrapping the container can freeze its initial viewport size.
-      VideoTimelineView(state: state)
-        .overlay(alignment: .top) {
-          Rectangle().fill(EditorBrand.hairline).frame(height: 1)
-        }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+
+  /// The divider between the picture and the timeline: drag it to give one
+  /// more room. Pulled down, the timeline's rows shrink, then it scrolls.
+  private func timelineDivider(containerHeight: CGFloat) -> some View {
+    ZStack {
+      Rectangle().fill(EditorBrand.black)
+      Rectangle().fill(EditorBrand.hairline).frame(height: 1)
+      Capsule().fill(EditorBrand.ink(dividerDragStart == nil ? 0.25 : 0.6)).frame(width: 36, height: 3)
+    }
+    .frame(height: 7)
+    .contentShape(Rectangle())
+    .onHover { inside in
+      if inside { NSCursor.resizeUpDown.set() } else { NSCursor.arrow.set() }
+    }
+    .gesture(
+      DragGesture(minimumDistance: 1, coordinateSpace: .global)
+        .onChanged { value in
+          let start = dividerDragStart ?? Double(Self.clampedTimelineHeight(timelineHeight, in: containerHeight))
+          if dividerDragStart == nil { dividerDragStart = start }
+          timelineHeight = Double(Self.clampedTimelineHeight(start - Double(value.translation.height), in: containerHeight))
+        }
+        .onEnded { _ in dividerDragStart = nil }
+    )
+    .help(L10n.VideoProject.timelineDividerHint)
+  }
+
+  static func clampedTimelineHeight(_ height: Double, in containerHeight: CGFloat) -> CGFloat {
+    let maximum = max(minimumTimelineHeight, containerHeight - minimumPreviewHeight)
+    return min(maximum, max(minimumTimelineHeight, CGFloat(height)))
   }
 
   private var videoWorkspaceRow: some View {

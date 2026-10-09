@@ -20,8 +20,12 @@ final class VideoEditorTimelineObservation: ObservableObject {
         state.$isExtractingFrames.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$isZoomTrackVisible.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$isSpeedTrackVisible.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
-        // Only which lanes exist (sounds / music), not every sound edit.
-        state.$soundClips.map { $0.map(\.isMusic) }.removeDuplicates().map { _ in () }.eraseToAnyPublisher()
+        // Which lanes exist, and where the selection's floating actions sit.
+        state.$soundClips.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$selectedSoundId.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$selectedSoundIds.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$audioTrackRoles.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$speedSegments.removeDuplicates().map { _ in () }.eraseToAnyPublisher()
       ]
     case .zoom:
       changes += [
@@ -41,7 +45,7 @@ final class VideoEditorTimelineObservation: ObservableObject {
         state.$selectedSoundId.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$selectedSoundIds.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$inspectedSoundId.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
-        state.$soundsLevel.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$laneMix.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$renderedSounds.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$renderingSoundIDs.removeDuplicates().map { _ in () }.eraseToAnyPublisher()
       ]

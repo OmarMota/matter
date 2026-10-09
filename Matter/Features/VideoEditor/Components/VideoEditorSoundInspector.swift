@@ -42,12 +42,16 @@ struct VideoEditorSoundInspector: View {
       header(clip)
 
       VStack(spacing: 6) {
+        // In dB, so a step is a step you hear (linear gain crowds the top).
         MatterSlider(
           label: L10n.VideoProject.volume,
-          value: Binding(get: { clip.volume }, set: { state.setSoundVolume(id: clip.id, $0) }),
-          range: VideoEditorSoundClip.volumeRange,
-          step: 0.01,
-          format: { VideoEditorSoundClip.decibelLabel(for: $0) },
+          value: Binding(
+            get: { VideoEditorDecibels.decibels(fromLinear: clip.volume) },
+            set: { state.setSoundVolume(id: clip.id, VideoEditorDecibels.linear(fromDecibels: $0)) }
+          ),
+          range: VideoEditorDecibels.floor ... 6,
+          step: 0.5,
+          format: VideoEditorLaneHeader.label,
           height: 32
         )
         if clip.isMusic {

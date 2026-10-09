@@ -318,7 +318,8 @@ final class VideoEditorProjectSoundsTests: XCTestCase {
         let range = Int(from * rate) ..< min(samples.count, Int(to * rate))
         return range.isEmpty ? 0 : samples[range].map(abs).max() ?? 0
       }
-      XCTAssertGreaterThan(peak(2.95, 3.2), 0.2, "The click at 3 s is in the file (\(fileExtension))")
+      // The Sounds lane starts 10 dB down: 0.7 × 0.316 ≈ 0.22 peak.
+      XCTAssertGreaterThan(peak(2.95, 3.2), 0.1, "The click at 3 s is in the file (\(fileExtension))")
       XCTAssertLessThan(peak(0.45, 0.7), 0.01, "The muted sound is silent (\(fileExtension))")
       XCTAssertLessThan(peak(1.5, 2.5), 0.01, "Nothing between the sounds (\(fileExtension))")
     }
