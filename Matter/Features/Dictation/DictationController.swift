@@ -90,7 +90,8 @@ final class DictationController {
   }
 
   private init() {
-    hotkeys.onStart = { [weak self] in self?.begin() }
+    DictationDucker.shared.restoreAfterCrash()
+    hotkeys.onStart = { [weak self] in self?.begin() ?? false }
     hotkeys.onLock = { [weak self] in self?.hud.model.locked = true }
     hotkeys.onFinish = { [weak self] in self?.finish() }
     hotkeys.onCancel = { [weak self] byUser in self?.cancel(byUser: byUser) }
@@ -185,8 +186,13 @@ final class DictationController {
 
   // MARK: - Session
 
-  private func begin() {
-    guard !isRecording, !isProcessing else { return }
+  @discardableResult
+  private func begin() -> Bool {
+    guard !isRecording else { return false }
+    guard !isProcessing else {
+      hud.show(.message("Still writing the last dictation…"), autoHideAfter: 1.4)
+      return false
+    }
     guard modelState == .ready else {
       let note: String
       switch modelState {
@@ -196,7 +202,7 @@ final class DictationController {
       }
       hud.show(.message(note), autoHideAfter: 2)
       if modelState == .notInstalled { BaseWindowController.shared.show() }
-      return
+      return false
     }
     switch AVCaptureDevice.authorizationStatus(for: .audio) {
     case .authorized:
@@ -204,16 +210,16 @@ final class DictationController {
     case .notDetermined:
       AVCaptureDevice.requestAccess(for: .audio) { _ in }
       hud.show(.message("Allow the microphone, then try again"), autoHideAfter: 2.5)
-      return
+      return false
     default:
       hud.show(.message(DictationError.microphoneDenied.localizedDescription), autoHideAfter: 2.5)
-      return
+      return false
     }
     do {
       try recorder.start()
     } catch {
       hud.show(.message(error.localizedDescription), autoHideAfter: 2.5)
-      return
+      return false
     }
     isRecording = true
     startedAt = Date()
@@ -222,6 +228,8 @@ final class DictationController {
     hud.model.locked = false
     hud.show(.listening)
     MatterSound.dictationStart.play()
+    DictationDucker.shared.duck()
+    return true
   }
 
   /// An Esc'd dictation: its audio is already on disk; for a few seconds Undo
@@ -234,6 +242,7 @@ final class DictationController {
   private func cancel(byUser: Bool) {
     guard isRecording else { return }
     let (samples, peak) = recorder.stop()
+    DictationDucker.shared.restore()
     isRecording = false
     guard byUser else { hud.hide(); return }
     hud.model.locked = false
@@ -293,6 +302,7 @@ final class DictationController {
     guard isRecording else { return }
     saveCancelledNow()
     let (samples, peak) = recorder.stop()
+    DictationDucker.shared.restore()
     isRecording = false
     hud.model.locked = false
     process(samples: samples, peak: peak, duration: Date().timeIntervalSince(startedAt), target: startedIn)

@@ -10,11 +10,18 @@
 //  only starts once a hold is confirmed or on a double-tap's second press, so
 //  the microphone indicator does not flash on every Ctrl shortcut.
 //
+//  Timing uses the events' own timestamps, not the moment they are handled:
+//  opening the mic can hold the main thread for a few hundred milliseconds,
+//  and a release handled late must not read as a long hold.
+//
 
 import AppKit
 
 final class DictationHotkeyMonitor {
-  var onStart: () -> Void = {}
+  /// Returns false when dictation could not start (still processing the
+  /// last one, model not ready…), so the gesture is dropped instead of
+  /// leaving a phantom hands-free session for the next tap to end.
+  var onStart: () -> Bool = { true }
   var onLock: () -> Void = {}
   var onFinish: () -> Void = {}
   /// `byUser` is true for Esc (worth a "Cancelled"), false when another key
@@ -23,11 +30,14 @@ final class DictationHotkeyMonitor {
 
   private static let holdThreshold: TimeInterval = 0.2
   private static let doubleTapWindow: TimeInterval = 0.4
+  /// A hold released this soon was a slow tap, not push-to-talk: it is
+  /// dropped quietly and counts as the first tap of a double-tap.
+  private static let slowTapLimit: TimeInterval = 0.35
 
   private var monitors: [Any] = []
   private var ctrlDown = false
-  private var pressedAt = Date.distantPast
-  private var lastTapAt: Date?
+  private var pressedAt: TimeInterval = 0
+  private var lastTapAt: TimeInterval?
   private var contaminated = false
   private var isSecondPress = false
   private var started = false
@@ -81,9 +91,9 @@ final class DictationHotkeyMonitor {
       let flags = event.modifierFlags.intersection([.control, .command, .option, .shift, .function])
       let isControlKey = event.keyCode == 59 || event.keyCode == 62 // left / right Control
       if isControlKey, flags == .control, !ctrlDown {
-        controlPressed()
+        controlPressed(at: event.timestamp)
       } else if isControlKey, !flags.contains(.control), ctrlDown {
-        controlReleased()
+        controlReleased(at: event.timestamp)
       } else if ctrlDown, flags != .control {
         contaminate()
       }
@@ -102,33 +112,35 @@ final class DictationHotkeyMonitor {
     }
   }
 
-  private func controlPressed() {
+  private func controlPressed(at time: TimeInterval) {
     ctrlDown = true
     contaminated = false
-    pressedAt = Date()
+    pressedAt = time
     if locked { return } // this press may be the tap that ends the session
 
-    isSecondPress = lastTapAt.map { pressedAt.timeIntervalSince($0) < Self.doubleTapWindow } ?? false
+    isSecondPress = lastTapAt.map { time - $0 < Self.doubleTapWindow } ?? false
     if isSecondPress {
-      started = true
-      onStart()
+      lastTapAt = nil
+      started = onStart()
+      if !started { isSecondPress = false; contaminated = true }
       return
     }
     holdTimer?.invalidate()
     holdTimer = Timer.scheduledTimer(withTimeInterval: Self.holdThreshold, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated {
-        guard let self, self.ctrlDown, !self.contaminated, !self.started else { return }
-        self.started = true
-        self.onStart()
+        // A release still queued behind a busy main thread: Ctrl is already up.
+        guard let self, self.ctrlDown, !self.contaminated, !self.started, Self.controlPhysicallyDown() else { return }
+        self.started = self.onStart()
+        if !self.started { self.contaminated = true }
       }
     }
   }
 
-  private func controlReleased() {
+  private func controlReleased(at time: TimeInterval) {
     ctrlDown = false
     holdTimer?.invalidate()
     holdTimer = nil
-    let held = Date().timeIntervalSince(pressedAt)
+    let held = time - pressedAt
 
     if locked {
       if !contaminated, held < 0.5 {
@@ -150,12 +162,20 @@ final class DictationHotkeyMonitor {
         started = false
         onFinish()
       }
+    } else if started, held < Self.slowTapLimit {
+      started = false
+      onCancel(false)
+      lastTapAt = time
     } else if started {
       started = false
       onFinish()
     } else {
-      lastTapAt = Date()
+      lastTapAt = time
     }
+  }
+
+  private static func controlPhysicallyDown() -> Bool {
+    CGEventSource.keyState(.combinedSessionState, key: 59) || CGEventSource.keyState(.combinedSessionState, key: 62)
   }
 
   private func contaminate() {

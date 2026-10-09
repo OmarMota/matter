@@ -104,6 +104,7 @@ final class AppCoordinator {
 
   func applicationWillTerminate() {
     flushConfigurationSyncBeforeTermination()
+    DictationDucker.shared.restoreAfterCrash() // quitting mid-dictation: music back up
     DiagnosticLogger.shared.log(.info, .lifecycle, "App terminated normally")
     CrashSentinel.shared.markTerminated()
     LogCleanupScheduler.shared.stop()

@@ -54,7 +54,9 @@ final class SoundStudioState: ObservableObject {
   @Published private(set) var customized: Set<MatterSound> = []
   @Published private(set) var disabled: Set<MatterSound> = []
 
-  private let engine = AVAudioEngine()
+  /// Made per take and dropped after: an engine kept alive stays bound to the
+  /// mic, and a Bluetooth headset then stays in call mode (quiet, mono music).
+  private var engine: AVAudioEngine?
   private var recorded: [Float] = []
   private var recordStart = Date()
   private var stopTimer: Timer?
@@ -94,6 +96,7 @@ final class SoundStudioState: ObservableObject {
     }
     message = nil
     recorded = []
+    let engine = AVAudioEngine()
     let input = engine.inputNode
     let format = input.outputFormat(forBus: 0)
     guard format.sampleRate > 0,
@@ -102,7 +105,6 @@ final class SoundStudioState: ObservableObject {
       message = "No microphone input."
       return
     }
-    input.removeTap(onBus: 0)
     input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
       let ratio = SoundDSP.rate / format.sampleRate
       let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio + 64)
@@ -124,9 +126,11 @@ final class SoundStudioState: ObservableObject {
     do {
       try engine.start()
     } catch {
+      input.removeTap(onBus: 0)
       message = "Couldn't open the microphone: \(error.localizedDescription)"
       return
     }
+    self.engine = engine
     phase = .recording
     recordStart = Date()
     stopTimer = Timer.scheduledTimer(withTimeInterval: Self.maxSeconds, repeats: false) { [weak self] _ in
@@ -137,8 +141,9 @@ final class SoundStudioState: ObservableObject {
   func stopRecording() {
     guard phase == .recording else { return }
     stopTimer?.invalidate()
-    engine.inputNode.removeTap(onBus: 0)
-    engine.stop()
+    engine?.inputNode.removeTap(onBus: 0)
+    engine?.stop()
+    engine = nil
     level = 0
     phase = .processing
     let raw = recorded

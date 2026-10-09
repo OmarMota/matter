@@ -2,29 +2,39 @@
 //  DictationAudioRecorder.swift
 //  Matter
 //
-//  Captures the default microphone as 16 kHz mono Float32 — the format
-//  Whisper expects — and reports a live level for the widget. The tap runs on
-//  the audio thread, so this type is not main-actor isolated.
+//  Captures the microphone as 16 kHz mono Float32 — the format Whisper
+//  expects — and reports a live level for the widget. Samples arrive on a
+//  capture queue, so this type is not main-actor isolated.
+//
+//  It listens through the Mac's own microphone when there is one. Opening a
+//  Bluetooth headset's mic (or merely keeping an AVAudioEngine input bound to
+//  it) drops the headset into call mode: music turns mono 16 kHz and quiet.
+//  A capture session aimed straight at the built-in mic never touches the
+//  headset, and it is thrown away on stop.
 //
 
 import AVFoundation
+import CoreAudio
 
-nonisolated final class DictationAudioRecorder: @unchecked Sendable {
+nonisolated final class DictationAudioRecorder: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
   static let sampleRate: Double = 16_000
 
   /// Called on the main queue with a 0…1 level, roughly 20 times a second.
   var onLevel: (@MainActor (Float) -> Void)?
 
-  /// Called on the audio thread with every converted chunk (meeting notes
-  /// stream to disk instead of keeping everything in memory).
+  /// Called on the capture queue with every chunk (meeting notes stream to
+  /// disk instead of keeping everything in memory).
   var onSamples: (([Float]) -> Void)?
   var keepsSamples = true
 
-  private let engine = AVAudioEngine()
+  private let queue = DispatchQueue(label: "com.omarmootamri.matter.dictation.audio", qos: .userInitiated)
+  private var session: AVCaptureSession?
   private let lock = NSLock()
   private var samples: [Float] = []
   private var peakLevel: Float = 0
-  private var isRunning = false
+  // Capture buffers come ~90 times a second; the meter only needs ~20.
+  private var pendingLevel: Float = 0
+  private var lastLevelSent: CFTimeInterval = 0
 
   func start() throws {
     lock.lock()
@@ -32,54 +42,63 @@ nonisolated final class DictationAudioRecorder: @unchecked Sendable {
     peakLevel = 0
     lock.unlock()
 
-    let input = engine.inputNode
-    let inputFormat = input.outputFormat(forBus: 0)
-    guard inputFormat.sampleRate > 0,
-          let outputFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Self.sampleRate, channels: 1, interleaved: false),
-          let converter = AVAudioConverter(from: inputFormat, to: outputFormat)
+    guard let device = Self.preferredMicrophone(),
+          let input = try? AVCaptureDeviceInput(device: device)
     else { throw DictationError.microphoneUnavailable }
-
-    input.installTap(onBus: 0, bufferSize: 2048, format: inputFormat) { [weak self] buffer, _ in
-      self?.append(buffer, converter: converter, outputFormat: outputFormat)
-    }
-    engine.prepare()
-    try engine.start()
-    isRunning = true
+    let session = AVCaptureSession()
+    let output = AVCaptureAudioDataOutput()
+    output.audioSettings = [
+      AVFormatIDKey: kAudioFormatLinearPCM,
+      AVSampleRateKey: Self.sampleRate,
+      AVNumberOfChannelsKey: 1,
+      AVLinearPCMBitDepthKey: 32,
+      AVLinearPCMIsFloatKey: true,
+      AVLinearPCMIsNonInterleaved: true,
+      AVLinearPCMIsBigEndianKey: false,
+    ]
+    output.setSampleBufferDelegate(self, queue: queue)
+    guard session.canAddInput(input), session.canAddOutput(output) else { throw DictationError.microphoneUnavailable }
+    session.addInput(input)
+    session.addOutput(output)
+    session.startRunning()
+    guard session.isRunning else { throw DictationError.microphoneUnavailable }
+    self.session = session
   }
 
   /// Stops capture and returns everything recorded, plus the loudest level
   /// seen (to tell silence from speech).
   func stop() -> (samples: [Float], peak: Float) {
-    if isRunning {
-      engine.inputNode.removeTap(onBus: 0)
-      engine.stop()
-      isRunning = false
+    if let session {
+      session.stopRunning()
+      self.session = nil
+      queue.sync {}  // let buffers already handed to the queue land first
     }
     lock.lock()
     defer { lock.unlock() }
     return (samples, peakLevel)
   }
 
-  private func append(_ buffer: AVAudioPCMBuffer, converter: AVAudioConverter, outputFormat: AVAudioFormat) {
-    let ratio = outputFormat.sampleRate / buffer.format.sampleRate
-    let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 32
-    guard let out = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: capacity) else { return }
+  /// The Mac's built-in microphone, else whatever the system uses (a Mac mini
+  /// has none built in).
+  private static func preferredMicrophone() -> AVCaptureDevice? {
+    let builtIn = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone], mediaType: .audio, position: .unspecified)
+      .devices.first { $0.transportType == Int32(bitPattern: kAudioDeviceTransportTypeBuiltIn) && $0.isConnected }
+    return builtIn ?? AVCaptureDevice.default(for: .audio)
+  }
 
-    var consumed = false
-    var error: NSError?
-    converter.convert(to: out, error: &error) { _, status in
-      if consumed { status.pointee = .noDataNow; return nil }
-      consumed = true
-      status.pointee = .haveData
-      return buffer
+  func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+    guard let block = CMSampleBufferGetDataBuffer(sampleBuffer) else { return }
+    let frames = CMBlockBufferGetDataLength(block) / MemoryLayout<Float>.size
+    guard frames > 0 else { return }
+    var chunk = [Float](repeating: 0, count: frames)
+    let status = chunk.withUnsafeMutableBytes { raw in
+      CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: raw.count, destination: raw.baseAddress!)
     }
-    guard error == nil, let channel = out.floatChannelData?[0] else { return }
-    let frames = Int(out.frameLength)
-    let chunk = Array(UnsafeBufferPointer(start: channel, count: frames))
+    guard status == kCMBlockBufferNoErr else { return }
 
     var sum: Float = 0
     for s in chunk { sum += s * s }
-    let rms = frames > 0 ? (sum / Float(frames)).squareRoot() : 0
+    let rms = (sum / Float(frames)).squareRoot()
     // Speech sits around 0.02–0.2 RMS; stretch that to fill the meter.
     let level = min(1, rms * 8)
 
@@ -89,8 +108,13 @@ nonisolated final class DictationAudioRecorder: @unchecked Sendable {
     peakLevel = max(peakLevel, rms)
     lock.unlock()
 
-    if let onLevel {
-      DispatchQueue.main.async { onLevel(level) }
+    pendingLevel = max(pendingLevel, level)
+    let now = CACurrentMediaTime()
+    if let onLevel, now - lastLevelSent >= 0.05 {
+      let sent = pendingLevel
+      pendingLevel = 0
+      lastLevelSent = now
+      DispatchQueue.main.async { onLevel(sent) }
     }
   }
 }
