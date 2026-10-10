@@ -650,11 +650,10 @@ final class CameraStudioState: ObservableObject {
 
   // MARK: - Video Producer
 
-  /// Opens the project in the Video Producer editor (npm run studio must be
-  /// running).
+  /// Opens the project in the Video Producer editor, starting its studio if it isn't running.
   func openInVideoProducer() {
-    guard let store, let url = URL(string: "http://localhost:4321/p/\(store.id)") else { return }
-    NSWorkspace.shared.open(url)
+    guard let store else { return }
+    VideoProducerLauncher.open(path: "/p/\(store.id)/")
   }
 
   func revealProject() {

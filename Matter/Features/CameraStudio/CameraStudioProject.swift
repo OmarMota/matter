@@ -38,6 +38,10 @@ nonisolated struct CameraStudioTake: Codable, Identifiable, Hashable, Sendable {
   var file: String
   var duration: Double
   var createdAt: Date
+  /// Where the edit starts and ends inside the take, in seconds. Set in
+  /// Video Producer's Montaggio; kept here so saving from Matter doesn't drop them.
+  var trimIn: Double?
+  var trimOut: Double?
 }
 
 nonisolated struct CameraStudioSection: Codable, Identifiable, Hashable, Sendable {
@@ -120,7 +124,7 @@ enum VideoProducerLocation {
     panel.message = "Choose the Video_Producer folder (the one with studio/ and projects/)."
     panel.prompt = "Use This Folder"
     panel.directoryURL = url ?? FileManager.default.homeDirectoryForCurrentUser
-      .appendingPathComponent("Documents/LowCoding/Omar/Plaimaker/Video_Producer")
+      .appendingPathComponent("Documents/LowCoding/Omar/Workbench/Video_Producer")
     guard panel.runModal() == .OK, let picked = panel.url else { return nil }
     guard FileManager.default.fileExists(atPath: picked.appendingPathComponent("projects").path) else {
       let alert = NSAlert()

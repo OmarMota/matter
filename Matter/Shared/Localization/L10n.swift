@@ -833,6 +833,9 @@ nonisolated enum L10n {
     static let browserStudio = string("menu.panel.help.browser-studio", defaultValue: "Load a web page in a clean 16:9 frame and record it as a crisp video, without browser chrome.", comment: "Menu bar panel: explains the browser studio item")
     static let cameraStudio = string("menu.panel.help.camera-studio", defaultValue: "Record yourself on camera, reading your script from a teleprompter, with a blurred, colored or image background.", comment: "Menu bar panel: explains the camera studio item")
     static let soundStudio = string("menu.panel.help.sound-studio", defaultValue: "Make a sound with your mouth and get clean variants back, for Matter's UI sounds or your videos.", comment: "Menu bar panel: explains the sound studio item")
+    static let videoEditor = string("menu.panel.help.video-editor", defaultValue: "Open a recording to cut it, zoom in on details and change its background.", comment: "Menu bar panel: explains the video editor item")
+    static let videoProducer = string("menu.panel.help.video-producer", defaultValue: "Open Video Producer in the browser: edit your Camera Studio takes and browse the animation library.", comment: "Menu bar panel: explains the Video Producer item")
+    static let videoLibrary = string("menu.panel.help.video-library", defaultValue: "Open the animation library in the browser: effects for your videos, previewed on hover.", comment: "Menu bar panel: explains the Video Library item")
     static let history = string("menu.panel.help.history", defaultValue: "Every screenshot and recording, searchable.", comment: "Menu bar panel: explains the history item")
     static let clipboard = string("menu.panel.help.clipboard", defaultValue: "The last things you copied: pick one to paste it.", comment: "Menu bar panel: explains the clipboard item")
     static let compress = string("menu.panel.help.compress", defaultValue: "Make a PDF smaller.", comment: "Menu bar panel: explains the compress item")
@@ -979,6 +982,26 @@ nonisolated enum L10n {
       "menu.panel.sound-studio",
       defaultValue: "Sound",
       comment: "Menu bar panel: tile that opens Sound Studio"
+    )
+    static let videoEditor = string(
+      "menu.panel.video-editor",
+      defaultValue: "Video",
+      comment: "Menu bar panel: tile that opens the video editor"
+    )
+    static let videoProducer = string(
+      "menu.panel.video-producer",
+      defaultValue: "Producer",
+      comment: "Menu bar panel: tile that opens Video Producer in the browser"
+    )
+    static let videoLibrary = string(
+      "menu.panel.video-library",
+      defaultValue: "Library",
+      comment: "Menu bar panel: tile that opens Video Producer's animation library in the browser"
+    )
+    static let videoSection = string(
+      "menu.panel.video-section",
+      defaultValue: "Video",
+      comment: "Menu bar panel: section label above the video tiles (shown uppercase)"
     )
     static let librarySection = string(
       "menu.panel.library-section",

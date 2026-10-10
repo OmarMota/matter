@@ -812,6 +812,28 @@ final class AppStatusBarController: ObservableObject {
       item.isEnabled = true
       return item
 
+    case .videoProducer:
+      let item = NSMenuItem(
+        title: "Video Producer…",
+        action: #selector(videoProducerAction),
+        keyEquivalent: ""
+      )
+      item.target = self
+      item.image = NSImage(systemSymbolName: "film.stack", accessibilityDescription: nil)
+      item.isEnabled = true
+      return item
+
+    case .videoLibrary:
+      let item = NSMenuItem(
+        title: "Video Library…",
+        action: #selector(videoLibraryAction),
+        keyEquivalent: ""
+      )
+      item.target = self
+      item.image = NSImage(systemSymbolName: "square.grid.2x2.fill", accessibilityDescription: nil)
+      item.isEnabled = true
+      return item
+
     case .compressPDF:
       let item = NSMenuItem(
         title: "Compress…",
@@ -958,6 +980,11 @@ final class AppStatusBarController: ObservableObject {
       (.cameraStudio, MenuPanelItem(action: .cameraStudio, icon: .camera, title: L10n.MenuPanel.cameraStudio, detail: L10n.MenuPanelHelp.cameraStudio)),
       (.soundStudio, MenuPanelItem(action: .soundStudio, icon: .sound, title: L10n.MenuPanel.soundStudio, detail: L10n.MenuPanelHelp.soundStudio)),
     ])
+    content.video = visible([
+      (.editVideo, MenuPanelItem(action: .videoEditor, icon: .film, title: L10n.MenuPanel.videoEditor, detail: L10n.MenuPanelHelp.videoEditor, keys: keys(.videoEditor))),
+      (.videoProducer, MenuPanelItem(action: .videoProducer, icon: .producer, title: L10n.MenuPanel.videoProducer, detail: L10n.MenuPanelHelp.videoProducer)),
+      (.videoLibrary, MenuPanelItem(action: .videoLibrary, icon: .motion, title: L10n.MenuPanel.videoLibrary, detail: L10n.MenuPanelHelp.videoLibrary)),
+    ])
     // Clipboard history has no classic menu entry, so nothing hides it.
     content.library = visible([
       (.openHistory, MenuPanelItem(action: .history, icon: .history, title: L10n.MenuPanel.history, detail: L10n.MenuPanelHelp.history, keys: keys(.history))),
@@ -1041,6 +1068,9 @@ final class AppStatusBarController: ObservableObject {
     case .browserStudio: browserStudioAction()
     case .cameraStudio: cameraStudioAction()
     case .soundStudio: soundStudioAction()
+    case .videoEditor: editVideoAction()
+    case .videoProducer: videoProducerAction()
+    case .videoLibrary: videoLibraryAction()
     case .history: openHistoryAction()
     case .clipboard:
       logMenuAction("openClipboardHistory")
@@ -1186,6 +1216,16 @@ final class AppStatusBarController: ObservableObject {
   @objc private func soundStudioAction() {
     logMenuAction("soundStudio")
     SoundStudioWindowController.shared.show()
+  }
+
+  @objc private func videoProducerAction() {
+    logMenuAction("videoProducer")
+    VideoProducerLauncher.open()
+  }
+
+  @objc private func videoLibraryAction() {
+    logMenuAction("videoLibrary")
+    VideoProducerLauncher.open(path: "/motions")
   }
 
   @objc private func compressPDFAction() {

@@ -44,6 +44,8 @@ enum MenuBarItemKind: String, CaseIterable {
   case browserStudio
   case cameraStudio
   case soundStudio
+  case videoProducer
+  case videoLibrary
   case compressPDF
   case openBase
   case openHistory
@@ -57,7 +59,7 @@ enum MenuBarItemKind: String, CaseIterable {
       return .capture
     case .recordScreen, .recordApplication:
       return .recording
-    case .openAnnotate, .combineImages, .editVideo, .editFile, .browserStudio, .cameraStudio, .soundStudio, .compressPDF, .openBase, .openHistory, .shortcutList:
+    case .openAnnotate, .combineImages, .editVideo, .editFile, .browserStudio, .cameraStudio, .soundStudio, .videoProducer, .videoLibrary, .compressPDF, .openBase, .openHistory, .shortcutList:
       return .tools
     }
   }
@@ -90,6 +92,8 @@ enum MenuBarItemKind: String, CaseIterable {
     case .browserStudio: return "Browser Studio…"
     case .cameraStudio: return "Camera Studio…"
     case .soundStudio: return "Sound Studio…"
+    case .videoProducer: return "Video Producer…"
+    case .videoLibrary: return "Video Library…"
     case .compressPDF: return "Compress…"
     case .openBase: return "Open Matter"
     case .openHistory: return L10n.Actions.openHistory
@@ -119,6 +123,8 @@ enum MenuBarItemKind: String, CaseIterable {
     case .browserStudio: return "play.rectangle"
     case .cameraStudio: return "video"
     case .soundStudio: return "waveform"
+    case .videoProducer: return "film.stack"
+    case .videoLibrary: return "square.grid.2x2.fill"
     case .compressPDF: return "doc.zipper"
     case .openBase: return "square.grid.2x2"
     case .openHistory: return "clock.arrow.circlepath"

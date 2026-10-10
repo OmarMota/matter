@@ -32,6 +32,9 @@ enum MenuPanelAction: Hashable {
   case browserStudio
   case cameraStudio
   case soundStudio
+  case videoEditor
+  case videoProducer
+  case videoLibrary
   case history
   case clipboard
   case compress
@@ -69,6 +72,8 @@ struct MenuPanelContent: Equatable {
   var recordScreen: MenuPanelItem?
   var recordApplication: MenuPanelItem?
   var studios: [MenuPanelItem] = []
+  /// Matter's video editor, and Video Producer with its animation library.
+  var video: [MenuPanelItem] = []
   var library: [MenuPanelItem] = []
   /// Slim rows above the foot when relevant (permission, What's New).
   var extras: [MenuPanelItem] = []

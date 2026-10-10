@@ -492,6 +492,8 @@ final class WallAPI {
     case "studio": StudioWindowController.shared.show()
     case "camera-studio": CameraStudioWindowController.shared.show()
     case "sound-studio": SoundStudioWindowController.shared.show()
+    case "video-producer": VideoProducerLauncher.open()
+    case "video-library": VideoProducerLauncher.open(path: "/motions")
     case "compress-pdf": PDFCompressorWindowController.shared.show()
     case "history": HistoryFloatingManager.shared.toggle()
     default: return .notFound()

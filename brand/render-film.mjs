@@ -2,7 +2,7 @@
 // FILM.render(t) and captured, then ffmpeg encodes H.264.
 // Usage: node brand/render-film.mjs   (needs Playwright, here borrowed from
 // Video_Producer, and ffmpeg)
-import { chromium } from "/Users/omarmoota/Documents/LowCoding/Omar/Plaimaker/Video_Producer/node_modules/playwright/index.mjs";
+import { chromium } from "/Users/omarmoota/Documents/LowCoding/Omar/Workbench/Video_Producer/node_modules/playwright/index.mjs";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

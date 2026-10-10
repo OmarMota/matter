@@ -103,6 +103,15 @@ struct MenuPanelView: View {
         }
       }
 
+      if !model.content.video.isEmpty {
+        SectionLabel(title: L10n.MenuPanel.videoSection)
+        HStack(spacing: 6) {
+          ForEach(model.content.video) { item in
+            PanelTile(model: model, item: item)
+          }
+        }
+      }
+
       if !model.content.library.isEmpty {
         SectionLabel(title: L10n.MenuPanel.librarySection)
         HStack(spacing: 6) {
