@@ -232,7 +232,7 @@
           <path d="M-50 54H590M-50 108H590M-50 162H590M-50 216H590"/>
         </g>
         <use href="#m" width="540" height="270" fill="#f4f8e9"/>
-        <g stroke="#2d8bff" fill="none" stroke-width="1.2">
+        <g stroke="#ff5a1f" fill="none" stroke-width="1.2">
           <path d="M270 -50V320" stroke-dasharray="4 5"/>
           <path d="M241 -16H299M241 -22V-10M299 -22V-10"/>
           <path d="M318 0V95M312 0H324M312 95H324"/>
@@ -342,7 +342,7 @@
 
   <section id="type" class="last">
     <h2 class="stretch">Type and colour</h2>
-    <p class="note">Three faces, each with one job. Archivo, wide, for titles. Instrument Sans for everything you read. Geist Mono for anything technical and every number. Black and chalk; colour only for state.</p>
+    <p class="note">Three faces, each with one job. Archivo, wide, for titles. Instrument Sans for everything you read. Geist Mono for anything technical and every number. Three colours: near-black, chalk and one orange.</p>
     <div class="card" style="padding:8px 24px">
       <div class="type-row" style="border-top:0"><span class="mono">Titles. Archivo 118 width, 600</span><span class="display stretch" style="font-size:clamp(44px,7vw,100px)">Keep what matters.</span></div>
       <div class="type-row"><span class="mono">Section titles. Archivo 115, 600</span><span style="font-family:var(--display);font-stretch:115%;font-weight:600;font-size:32px;letter-spacing:-0.012em">Every capture, under control.</span></div>
@@ -351,22 +351,25 @@
     </div>
     <div class="grid g4" style="margin-top:var(--gutter)">
       <div class="card swatch"><div class="c" style="background:#000"></div><div class="cap"><h3>Black</h3><p class="mono">#000000, the room</p></div></div>
+      <div class="card swatch"><div class="c" style="background:#0b0b0c"></div><div class="cap"><h3>Panel</h3><p class="mono">#0B0B0C to #161618, surfaces</p></div></div>
       <div class="card swatch"><div class="c" style="background:#f4f8e9"></div><div class="cap"><h3>Chalk</h3><p class="mono">#F4F8E9, mark and text</p></div></div>
-      <div class="card swatch"><div class="c" style="background:#ff453a"></div><div class="cap"><h3>Record</h3><p class="mono">#FF453A, only while recording</p></div></div>
-      <div class="card swatch"><div class="c" style="background:#2d8bff"></div><div class="cap"><h3>Focus, on trial</h3><p class="mono">#2D8BFF, see below</p></div></div>
+      <div class="card swatch"><div class="c" style="background:#ff5a1f"></div><div class="cap"><h3>Orange</h3><p class="mono">#FF5A1F, the one accent</p></div></div>
     </div>
-    <h3 style="margin:56px 0 6px">Where the blue is used</h3>
-    <p class="note" style="margin-bottom:20px">Three places only, all invisible until you use the keyboard or look at a drawing: the focus ring, the text caret, and the construction lines on the mark. Left as it is, right with chalk instead. Without it the palette is black, chalk and red.</p>
+    <h3 style="margin:56px 0 6px">Where the orange is used</h3>
+    <p class="note" style="margin-bottom:20px">Orange says "this one": what is selected, the track a recording lands on, the control in focus, the default answer of a dialog. Text on it is near-black (#120400). Everything else is chalk at one of five opacities on black. The system accent is never used, and no other hue enters the interface; the pictures people capture bring their own colours.</p>
     <div class="card trial">
-      <div style="--ring:#2d8bff"><span class="mono" style="color:var(--ink-40)">WITH BLUE · #2D8BFF</span>
+      <div style="--ring:#ff5a1f"><span class="mono" style="color:var(--ink-40)">ACCENT · #FF5A1F</span>
         <div><a class="pill ring" href="#type">Focused button</a></div>
         <input type="text" placeholder="Type here" aria-label="Try the caret">
         <div class="measure"><svg viewBox="0 0 300 46"><g stroke="var(--ring)" fill="none" stroke-width="1.2"><path d="M10 23H290M10 15V31M290 15V31"/></g><text x="150" y="14" text-anchor="middle" font-family="Geist Mono" font-size="11" fill="rgba(244,248,233,.5)">n = 0.2175 h</text></svg></div>
       </div>
-      <div style="--ring:#f4f8e9"><span class="mono" style="color:var(--ink-40)">WITHOUT · CHALK</span>
-        <div><a class="pill ring" href="#type">Focused button</a></div>
-        <input type="text" placeholder="Type here" aria-label="Try the caret">
-        <div class="measure"><svg viewBox="0 0 300 46"><g stroke="rgba(244,248,233,.55)" fill="none" stroke-width="1.2" stroke-dasharray="3 3"><path d="M10 23H290M10 15V31M290 15V31"/></g><text x="150" y="14" text-anchor="middle" font-family="Geist Mono" font-size="11" fill="rgba(244,248,233,.5)">n = 0.2175 h</text></svg></div>
+      <div><span class="mono" style="color:var(--ink-40)">SELECTED · ARMED</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <span style="background:#ff5a1f;color:#120400;font:500 11px/1 var(--mono);letter-spacing:.08em;padding:9px 12px">WHOOSH</span>
+          <span style="border:1px solid var(--control);color:var(--ink-80);font:500 11px/1 var(--mono);letter-spacing:.08em;padding:8px 12px">CLICK</span>
+          <span style="display:inline-flex;gap:8px;align-items:center;border:1px solid var(--hairline);color:var(--ink-80);font:500 11px/1 var(--mono);letter-spacing:.1em;padding:8px 12px"><i style="width:8px;height:8px;background:#ff5a1f;display:block"></i>REC → VOICE</span>
+        </div>
+        <p class="note" style="margin:14px 0 0">A selected clip is orange with dark text; an unselected one is a chalk hairline. Destructive actions are written out ("Delete"), never an icon alone.</p>
       </div>
     </div>
   </section>

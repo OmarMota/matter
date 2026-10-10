@@ -1,7 +1,8 @@
 /* Matter brand: shared tokens and pieces for the brand study and the landing.
-   Umbra rules: black is the room, one ink at five opacities, hairlines,
-   glass pills, one blue accent for focus. Matter's ink is chalk, the mark's
-   own colour, instead of pure white. */
+   Black is the room, one ink at five opacities, hairlines, hard edges.
+   Matter's ink is chalk, the mark's own colour, instead of pure white, and
+   its one accent is orange: what is selected, armed or in focus. No other
+   hue in the interface. */
 
 :root {
   --black: #000000;
@@ -16,7 +17,8 @@
   --ink-40: rgba(244, 248, 233, 0.40);
   --hairline: rgba(244, 248, 233, 0.10);
   --control: rgba(244, 248, 233, 0.15);
-  --accent: #2d8bff;
+  --accent: #ff5a1f;
+  --on-accent: #120400;
   --rec: #ff453a;
   --live: #33d678;
 

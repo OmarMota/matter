@@ -361,7 +361,7 @@ struct CaptureSettingsView: View {
             if screenshotFormat == ImageFormatOption.jpeg.rawValue {
               HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "info.circle.fill")
-                  .foregroundColor(.blue)
+                  .foregroundColor(.accentColor)
                   .font(.system(size: 12))
                   .padding(.top, 1)
                 Text(L10n.PreferencesCapture.jpegCutoutNote)
@@ -393,7 +393,7 @@ struct CaptureSettingsView: View {
 
             HStack(alignment: .top, spacing: 6) {
               Image(systemName: "info.circle.fill")
-                .foregroundColor(.blue)
+                .foregroundColor(.accentColor)
                 .font(.system(size: 12))
                 .padding(.top, 1)
               Text(L10n.PreferencesCapture.scrollingCaptureInfo)

@@ -178,7 +178,7 @@ private struct OCRLinkPromptView: View {
             Circle()
               .fill(
                 LinearGradient(
-                  colors: [Color.blue.opacity(0.2), Color.cyan.opacity(0.15)],
+                  colors: [Color.accentColor.opacity(0.2), Color.accentColor.opacity(0.12)],
                   startPoint: .topLeading,
                   endPoint: .bottomTrailing
                 )
@@ -187,7 +187,7 @@ private struct OCRLinkPromptView: View {
               .font(.system(size: 13, weight: .bold))
               .foregroundStyle(
                 LinearGradient(
-                  colors: [Color.blue, Color.cyan],
+                  colors: [Color.accentColor, Color.accentColor.opacity(0.8)],
                   startPoint: .topLeading,
                   endPoint: .bottomTrailing
                 )
