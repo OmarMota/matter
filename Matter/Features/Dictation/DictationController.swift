@@ -152,6 +152,13 @@ final class DictationController {
     if !AXIsProcessTrusted() { requestAccessibility() }
   }
 
+  /// The speech package was removed in setup: let go of the model.
+  func modelWasRemoved() {
+    Task { await transcriber.unload() }
+    modelState = .notInstalled
+    syncWidget()
+  }
+
   func requestAccessibility() {
     let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
     _ = AXIsProcessTrustedWithOptions(options)

@@ -139,6 +139,13 @@ enum VideoProducerLocation {
     return url
   }
 
+  /// Stops using the folder; the folder itself stays where it is.
+  static func forget() {
+    accessedURL?.stopAccessingSecurityScopedResource()
+    accessedURL = nil
+    UserDefaults.standard.removeObject(forKey: bookmarkKey)
+  }
+
   private static func save(_ url: URL) {
     if let data = try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
       UserDefaults.standard.set(data, forKey: bookmarkKey)

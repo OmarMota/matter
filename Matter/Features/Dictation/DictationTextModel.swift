@@ -40,6 +40,12 @@ final class DictationTextModel {
     state = Self.isInstalled ? .installed : .notInstalled
   }
 
+  /// The folder changed under us (removed from setup).
+  func refresh() {
+    if case .downloading = state { return }
+    state = Self.isInstalled ? .installed : .notInstalled
+  }
+
   func install() {
     switch state {
     case .downloading, .installed: return

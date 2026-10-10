@@ -16,7 +16,7 @@ INSTALLAZIONE
    Premi "Fine" (non spostarla nel Cestino).
 3. Apri Impostazioni di Sistema → Privacy e sicurezza, scorri in basso e
    premi "Apri comunque" accanto a Matter. Conferma con la password.
-4. Riapri Matter: parte la configurazione guidata (permessi e modelli AI).
+4. Riapri Matter: parte la configurazione guidata (pacchetti e permessi).
 
 In alternativa, da Terminale (una riga):
   xattr -dr com.apple.quarantine /Applications/Matter.app
@@ -26,10 +26,15 @@ La configurazione guidata ti chiede Registrazione schermo, Accessibilità,
 Microfono e (facoltativa) Fotocamera. Dopo aver attivato Registrazione
 schermo, Matter va riavviata: c'è un pulsante apposta.
 
-MODELLI AI
-Si scaricano una volta sola dalla configurazione guidata (circa 630 MB per
-la dettatura, 2,1 GB per la correzione, 3 GB per le immagini). Sono tutti
-facoltativi; dopo il download Matter funziona offline.
+PACCHETTI
+Matter non scarica niente da sola: nella configurazione guidata scegli tu
+i pacchetti, e di ognuno vedi cosa fa e quanto pesa.
+- Voice (632 MB): la dettatura con Ctrl e le trascrizioni dei meeting.
+- Writing polish (2,1 GB): corregge le dettature nel tuo stile. Serve Voice.
+- Image understanding (2,9 GB): titoli, tag e testo per la Base.
+- Video Producer: lo studio video, se hai la sua cartella.
+Sono tutti facoltativi e dopo il download funzionano offline. Per
+aggiungerne o toglierne uno più avanti: nella Base, menu ··· → Setup.
 
 SE QUALCOSA NON VA
 Nella Base, menu ··· in alto a destra → "Export report…": crea uno zip sul
@@ -37,9 +42,13 @@ Desktop con i crash e i log (niente dei tuoi file o delle tue dettature).
 Mandamelo insieme a due righe su cosa stavi facendo.
 
 AGGIORNAMENTI
-Ti mando un nuovo zip: chiudi Matter, poi sostituisci Matter.app in
-Applicazioni. I tuoi dati restano: dettature, meeting, profilo voce,
-libreria, impostazioni e modelli AI stanno fuori dall'app (in
-~/Library/Application Support/Matter) e la nuova versione li legge così
-come sono. Può darsi che macOS ti richieda i permessi (schermo,
-Accessibilità, microfono): riattivali e riavvia Matter.
+Ti mando un nuovo zip: apri la Matter nuova da dove l'hai scaricata. Vede
+che in Applicazioni c'è la versione di prima e ti fa trascinare l'icona
+sulla cartella Applicazioni: la vecchia viene sostituita e Matter si riapre
+da lì. (Puoi anche chiudere Matter e sostituire l'app a mano nel Finder.)
+I tuoi dati restano: dettature, meeting, profilo voce, libreria,
+impostazioni e pacchetti stanno fuori dall'app (in
+~/Library/Application Support/Matter). Alla riapertura Matter li conta e
+ti mostra che ci sono ancora, poi ti chiede quali pacchetti vuoi tenere.
+Può darsi che macOS ti richieda i permessi (schermo, Accessibilità,
+microfono): riattivali e riavvia Matter.

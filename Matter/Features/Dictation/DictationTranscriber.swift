@@ -33,6 +33,8 @@ actor DictationTranscriber {
 
   var isLoaded: Bool { whisper != nil }
 
+  func unload() { whisper = nil }
+
   func download(progress: @escaping @Sendable (Double) -> Void) async throws {
     try FileManager.default.createDirectory(at: Self.modelsRoot, withIntermediateDirectories: true)
     _ = try await WhisperKit.download(
