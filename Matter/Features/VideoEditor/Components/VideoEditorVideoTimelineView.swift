@@ -23,18 +23,19 @@ struct VideoTimelineView: View {
   /// Lane sizes from brand/editor.html.
   static let rulerHeight: CGFloat = 34
   static let videoLaneTop: CGFloat = 30
-  static let videoLaneHeight: CGFloat = 96
+  static let videoLaneHeight: CGFloat = 64
   static let effectLaneHeight: CGFloat = 26
   static let audioLaneHeight: CGFloat = 46
   /// A video project's Sounds and Music lanes.
-  static let soundLaneHeight: CGFloat = 30
-  static let musicLaneHeight: CGFloat = 30
-  static let laneGap: CGFloat = 10
+  static let soundLaneHeight: CGFloat = 38
+  static let musicLaneHeight: CGFloat = 42
+  /// Rows sit edge to edge, split by hairlines (studio-timeline mockup).
+  static let laneGap: CGFloat = 0
   static let bottomPadding: CGFloat = 16
   /// Fixed column on the left holding the lane icons…
-  static let compactGutterWidth: CGFloat = 48
-  /// …and, when the video has sound tracks, their names, M / S and levels.
-  static let trackGutterWidth: CGFloat = 132
+  static let compactGutterWidth: CGFloat = 104
+  /// …and, when the video has sound tracks, their names, R / M / S and levels.
+  static let trackGutterWidth: CGFloat = 200
   /// Room after the timeline's end so the last piece's grip is not flush.
   static let trailingPadding: CGFloat = 24
 
@@ -80,13 +81,13 @@ struct VideoTimelineView: View {
     var rows: [(lane: Lane?, size: RowSize)] = [(nil, RowSize(natural: Self.videoLaneTop, minimum: 18))]
     rows.append((.video, RowSize(natural: Self.videoLaneHeight, minimum: 40)))
     func add(_ lane: Lane, _ size: RowSize) {
-      rows.append((nil, RowSize(natural: Self.laneGap, minimum: 4)))
+      rows.append((nil, RowSize(natural: Self.laneGap, minimum: 0)))
       rows.append((lane, size))
     }
     if showsZoomLane { add(.zoom, RowSize(natural: Self.effectLaneHeight, minimum: Self.effectLaneHeight)) }
     if showsSpeedLane { add(.speed, RowSize(natural: Self.effectLaneHeight, minimum: Self.effectLaneHeight)) }
-    for track in soundTracks { add(.soundTrack(track.id), RowSize(natural: Self.soundLaneHeight, minimum: 22)) }
-    if showsMusicLane { add(.music, RowSize(natural: Self.musicLaneHeight, minimum: 22)) }
+    for track in soundTracks { add(.soundTrack(track.id), RowSize(natural: Self.soundLaneHeight, minimum: 24)) }
+    if showsMusicLane { add(.music, RowSize(natural: Self.musicLaneHeight, minimum: 24)) }
     if showsAudioLane { add(.audio, RowSize(natural: Self.audioLaneHeight, minimum: 24)) }
 
     let heights = Self.fit(
@@ -152,6 +153,8 @@ struct VideoTimelineView: View {
     HStack(spacing: 0) {
       gutter(laneLayout)
         .frame(width: gutterWidth, height: totalHeight, alignment: .topLeading)
+        .background(Color.black.opacity(0.35))
+        .overlay(alignment: .trailing) { Rectangle().fill(EditorBrand.hairline).frame(width: 1) }
 
       GeometryReader { geometry in
         let viewportWidth = max(0, geometry.size.width - Self.trailingPadding)
@@ -189,68 +192,33 @@ struct VideoTimelineView: View {
       }
     }
     .frame(height: totalHeight)
-    .background(EditorBrand.panel)
-  }
-
-  /// Where the selection's floating actions go: just above the first selected
-  /// sound, on the lane it belongs to.
-  private func selectionToolbarPosition(
-    _ laneLayout: [(lane: Lane, y: CGFloat, height: CGFloat)],
-    width: CGFloat
-  ) -> CGPoint? {
-    guard let primary = state.selectedSounds.first,
-          let entry = laneLayout.first(where: { $0.lane == (primary.isMusic ? .music : .soundTrack(primary.trackID)) })
-    else { return nil }
-    let starts = state.selectedSounds
-      .filter { $0.trackID == primary.trackID }
-      .compactMap { state.soundSequenceRange(for: $0)?.lowerBound }
-    guard let first = starts.min() else { return nil }
-    let visibleLeft = viewport.scrollOffset + 2
-    let visibleRight = viewport.scrollOffset + viewport.viewportWidth - VideoEditorSoundSelectionToolbar.width - 2
-    let x = max(visibleLeft, min(Self.x(for: first, timelineWidth: width, state: state), max(visibleLeft, visibleRight)))
-    return CGPoint(x: x, y: max(Self.rulerHeight, entry.y - VideoEditorSoundSelectionToolbar.height - 3))
+    .background(Color.black.opacity(0.45))
   }
 
   // MARK: - Gutter
 
   private func gutter(_ laneLayout: [(lane: Lane, y: CGFloat, height: CGFloat)]) -> some View {
     ZStack(alignment: .topLeading) {
-      // REC and «+ Track» in the ruler's row, over the track names.
-      if state.project != nil, !state.isGIF {
-        HStack(spacing: 0) {
-          Button {
-            state.isRecordPanelOpen.toggle()
-          } label: {
-            HStack(spacing: 5) {
-              Rectangle().fill(EditorBrand.selection).frame(width: 7, height: 7)
-                .opacity(state.isRecording ? 0.35 : 1)
-              Text(L10n.VideoProject.record.uppercased())
-            }
-            .font(EditorBrand.mono(9))
-            .tracking(0.6)
-            .foregroundStyle(state.isRecording ? EditorBrand.selection : EditorBrand.ink80)
-            .frame(width: gutterWidth / 2, height: Self.rulerHeight)
-            .contentShape(Rectangle())
-          }
-          .buttonStyle(.plain)
-          .help(L10n.VideoProject.recordTitle + " (R)")
-          .popover(isPresented: Binding(get: { state.isRecordPanelOpen }, set: { state.isRecordPanelOpen = $0 }), arrowEdge: .trailing) {
-            VideoEditorRecordPanel(state: state)
-          }
+      // The column's caption and «+ Track» in the ruler's row (REC is in the toolbar).
+      HStack(spacing: 0) {
+        if !soundTracks.isEmpty || showsMusicLane {
+          EditorCaption(text: L10n.VideoProject.tracksCaption)
+        }
+        Spacer(minLength: 4)
+        if state.project != nil, !state.isGIF {
           Button {
             state.addSoundTrack()
           } label: {
-            Text("+ " + L10n.VideoProject.trackShort.uppercased())
-              .font(EditorBrand.mono(9))
-              .tracking(0.6)
-              .foregroundStyle(EditorBrand.ink50)
-              .frame(width: gutterWidth / 2, height: Self.rulerHeight)
-              .contentShape(Rectangle())
+            Text("+ " + L10n.VideoProject.trackShort)
           }
-          .buttonStyle(.plain)
+          .buttonStyle(EditorMonoButtonStyle(height: 24))
           .help(L10n.VideoProject.newTrack)
         }
       }
+      .padding(.leading, 12)
+      .padding(.trailing, 4)
+      .frame(width: gutterWidth, height: Self.rulerHeight)
+      .overlay(alignment: .bottom) { Rectangle().fill(EditorBrand.hairline).frame(height: 1) }
       ForEach(laneLayout, id: \.lane) { entry in
         laneIcon(entry.lane, height: entry.height)
           .frame(width: gutterWidth, height: entry.height)
@@ -263,11 +231,11 @@ struct VideoTimelineView: View {
   private func laneIcon(_ lane: Lane, height: CGFloat) -> some View {
     switch lane {
     case .video:
-      gutterGlyph("play.rectangle", help: L10n.VideoEditor.videoLane)
+      gutterGlyph("play.rectangle", title: L10n.VideoEditor.videoLane, help: L10n.VideoEditor.videoLane)
     case .zoom:
-      gutterGlyph("plus.magnifyingglass", help: L10n.VideoEditor.zooms)
+      gutterGlyph("plus.magnifyingglass", title: L10n.VideoEditor.zooms, help: L10n.VideoEditor.zooms)
     case .speed:
-      gutterGlyph("gauge.with.dots.needle.67percent", help: L10n.VideoEditor.speeds)
+      gutterGlyph("gauge.with.dots.needle.67percent", title: L10n.VideoEditor.speeds, help: L10n.VideoEditor.speeds)
     case .soundTrack(let id):
       if let track = soundTracks.first(where: { $0.id == id }) {
         VideoEditorLaneHeader(state: state, track: track, height: height)
@@ -280,6 +248,7 @@ struct VideoTimelineView: View {
       } label: {
         gutterGlyph(
           state.exportSettings.audioMode == .mute ? "speaker.slash" : "music.note",
+          title: L10n.Common.audio,
           help: L10n.VideoEditor.audioSettingsHint,
           isOn: isAudioSettingsOpen
         )
@@ -294,13 +263,23 @@ struct VideoTimelineView: View {
     }
   }
 
-  private func gutterGlyph(_ systemName: String, help: String, isOn: Bool = false) -> some View {
-    Image(systemName: systemName)
-      .font(.system(size: 13, weight: .medium))
-      .foregroundStyle(isOn ? EditorBrand.chalk : EditorBrand.ink40)
-      .frame(width: 22, height: 22)
-      .contentShape(Rectangle())
-      .help(help)
+  /// A fixed lane's header: its glyph and its name in mono capitals.
+  private func gutterGlyph(_ systemName: String, title: String, help: String, isOn: Bool = false) -> some View {
+    HStack(spacing: 8) {
+      Image(systemName: systemName)
+        .font(.system(size: 11, weight: .medium))
+        .frame(width: 14)
+      Text(title.uppercased())
+        .font(EditorBrand.mono(10.5).weight(.medium))
+        .tracking(1)
+        .lineLimit(1)
+      Spacer(minLength: 0)
+    }
+    .foregroundStyle(isOn ? EditorBrand.chalk : EditorBrand.ink60)
+    .padding(.leading, 12)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    .contentShape(Rectangle())
+    .help(help)
   }
 
   // MARK: - Content
@@ -316,12 +295,6 @@ struct VideoTimelineView: View {
       ForEach(laneLayout, id: \.lane) { entry in
         lane(entry.lane, height: entry.height, width: contentWidth, y: entry.y, layout: laneLayout)
           .offset(y: entry.y)
-      }
-
-      // The selected sounds' actions, floating over the lane above them.
-      if let position = selectionToolbarPosition(laneLayout, width: contentWidth) {
-        VideoEditorSoundSelectionToolbar(state: state)
-          .offset(x: position.x, y: position.y)
       }
     }
   }
@@ -479,66 +452,49 @@ struct VideoTimelineView: View {
 
 // MARK: - Playhead
 
-/// A chalk line through every lane with the time in a chalk pill on top. The pill
-/// is the handle: drag it to scrub.
+/// A 1 pt chalk line through every lane with a small chalk head on the ruler.
+/// The head is the handle: drag it to scrub (the time is in the transport).
 private struct TimelinePlayheadView: View {
   let state: VideoEditorState
   @ObservedObject var playbackState: VideoEditorPlaybackState
   let timelineWidth: CGFloat
   let totalHeight: CGFloat
 
-  private static let pillTop: CGFloat = 2
-  private static let pillHeight: CGFloat = 22
-  private static let lineTop: CGFloat = 26
+  private static let headWidth: CGFloat = 11
+  private static let headHeight: CGFloat = 8
 
   var body: some View {
     let x = playheadX
     ZStack(alignment: .topLeading) {
       Rectangle()
         .fill(EditorBrand.chalk)
-        .frame(width: 2, height: max(0, totalHeight - Self.lineTop))
-        .offset(x: x - 1, y: Self.lineTop)
+        .frame(width: 1, height: totalHeight)
+        .offset(x: x - 0.5)
         .allowsHitTesting(false)
 
       PlayheadArrowCap()
         .fill(EditorBrand.chalk)
-        .frame(width: 10, height: 5)
-        .offset(x: x - 5, y: Self.pillTop + Self.pillHeight)
-        .allowsHitTesting(false)
-
-      // The pill stays whole at the timeline's ends; its arrow stays on the line.
-      pill
-        .fixedSize()
-        .alignmentGuide(.leading) { $0.width / 2 }
-        .offset(x: max(Self.pillHalfWidth, min(x, timelineWidth - Self.pillHalfWidth)), y: Self.pillTop)
+        .frame(width: Self.headWidth, height: Self.headHeight)
+        // A wider, taller grab area than the head itself.
+        .padding(.horizontal, 6)
+        .padding(.bottom, 12)
+        .contentShape(Rectangle())
+        .offset(x: x - Self.headWidth / 2 - 6)
+        .gesture(
+          DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
+            .onChanged { value in
+              if !playbackState.isScrubbing { state.startScrubbing() }
+              state.scrub(to: VideoTimelineView.time(atX: value.location.x, timelineWidth: timelineWidth, state: state))
+            }
+            .onEnded { _ in state.endScrubbing() }
+        )
+        .onHover { hovering in
+          if hovering { NSCursor.openHand.set() } else { NSCursor.arrow.set() }
+        }
+        .help(L10n.VideoEditor.playheadHint)
     }
     .frame(width: timelineWidth, height: totalHeight, alignment: .topLeading)
     .coordinateSpace(name: Self.space)
-  }
-
-  private static let pillHalfWidth: CGFloat = 28
-
-  private var pill: some View {
-    Text(EditorBrand.clock(CMTimeGetSeconds(playbackState.currentTime)))
-      .font(EditorBrand.mono(11.5))
-      .monospacedDigit()
-      .foregroundStyle(Color.black)
-      .padding(.horizontal, 9)
-      .frame(height: Self.pillHeight)
-      .background(EditorBrand.chalk)
-      .contentShape(Rectangle())
-    .gesture(
-      DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
-        .onChanged { value in
-          if !playbackState.isScrubbing { state.startScrubbing() }
-          state.scrub(to: VideoTimelineView.time(atX: value.location.x, timelineWidth: timelineWidth, state: state))
-        }
-        .onEnded { _ in state.endScrubbing() }
-    )
-    .onHover { hovering in
-      if hovering { NSCursor.openHand.set() } else { NSCursor.arrow.set() }
-    }
-    .help(L10n.VideoEditor.playheadHint)
   }
 
   private static let space = "VideoEditorPlayhead"
@@ -600,11 +556,13 @@ struct VideoEditorTimelineZoomSlider: View {
       Button(L10n.VideoEditorTimeline.fit) { viewport.fit() }
         .buttonStyle(.plain)
         .font(EditorBrand.mono(9.5))
+        .tracking(0.8)
+        .textCase(.uppercase)
         .foregroundStyle(viewport.isFit ? EditorBrand.ink40 : EditorBrand.chalk)
     }
     .padding(.horizontal, 8)
     .frame(height: 22)
-    .background(EditorBrand.panel.opacity(0.92))
+    .background(Color.black.opacity(0.7))
     .overlay(Rectangle().strokeBorder(EditorBrand.hairline, lineWidth: 1))
   }
 }

@@ -2,10 +2,12 @@
 //  VideoEditorMainView.swift
 //  Matter
 //
-//  The editor, rebuilt around the timeline (brand/editor.html): a big picture, one
-//  row of controls under it, the timeline with its lanes, and every output choice
-//  in one bar at the bottom. Black and chalk, hard edges. The rail and sidebars on
-//  the left keep the background and zoom settings.
+//  The editor, rebuilt around the timeline (studio-timeline mockup): a black
+//  room with rectangular frosted panels — the picture inside crop marks, a side
+//  column for the selection, Record and the Audio Producer, the transport, and
+//  the timeline with its tracks — and every output choice in one bar at the
+//  bottom. Mono capitals for labels, orange for the selection. The rail and
+//  sidebars on the left keep the background and zoom settings.
 //
 
 import AVFoundation
@@ -23,7 +25,7 @@ struct VideoEditorMainView: View {
   @State private var dividerDragStart: Double?
 
   static let minimumTimelineHeight: CGFloat = 110
-  static let minimumPreviewHeight: CGFloat = 220
+  static let minimumPreviewHeight: CGFloat = 280
 
   /// Computed property for current frame preview
   private var currentFrameImage: NSImage? {
@@ -59,7 +61,7 @@ struct VideoEditorMainView: View {
         onConvert: { onSave?() }
       )
     }
-    .background(EditorBrand.black)
+    .background(EditorRoomBackground())
     .environment(\.colorScheme, .dark)
     // Keyboard shortcuts. The single timeline keys (V, C, S, ⌫, ← →) go through
     // the window (`VideoEditorWindow.onEditorKey`) so text fields keep them.
@@ -153,13 +155,23 @@ struct VideoEditorMainView: View {
         videoWorkspaceRow
           .frame(maxWidth: .infinity, maxHeight: .infinity)
 
+        VideoControlsView(state: state)
+
         timelineDivider(containerHeight: geometry.size.height)
 
         // Keep this GeometryReader responsive to parent/window width changes;
         // equatable-wrapping the container can freeze its initial viewport size.
-        VideoTimelineView(state: state, availableHeight: height)
-          .frame(height: height, alignment: .top)
+        VideoTimelineView(state: state, availableHeight: height - 2)
+          .frame(height: height - 2, alignment: .top)
           .clipped()
+          .editorPanel(fill: 0)
+          .padding(.horizontal, 12)
+          .overlay(alignment: .bottom) {
+            // The selected sounds' actions, over the bottom of the timeline.
+            VideoEditorSoundSelectionToolbar(state: state)
+              .padding(.bottom, 12)
+          }
+          .padding(.bottom, 12)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -169,11 +181,10 @@ struct VideoEditorMainView: View {
   /// more room. Pulled down, the timeline's rows shrink, then it scrolls.
   private func timelineDivider(containerHeight: CGFloat) -> some View {
     ZStack {
-      Rectangle().fill(EditorBrand.black)
-      Rectangle().fill(EditorBrand.hairline).frame(height: 1)
-      Capsule().fill(EditorBrand.ink(dividerDragStart == nil ? 0.25 : 0.6)).frame(width: 36, height: 3)
+      Color.clear
+      Rectangle().fill(EditorBrand.ink(dividerDragStart == nil ? 0.25 : 0.6)).frame(width: 36, height: 2)
     }
-    .frame(height: 7)
+    .frame(height: 8)
     .contentShape(Rectangle())
     .onHover { inside in
       if inside { NSCursor.resizeUpDown.set() } else { NSCursor.arrow.set() }
@@ -209,9 +220,20 @@ struct VideoEditorMainView: View {
       }
 
       videoPlayerColumn
+
+      if showsSideColumn {
+        VideoEditorSideColumn(state: state)
+          .padding(.top, 12)
+          .padding(.trailing, 12)
+      }
     }
     .animation(.easeInOut(duration: 0.2), value: state.isLeftSidebarVisible)
     .animation(.easeInOut(duration: 0.2), value: state.leftSidebarPanel)
+  }
+
+  /// The side column belongs to a video project (its sounds and recording).
+  private var showsSideColumn: Bool {
+    !state.isGIF && (state.project != nil || !state.soundClips.isEmpty)
   }
 
   private var showsCropBar: Bool {
@@ -219,24 +241,19 @@ struct VideoEditorMainView: View {
   }
 
   private var videoPlayerColumn: some View {
-    VStack(spacing: 0) {
-      VStack(spacing: 10) {
-        ZoomableVideoPlayerSection(state: state)
-          .frame(minHeight: 160)
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
+    VStack(spacing: 10) {
+      ZoomableVideoPlayerSection(state: state)
+        .frame(minHeight: 140)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(18)
+        .overlay { EditorCropMarks() }
 
-        if showsCropBar {
-          VideoEditorCropBar(state: state)
-        }
+      if showsCropBar {
+        VideoEditorCropBar(state: state)
       }
-      .padding(.horizontal, 24)
-      .padding(.top, 24)
-      .padding(.bottom, 14)
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(EditorBrand.black)
-
-      VideoControlsView(state: state)
     }
+    .padding(.horizontal, 12)
+    .padding(.top, 12)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
   }
 }

@@ -79,8 +79,9 @@ struct TimelineSegmentHandleIndicator: View {
 /// Lane background shared by the zoom and speed timeline tracks.
 struct TimelineTrackLaneWell: View {
   var body: some View {
-    // A dashed hairline outline: the lane is there even when it is empty.
+    // A row of the timeline: a faint band and a hairline under it.
     Rectangle()
-      .strokeBorder(EditorBrand.ink(0.08), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+      .fill(EditorBrand.ink(0.015))
+      .overlay(alignment: .bottom) { Rectangle().fill(EditorBrand.ink(0.06)).frame(height: 1) }
   }
 }

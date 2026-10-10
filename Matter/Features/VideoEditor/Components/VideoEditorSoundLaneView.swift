@@ -72,8 +72,8 @@ struct VideoEditorSoundLaneView: View {
 
   /// Narrowest a block is drawn, so a 30 ms click can still be grabbed.
   private static let minBlockWidth: CGFloat = 12
-  private static let labelMinWidth: CGFloat = 44
-  private static let blockInset: CGFloat = 3
+  private static let labelMinWidth: CGFloat = 40
+  private static let blockInset: CGFloat = 5
 
   init(
     state: VideoEditorState,
@@ -122,7 +122,8 @@ struct VideoEditorSoundLaneView: View {
           systemImage: "plus"
         )
         .font(EditorBrand.mono(10))
-        .foregroundStyle(EditorBrand.ink40)
+        .foregroundStyle(EditorBrand.ink(0.25))
+        .labelStyle(.titleOnly)
         .padding(.horizontal, 8)
         .frame(height: height)
         .offset(x: max(0, (visibleRange?.lowerBound ?? 0)))
@@ -150,32 +151,12 @@ struct VideoEditorSoundLaneView: View {
           .offset(x: min(marquee.from, marquee.to))
           .allowsHitTesting(false)
       }
-
-
-      if let id = state.inspectedSoundId, let block = blocks.first(where: { $0.id == id }) {
-        TimelineSegmentPopoverAnchor(
-          layout: TimelineSegmentPopoverAnchorLayout(
-            leading: block.rect.minX,
-            segmentWidth: block.rect.width,
-            trackWidth: timelineWidth
-          ),
-          height: height,
-          isPresented: inspectorBinding(for: id),
-          arrowEdge: .top
-        ) {
-          Color.clear.allowsHitTesting(false)
-        } popoverContent: {
-          VideoEditorSoundInspector(state: state, soundId: id) {
-            state.inspectedSoundId = nil
-          }
-        }
-      }
     }
     .frame(width: timelineWidth, height: height)
     .contentShape(Rectangle())
     .highPriorityGesture(dragGesture(blocks))
-    // Double-click opens the inspector; a click selects (⇧/⌘ adds to the
-    // selection) and its volume is in the Sounds bar above the timeline.
+    // Double-click opens the sound's settings in the side column; a click
+    // selects (⇧/⌘ adds to the selection).
     .onTapGesture(count: 2) { location in
       if let block = hit(blocks, atX: location.x) {
         state.selectSound(id: block.id)
@@ -289,7 +270,7 @@ struct VideoEditorSoundLaneView: View {
   // MARK: - Drawing
 
   private func draw(_ blocks: [Block], in context: inout GraphicsContext, size: CGSize) {
-    for (index, block) in blocks.enumerated() {
+    for block in blocks {
       let clip = block.clip
       let isSelected = state.isSoundSelected(clip.id)
       let preview = state.soundDragPreview
@@ -304,7 +285,7 @@ struct VideoEditorSoundLaneView: View {
         )
         continue
       }
-      let fill = clip.isMuted ? 0.03 : (clip.effect == nil ? 0.08 : 0.13)
+      let fill = clip.isMuted ? 0.03 : (clip.effect == nil ? 0.08 : 0.12)
       // Selected: a flat orange block, its marks in dark ink.
       context.fill(path, with: .color(isSelected ? EditorBrand.selection.opacity(clip.isMuted ? 0.45 : 1) : EditorBrand.ink(fill)))
       if isDragging {
@@ -320,7 +301,7 @@ struct VideoEditorSoundLaneView: View {
         drawDucking(clip, in: rect, context: &context)
       }
 
-      let border = isSelected ? EditorBrand.selection : EditorBrand.ink(clip.isMuted ? 0.18 : 0.35)
+      let border = isSelected ? EditorBrand.selection : EditorBrand.ink(clip.isMuted ? 0.12 : 0.2)
       context.stroke(
         Path(rect.insetBy(dx: isSelected ? 0.75 : 0.5, dy: isSelected ? 0.75 : 0.5)),
         with: .color(border),
@@ -347,25 +328,21 @@ struct VideoEditorSoundLaneView: View {
         context.draw(label, at: CGPoint(x: rect.maxX + 4, y: max(6, volumeY - 7)), anchor: .leading)
       }
 
-      // Room up to the next block decides what fits: icon, then name.
-      let nextX = index + 1 < blocks.count ? blocks[index + 1].rect.minX : size.width
-      let room = max(rect.width, min(nextX - rect.minX, 160)) - 4
-      let ink = isSelected ? EditorBrand.onSelection : EditorBrand.ink(clip.isMuted ? 0.35 : 0.7)
-      if room >= 12 {
-        var icon = context.resolve(Image(systemName: Self.symbol(for: clip)))
-        icon.shading = .color(ink)
-        context.draw(icon, in: CGRect(x: rect.minX + 3, y: rect.midY - 5, width: 10, height: 10))
-      }
-      if room >= Self.labelMinWidth {
-        var label = clip.name
+      // The name, in mono capitals at the block's top left, only inside the
+      // block: a short click stays a clean bar.
+      let ink = isSelected ? EditorBrand.onSelection : EditorBrand.ink(clip.isMuted ? 0.35 : 0.8)
+      if rect.width >= Self.labelMinWidth {
+        var label = clip.name.uppercased()
         if clip.effect?.dspVariant != nil {
-          label += " · " + VideoEditorSoundEffect.title(for: clip.effect?.variant ?? "")
+          label += " · " + VideoEditorSoundEffect.title(for: clip.effect?.variant ?? "").uppercased()
         }
         if state.renderingSoundIDs.contains(clip.id) { label += " …" }
         let text = context.resolve(
-          Text(label).font(EditorBrand.mono(9.5)).foregroundColor(ink)
+          Text(label).font(EditorBrand.mono(9.5).weight(.medium)).tracking(0.6).foregroundColor(ink)
         )
-        context.draw(text, at: CGPoint(x: rect.minX + 16, y: rect.midY), anchor: .leading)
+        var clipped = context
+        clipped.clip(to: Path(rect.insetBy(dx: 4, dy: 0)))
+        clipped.draw(text, at: CGPoint(x: rect.minX + 6, y: rect.minY + 4), anchor: .topLeading)
       }
     }
     // The take being recorded onto this track, growing with the playhead.
@@ -614,17 +591,6 @@ struct VideoEditorSoundLaneView: View {
       alert.addButton(withTitle: L10n.Common.ok)
       alert.runModal()
     }
-  }
-
-  // MARK: - Inspector
-
-  private func inspectorBinding(for id: String) -> Binding<Bool> {
-    Binding(
-      get: { state.inspectedSoundId == id },
-      set: { isPresented in
-        if !isPresented, state.inspectedSoundId == id { state.inspectedSoundId = nil }
-      }
-    )
   }
 
   // MARK: - Context Menu

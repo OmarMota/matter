@@ -465,3 +465,45 @@ extension L10n.VideoProject {
     }
   }
 }
+
+// MARK: - Studio layout (panels, side column, selection bar)
+
+extension L10n.VideoProject {
+  nonisolated static let tracksCaption = L10n.string("video-editor.project.tracks-caption", defaultValue: "Tracks", comment: "Caption over the timeline's track headers")
+  nonisolated static let selectionCaption = L10n.string("video-editor.project.selection-caption", defaultValue: "Selection", comment: "Side panel caption when sounds are selected")
+  nonisolated static let noSelectionCaption = L10n.string("video-editor.project.no-selection-caption", defaultValue: "No selection", comment: "Side panel caption when nothing is selected")
+  nonisolated static let keysCaption = L10n.string("video-editor.project.keys-caption", defaultValue: "Keys", comment: "Side panel caption over the keyboard shortcuts")
+  nonisolated static let soundCaptionShort = L10n.string("video-editor.project.sound-caption-short", defaultValue: "Sound", comment: "Side panel caption over one sound's settings")
+  nonisolated static let close = L10n.string("video-editor.project.close", defaultValue: "Close", comment: "Close a side panel")
+  nonisolated static let factFrom = L10n.string("video-editor.project.fact-from", defaultValue: "From", comment: "Start time of the selection")
+  nonisolated static let factTo = L10n.string("video-editor.project.fact-to", defaultValue: "To", comment: "End time of the selection")
+  nonisolated static let factLength = L10n.string("video-editor.project.fact-length", defaultValue: "Length", comment: "Duration")
+  nonisolated static let factTrack = L10n.string("video-editor.project.fact-track", defaultValue: "Track", comment: "The track(s) of the selection")
+  nonisolated static let factTracks = L10n.string("video-editor.project.fact-tracks", defaultValue: "Tracks", comment: "How many tracks the project has")
+  nonisolated static let factSounds = L10n.string("video-editor.project.fact-sounds", defaultValue: "Sounds", comment: "How many sounds the project has")
+  nonisolated static let factArmed = L10n.string("video-editor.project.fact-armed", defaultValue: "Rec onto", comment: "The track a recording goes to")
+  nonisolated static let listen = L10n.string("video-editor.project.listen", defaultValue: "Listen", comment: "Play the selected sound alone")
+  nonisolated static let duplicateShort = L10n.string("video-editor.project.duplicate-short", defaultValue: "Duplicate", comment: "Duplicate the selected sounds")
+  nonisolated static let replaceShort = L10n.string("video-editor.project.replace-short", defaultValue: "Replace", comment: "Replace the selected sound")
+  nonisolated static let editShort = L10n.string("video-editor.project.edit-short", defaultValue: "Edit", comment: "Open the selected sound's settings")
+  nonisolated static let deleteShort = L10n.string("video-editor.project.delete-short", defaultValue: "Delete", comment: "Delete the selected sounds")
+  nonisolated static let audioProducerShort = L10n.string("video-editor.project.audio-producer-short", defaultValue: "Audio Producer", comment: "Open the Audio Producer for a take")
+  nonisolated static let playShort = L10n.string("video-editor.project.play-short", defaultValue: "Play", comment: "Transport button label")
+  nonisolated static let pauseShort = L10n.string("video-editor.project.pause-short", defaultValue: "Pause", comment: "Transport button label while playing")
+  nonisolated static let stopShort = L10n.string("video-editor.project.stop-short", defaultValue: "Stop", comment: "Stop recording")
+  nonisolated static let keyPlay = L10n.string("video-editor.project.key-play", defaultValue: "Play / pause", comment: "Shortcut list")
+  nonisolated static let keyRecord = L10n.string("video-editor.project.key-record", defaultValue: "Record on the armed track", comment: "Shortcut list")
+  nonisolated static let keyAdd = L10n.string("video-editor.project.key-add", defaultValue: "Click: add to the selection", comment: "Shortcut list")
+  nonisolated static let keyRange = L10n.string("video-editor.project.key-range", defaultValue: "Click: range on a track", comment: "Shortcut list")
+  nonisolated static let keyCopyDrag = L10n.string("video-editor.project.key-copy-drag", defaultValue: "Drag: drop copies", comment: "Shortcut list")
+  nonisolated static let keyDuplicate = L10n.string("video-editor.project.key-duplicate", defaultValue: "Duplicate", comment: "Shortcut list")
+  nonisolated static let keyNudge = L10n.string("video-editor.project.key-nudge", defaultValue: "Nudge a frame (⇧ ten)", comment: "Shortcut list")
+  nonisolated static let keyDelete = L10n.string("video-editor.project.key-delete", defaultValue: "Delete", comment: "Shortcut list")
+  nonisolated static let keyDeselect = L10n.string("video-editor.project.key-deselect", defaultValue: "Select none", comment: "Shortcut list")
+  nonisolated static func selectedShort(_ count: Int) -> String {
+    String(format: L10n.string("video-editor.project.selected-short", defaultValue: "%d selected", comment: "How many sounds are selected"), count)
+  }
+  nonisolated static func clipCount(_ count: Int) -> String {
+    String(format: L10n.string("video-editor.project.clip-count", defaultValue: "%d clips", comment: "How many clips a track has"), count)
+  }
+}

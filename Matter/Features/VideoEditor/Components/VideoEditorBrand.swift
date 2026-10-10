@@ -75,9 +75,11 @@ enum EditorBrand {
 struct EditorIconButtonStyle: ButtonStyle {
   var size: CGFloat = 40
   var isOn = false
+  /// Inside a panel the button needs no box of its own.
+  var isBordered = true
 
   func makeBody(configuration: Configuration) -> some View {
-    EditorIconButtonBody(configuration: configuration, size: size, isOn: isOn)
+    EditorIconButtonBody(configuration: configuration, size: size, isOn: isOn, isBordered: isBordered)
   }
 }
 
@@ -85,6 +87,7 @@ private struct EditorIconButtonBody: View {
   let configuration: ButtonStyle.Configuration
   let size: CGFloat
   let isOn: Bool
+  let isBordered: Bool
   @Environment(\.isEnabled) private var isEnabled
   @State private var isHovered = false
 
@@ -97,7 +100,7 @@ private struct EditorIconButtonBody: View {
           ? EditorBrand.ink(0.14)
           : (isHovered && isEnabled ? EditorBrand.ink(0.08) : Color.clear)
       )
-      .overlay(Rectangle().strokeBorder(EditorBrand.control, lineWidth: 1))
+      .overlay(Rectangle().strokeBorder(isBordered ? EditorBrand.control : .clear, lineWidth: 1))
       .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.3)
       .contentShape(Rectangle())
       .onHover { isHovered = $0 }
@@ -267,5 +270,124 @@ struct EditorKbd: View {
     }
     .fixedSize()
     .accessibilityHidden(true)
+  }
+}
+
+// MARK: - Room, panels, crop marks
+
+/// The editor's room: black, lifted a touch at the top (studio-timeline mockup).
+struct EditorRoomBackground: View {
+  var body: some View {
+    RadialGradient(
+      colors: [Color(red: 0x10 / 255, green: 0x10 / 255, blue: 0x10 / 255), .black],
+      center: .top,
+      startRadius: 0,
+      endRadius: 900
+    )
+    .background(Color.black)
+  }
+}
+
+extension View {
+  /// A rectangular frosted panel: a faint chalk fill and a hairline edge.
+  func editorPanel(fill: Double = 0.05) -> some View {
+    background(EditorBrand.ink(fill))
+      .overlay(Rectangle().strokeBorder(EditorBrand.hairline, lineWidth: 1))
+  }
+}
+
+/// Camera crop marks: an L of hairline in each corner, around the picture.
+struct EditorCropMarks: View {
+  var length: CGFloat = 22
+  var inset: CGFloat = 4
+
+  var body: some View {
+    GeometryReader { geometry in
+      let w = geometry.size.width, h = geometry.size.height
+      Path { path in
+        let a = inset, l = length
+        path.move(to: CGPoint(x: a, y: a + l)); path.addLine(to: CGPoint(x: a, y: a)); path.addLine(to: CGPoint(x: a + l, y: a))
+        path.move(to: CGPoint(x: w - a - l, y: a)); path.addLine(to: CGPoint(x: w - a, y: a)); path.addLine(to: CGPoint(x: w - a, y: a + l))
+        path.move(to: CGPoint(x: a, y: h - a - l)); path.addLine(to: CGPoint(x: a, y: h - a)); path.addLine(to: CGPoint(x: a + l, y: h - a))
+        path.move(to: CGPoint(x: w - a - l, y: h - a)); path.addLine(to: CGPoint(x: w - a, y: h - a)); path.addLine(to: CGPoint(x: w - a, y: h - a - l))
+      }
+      .stroke(EditorBrand.ink50, lineWidth: 1)
+    }
+    .allowsHitTesting(false)
+  }
+}
+
+/// Mono uppercase label button: the panels' text actions (PLAY, REC, DELETE…).
+/// `isOn` lifts it, `isSolid` makes it chalk with black text.
+struct EditorMonoButtonStyle: ButtonStyle {
+  var isOn = false
+  var isSolid = false
+  var accent: Color? = nil
+  var height: CGFloat = 32
+
+  func makeBody(configuration: Configuration) -> some View {
+    EditorMonoButtonBody(configuration: configuration, isOn: isOn, isSolid: isSolid, accent: accent, height: height)
+  }
+}
+
+private struct EditorMonoButtonBody: View {
+  let configuration: ButtonStyle.Configuration
+  let isOn: Bool
+  let isSolid: Bool
+  let accent: Color?
+  let height: CGFloat
+  @Environment(\.isEnabled) private var isEnabled
+  @State private var isHovered = false
+
+  private var foreground: Color {
+    if isSolid { return .black }
+    if let accent, isOn { return accent }
+    return isOn || (isHovered && isEnabled) ? EditorBrand.chalk : EditorBrand.ink80
+  }
+
+  private var fill: Color {
+    if isSolid { return isHovered && isEnabled ? EditorBrand.ink80 : EditorBrand.chalk }
+    if let accent, isOn { return accent.opacity(0.18) }
+    if isOn { return EditorBrand.ink(0.12) }
+    return isHovered && isEnabled ? EditorBrand.ink(0.1) : .clear
+  }
+
+  var body: some View {
+    configuration.label
+      .font(EditorBrand.mono(11).weight(.medium))
+      .tracking(1.1)
+      .textCase(.uppercase)
+      .lineLimit(1)
+      .foregroundStyle(foreground)
+      .padding(.horizontal, 12)
+      .frame(height: height)
+      .background(fill)
+      .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.3)
+      .contentShape(Rectangle())
+      .onHover { isHovered = $0 }
+  }
+}
+
+/// A mono key/value list, values right-aligned (the side panel's facts).
+struct EditorFacts: View {
+  let rows: [(String, String)]
+
+  var body: some View {
+    VStack(spacing: 6) {
+      ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+        HStack {
+          Text(row.0.uppercased())
+            .tracking(0.8)
+            .foregroundStyle(EditorBrand.ink40)
+          Spacer(minLength: 10)
+          Text(row.1)
+            .foregroundStyle(EditorBrand.ink80)
+            .monospacedDigit()
+            .lineLimit(1)
+            .truncationMode(.middle)
+        }
+        .font(EditorBrand.mono(11))
+      }
+    }
   }
 }

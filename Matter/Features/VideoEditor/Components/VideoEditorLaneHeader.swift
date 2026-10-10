@@ -36,8 +36,8 @@ struct VideoEditorLaneHeader: View {
     HStack(spacing: 6) {
       VStack(alignment: .leading, spacing: 2) {
         Text(track.label.uppercased())
-          .font(EditorBrand.mono(9.5))
-          .tracking(0.6)
+          .font(EditorBrand.mono(11).weight(.medium))
+          .tracking(1.1)
           .foregroundStyle(isAudible ? EditorBrand.ink80 : EditorBrand.ink40)
           .strikethrough(!isAudible, color: EditorBrand.ink40)
           .lineLimit(1)
@@ -45,16 +45,16 @@ struct VideoEditorLaneHeader: View {
           .contentShape(Rectangle())
           .onTapGesture(count: 2) { openPopover() }
           .onTapGesture { selectTrack(extending: NSEvent.modifierFlags.contains(.shift)) }
-        if height >= 26 {
-          Text(isMuted ? "OFF" : VideoEditorLaneHeaderLabel.short(decibels) + " dB")
-            .font(EditorBrand.mono(8.5))
+        if height >= 36 {
+          Text(L10n.VideoProject.clipCount(state.soundCount(onTrack: track.id)) + " · " + (isMuted ? "OFF" : VideoEditorLaneHeaderLabel.short(decibels) + " dB"))
+            .font(EditorBrand.mono(9.5))
             .foregroundStyle(dragStartDecibels != nil ? EditorBrand.chalk : EditorBrand.ink40)
             .monospacedDigit()
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
 
-      HStack(spacing: 3) {
+      HStack(spacing: 4) {
         if !track.isMusic {
           toggle("R", isOn: state.recordTarget == track.id, color: EditorBrand.selection, help: L10n.VideoProject.armTrack) {
             state.recordTarget = track.id
@@ -65,9 +65,16 @@ struct VideoEditorLaneHeader: View {
         toggle("S", isOn: isSoloed, color: EditorBrand.on, help: L10n.VideoProject.soloTrack) { state.toggleTrackSolo(track.id) }
       }
     }
-    .padding(.leading, 10)
-    .padding(.trailing, 6)
+    .padding(.leading, 12)
+    .padding(.trailing, 10)
     .frame(height: height)
+    // The armed track: an orange edge, as the take will land here.
+    .overlay(alignment: .leading) {
+      if !track.isMusic, state.recordTarget == track.id {
+        Rectangle().fill(EditorBrand.selection).frame(width: 2)
+      }
+    }
+    .overlay(alignment: .bottom) { Rectangle().fill(EditorBrand.ink(0.06)).frame(height: 1) }
     // The level as a hairline along the bottom: 0 dB full, -40 dB empty.
     .overlay(alignment: .bottomLeading) {
       GeometryReader { geometry in
@@ -77,9 +84,10 @@ struct VideoEditorLaneHeader: View {
           Rectangle().fill(EditorBrand.ink(dragStartDecibels != nil ? 1 : 0.6)).frame(width: geometry.size.width * fraction)
         }
       }
-      .frame(height: 2)
-      .padding(.horizontal, 10)
-      .padding(.bottom, 2)
+      .frame(height: 3)
+      .padding(.leading, 12)
+      .padding(.trailing, 10)
+      .padding(.bottom, 3)
       .allowsHitTesting(false)
     }
     .contentShape(Rectangle())
@@ -95,11 +103,12 @@ struct VideoEditorLaneHeader: View {
   private func toggle(_ letter: String, isOn: Bool, color: Color, help: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Text(letter)
-        .font(EditorBrand.mono(9))
-        .frame(width: 16, height: 16)
-        .foregroundStyle(isOn ? Color.black : EditorBrand.ink50)
+        .font(EditorBrand.mono(10).weight(.medium))
+        .frame(width: 20, height: 20)
+        .foregroundStyle(isOn ? (color == EditorBrand.selection ? EditorBrand.onSelection : Color.black) : EditorBrand.ink50)
         .background(isOn ? color : Color.clear)
-        .overlay(Rectangle().strokeBorder(isOn ? color : EditorBrand.ink(0.2), lineWidth: 1))
+        .overlay(Rectangle().strokeBorder(isOn ? color : EditorBrand.hairline, lineWidth: 1))
+        .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .help(help)

@@ -210,10 +210,34 @@ struct VideoEditorToolbarView: View {
 
   // MARK: - Right Section
 
-  // No trailing controls: the zoom configuration moved into the collapsed left
-  // rail. The empty spacer keeps the filename geometrically centered.
+  // A project's REC: "Rec → Voice" opens Record in the side column; while a
+  // take is running it stops it. The section keeps the filename centred.
   private var rightSection: some View {
-    HStack(spacing: WindowSpacingConfiguration.default.toolbarItemSpacing) {}
+    HStack(spacing: WindowSpacingConfiguration.default.toolbarItemSpacing) {
+      if state.project != nil, !state.isGIF {
+        recButton
+      }
+    }
+  }
+
+  private var recButton: some View {
+    let armed = state.recordTargets.first { $0.id == state.recordTarget }?.label ?? ""
+    return Button {
+      if state.isRecording {
+        state.toggleRecording()
+      } else {
+        state.isRecordPanelOpen.toggle()
+      }
+    } label: {
+      HStack(spacing: 8) {
+        Rectangle().fill(EditorBrand.selection).frame(width: 8, height: 8)
+          .opacity(state.isRecording ? 0.4 : 1)
+        Text(state.isRecording ? L10n.VideoProject.stopShort + " · " + armed : L10n.VideoProject.record + " → " + armed)
+      }
+    }
+    .buttonStyle(EditorMonoButtonStyle(isOn: state.isRecording || state.isRecordPanelOpen, accent: state.isRecording ? EditorBrand.selection : nil, height: 28))
+    .overlay(Rectangle().strokeBorder(EditorBrand.hairline, lineWidth: 1))
+    .help(L10n.VideoProject.recordTitle + " (R)")
   }
 
   // MARK: - Helpers

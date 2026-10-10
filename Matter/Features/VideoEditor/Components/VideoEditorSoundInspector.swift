@@ -16,8 +16,6 @@ struct VideoEditorSoundInspector: View {
   let soundId: String
   var onClose: () -> Void
 
-  private static let width: CGFloat = 320
-
   var body: some View {
     Group {
       if let clip = state.soundClips.first(where: { $0.id == soundId }) {
@@ -29,8 +27,7 @@ struct VideoEditorSoundInspector: View {
           .padding(16)
       }
     }
-    .frame(width: Self.width)
-    .background(EditorBrand.panel)
+    .frame(maxWidth: .infinity, alignment: .leading)
     .environment(\.colorScheme, .dark)
   }
 

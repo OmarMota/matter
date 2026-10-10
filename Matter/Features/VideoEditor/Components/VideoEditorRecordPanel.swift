@@ -23,8 +23,7 @@ struct VideoEditorRecordPanel: View {
       VideoEditorAudioProducerView(state: state)
     }
     .padding(14)
-    .frame(width: 340)
-    .background(EditorBrand.panel)
+    .frame(maxWidth: .infinity, alignment: .leading)
     .environment(\.colorScheme, .dark)
   }
 

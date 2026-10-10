@@ -2,10 +2,10 @@
 //  VideoEditorVideoControlsView.swift
 //  Matter
 //
-//  The one row of controls under the picture (brand/editor.html): history and
-//  delete on the left, playback in the middle around a big chalk play button, and
-//  on the right the two timeline tools (Select V, Cut C) and the safe-area
-//  guides over the picture. The zoom lives on the timeline's ruler.
+//  The transport under the picture, as frosted panels (studio-timeline mockup):
+//  PLAY with the frame and 5 s steps, a progress line to scrub and the time;
+//  then history, delete and add; then the two timeline tools (Select V, Cut C)
+//  and the safe-area guides. The zoom lives on the timeline's ruler.
 //
 
 import AppKit
@@ -30,28 +30,79 @@ struct VideoControlsView: View {
   }
 
   var body: some View {
-    HStack(spacing: 12) {
-      leftGroup
-        .frame(maxWidth: .infinity, alignment: .leading)
-
+    HStack(spacing: 8) {
       transport
-        .fixedSize()
+        .frame(maxWidth: .infinity)
+        .editorPanel()
 
-      rightGroup
-        .frame(maxWidth: .infinity, alignment: .trailing)
+      history
+        .editorPanel()
+
+      if !state.isGIF {
+        tools
+          .editorPanel()
+      }
     }
+    .frame(height: 44)
     .padding(.horizontal, 12)
-    .padding(.vertical, 5)
-    .background(EditorBrand.black)
-    .overlay(alignment: .top) {
-      Rectangle().fill(EditorBrand.hairline).frame(height: 1)
-    }
+    .padding(.vertical, 8)
   }
 
-  // MARK: - Left: history and delete
+  // MARK: - Playback
 
-  private var leftGroup: some View {
-    HStack(spacing: 6) {
+  private var transport: some View {
+    HStack(spacing: 14) {
+      Button {
+        state.togglePlayback()
+      } label: {
+        HStack(spacing: 10) {
+          Image(systemName: playbackState.isPlaying ? "stop.fill" : "play.fill")
+            .font(.system(size: 11, weight: .bold))
+            .foregroundStyle(playbackState.isPlaying ? EditorBrand.selection : EditorBrand.chalk)
+          Text(playbackState.isPlaying ? L10n.VideoProject.pauseShort : L10n.VideoProject.playShort)
+            .font(EditorBrand.mono(13).weight(.medium))
+            .tracking(1.4)
+            .textCase(.uppercase)
+            .lineLimit(1)
+        }
+        .foregroundStyle(EditorBrand.chalk)
+        .frame(minWidth: 84, alignment: .leading)
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .help(playbackState.isPlaying ? L10n.VideoEditor.pauseHint : L10n.VideoEditor.playHint)
+      .accessibilityLabel(playbackState.isPlaying ? L10n.VideoEditor.pauseHint : L10n.VideoEditor.playHint)
+
+      HStack(spacing: 2) {
+        iconButton("backward.fill", help: L10n.VideoEditor.backFiveSecondsHint) {
+          state.stepTimeline(by: -Self.jumpSeconds)
+        }
+        iconButton("backward.frame.fill", help: L10n.VideoEditor.frameBackHint) {
+          state.stepTimeline(by: -1 / state.frameRate)
+        }
+        iconButton("forward.frame.fill", help: L10n.VideoEditor.frameForwardHint) {
+          state.stepTimeline(by: 1 / state.frameRate)
+        }
+        iconButton("forward.fill", help: L10n.VideoEditor.forwardFiveSecondsHint) {
+          state.stepTimeline(by: Self.jumpSeconds)
+        }
+      }
+
+      VideoEditorTransportProgress(
+        state: state,
+        playbackState: playbackState,
+        duration: CMTimeGetSeconds(state.timelineDuration)
+      )
+    }
+    .padding(.leading, 16)
+    .padding(.trailing, 16)
+  }
+
+  // MARK: - History, delete, add
+
+  private var history: some View {
+    HStack(spacing: 2) {
       iconButton("arrow.uturn.backward", help: L10n.VideoEditor.undoShortcutHint) {
         state.undo()
       }
@@ -74,71 +125,35 @@ struct VideoControlsView: View {
       }
       .disabled(state.isGIF)
     }
+    .padding(.horizontal, 8)
+    .frame(maxHeight: .infinity)
   }
 
-  // MARK: - Centre: playback
+  // MARK: - Tools and guides
 
-  private var transport: some View {
-    HStack(spacing: 6) {
-      iconButton("backward.fill", help: L10n.VideoEditor.backFiveSecondsHint) {
-        state.stepTimeline(by: -Self.jumpSeconds)
-      }
-      iconButton("backward.frame.fill", help: L10n.VideoEditor.frameBackHint) {
-        state.stepTimeline(by: -1 / state.frameRate)
-      }
-
-      Button {
-        state.togglePlayback()
-      } label: {
-        Image(systemName: playbackState.isPlaying ? "pause.fill" : "play.fill")
-          .font(.system(size: 14, weight: .bold))
-      }
-      .buttonStyle(EditorPlayButtonStyle(size: 34))
-      .help(playbackState.isPlaying ? L10n.VideoEditor.pauseHint : L10n.VideoEditor.playHint)
-      .accessibilityLabel(playbackState.isPlaying ? L10n.VideoEditor.pauseHint : L10n.VideoEditor.playHint)
-
-      iconButton("forward.frame.fill", help: L10n.VideoEditor.frameForwardHint) {
-        state.stepTimeline(by: 1 / state.frameRate)
-      }
-      iconButton("forward.fill", help: L10n.VideoEditor.forwardFiveSecondsHint) {
-        state.stepTimeline(by: Self.jumpSeconds)
-      }
-    }
-  }
-
-  // MARK: - Right: tools, grid, zoom
-
-  private var rightGroup: some View {
-    HStack(spacing: 6) {
-      if !state.isGIF {
-        EditorSegmented(
-          items: [
-            .init(
-              option: VideoEditorTimelineTool.select,
-              title: L10n.VideoEditor.selectTool,
-              icon: "cursorarrow",
-              keycap: "V",
-              help: L10n.VideoEditor.selectToolHint
-            ),
-            .init(
-              option: VideoEditorTimelineTool.cut,
-              title: L10n.VideoEditor.cutTool,
-              icon: "scissors",
-              keycap: "C",
-              help: L10n.VideoEditor.cutToolHint
-            ),
-          ],
-          selection: state.timelineTool,
-          height: 28
-        ) { tool in
-          state.timelineTool = tool
-        }
-      }
-
+  private var tools: some View {
+    HStack(spacing: 0) {
+      tool(.select, title: L10n.VideoEditor.selectTool, key: "V", help: L10n.VideoEditor.selectToolHint)
+      tool(.cut, title: L10n.VideoEditor.cutTool, key: "C", help: L10n.VideoEditor.cutToolHint)
+      Rectangle().fill(EditorBrand.hairline).frame(width: 1).padding(.vertical, 8)
       // Title/Action Safe guides (and the layers menu beside it).
       VideoEditorGuidesControl()
-
+        .padding(.horizontal, 8)
     }
+    .frame(maxHeight: .infinity)
+  }
+
+  private func tool(_ tool: VideoEditorTimelineTool, title: String, key: String, help: String) -> some View {
+    Button {
+      state.timelineTool = tool
+    } label: {
+      HStack(spacing: 8) {
+        Text(title)
+        EditorKbd(keys: [key])
+      }
+    }
+    .buttonStyle(EditorMonoButtonStyle(isOn: state.timelineTool == tool, height: 44))
+    .help(help)
   }
 
   private func iconButton(_ systemName: String, help: String, action: @escaping () -> Void) -> some View {
@@ -146,7 +161,7 @@ struct VideoControlsView: View {
       Image(systemName: systemName)
         .font(.system(size: 12, weight: .medium))
     }
-    .buttonStyle(EditorIconButtonStyle(size: Self.buttonSize))
+    .buttonStyle(EditorIconButtonStyle(size: Self.buttonSize, isBordered: false))
     .help(help)
     .accessibilityLabel(help)
   }
@@ -167,6 +182,53 @@ struct VideoControlsView: View {
           index += 1
         }
       }
+    }
+  }
+}
+
+/// The transport's progress: a hairline to click or drag along, the elapsed
+/// part in chalk, and the time over the length in mono.
+private struct VideoEditorTransportProgress: View {
+  let state: VideoEditorState
+  @ObservedObject var playbackState: VideoEditorPlaybackState
+  /// Passed in so the length updates once the video has loaded.
+  let duration: Double
+
+  var body: some View {
+    let duration = max(0.0001, duration)
+    let now = CMTimeGetSeconds(playbackState.currentTime)
+    HStack(spacing: 14) {
+      GeometryReader { geometry in
+        let width = geometry.size.width
+        ZStack(alignment: .leading) {
+          Rectangle().fill(EditorBrand.ink(0.2)).frame(height: 1)
+          Rectangle().fill(EditorBrand.chalk)
+            .frame(width: width * CGFloat(max(0, min(now / duration, 1))), height: 2)
+        }
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .gesture(
+          DragGesture(minimumDistance: 0)
+            .onChanged { value in
+              if !playbackState.isScrubbing { state.startScrubbing() }
+              let progress = max(0, min(value.location.x / max(width, 1), 1))
+              state.scrub(to: CMTime(seconds: Double(progress) * duration, preferredTimescale: 600))
+            }
+            .onEnded { _ in state.endScrubbing() }
+        )
+      }
+      .frame(minWidth: 60)
+
+      HStack(spacing: 6) {
+        Text(EditorBrand.clockTenths(now))
+          .foregroundStyle(EditorBrand.chalk)
+        Text("/ " + EditorBrand.clockTenths(duration))
+          .foregroundStyle(EditorBrand.ink40)
+      }
+      .font(EditorBrand.mono(13))
+      .monospacedDigit()
+      .lineLimit(1)
+      .fixedSize()
     }
   }
 }

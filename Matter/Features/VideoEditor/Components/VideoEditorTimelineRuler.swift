@@ -23,13 +23,10 @@ struct TimelineRulerView: View {
   private static let baselineInset: CGFloat = 6
   private static let majorTickHeight: CGFloat = 12
   private static let minorTickHeight: CGFloat = 6
-  /// Labels sit 20 pt above the bottom edge.
-  private static let labelCenterY: CGFloat = 34 - 20 - 6
 
   /// Minimum pixel spacing between labelled ticks, and between plain ticks.
   private static let minMajorSpacing: CGFloat = 56
   private static let minMinorSpacing: CGFloat = 6
-  private static let minLabelHalfWidth: CGFloat = 16
 
   /// 10 s by default, 5 s when zoomed in; longer steps only when 10 s would crowd.
   private static let majorSteps: [TimeInterval] = [5, 10, 30, 60, 120, 300, 600, 1800]
@@ -83,7 +80,7 @@ struct TimelineRulerView: View {
       let x = CGFloat(time / durationSeconds) * timelineWidth
       if index % ticksPerMajor == 0 {
         drawTick(in: context, x: x, size: size, height: Self.majorTickHeight, color: Self.majorTickColor)
-        drawLabel(in: context, x: x, size: size, text: EditorBrand.clock(time))
+        drawLabel(in: context, x: x, size: size, text: time < 60 ? "\(Int(time.rounded()))s" : EditorBrand.clock(time))
       } else if showsMinor {
         drawTick(in: context, x: x, size: size, height: Self.minorTickHeight, color: Self.minorTickColor)
       }
@@ -100,13 +97,13 @@ struct TimelineRulerView: View {
   }
 
   private func drawLabel(in context: GraphicsContext, x: CGFloat, size: CGSize, text: String) {
-    let halfWidth = max(Self.minLabelHalfWidth, CGFloat(text.count) * 3.3)
-    guard size.width >= halfWidth * 2 else { return }
-    let centerX = max(halfWidth, min(x, size.width - halfWidth))
+    // Beside its tick, just above the ticks (studio-timeline mockup).
+    let width = CGFloat(text.count) * 6.2
+    guard x + 4 + width <= size.width else { return }
     let label = Text(text)
-      .font(EditorBrand.mono(10.5))
+      .font(EditorBrand.mono(10))
       .foregroundColor(EditorBrand.ink50)
-    context.draw(label, at: CGPoint(x: centerX, y: Self.labelCenterY), anchor: .center)
+    context.draw(label, at: CGPoint(x: x + 4, y: size.height - Self.baselineInset - Self.majorTickHeight + 4), anchor: .bottomLeading)
   }
 }
 
