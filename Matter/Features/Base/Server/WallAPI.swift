@@ -247,6 +247,9 @@ final class WallAPI {
       if request.method == "GET" { return detail(id: id) }
       if request.method == "POST" { return updateDetail(id: id, body: request.body) }
     }
+    if let id = request.pathComponent(after: "/api/text-lines/"), request.method == "GET" {
+      return await textLines(id: id)
+    }
     if let id = request.pathComponent(after: "/api/favorite/"), request.method == "POST" {
       return setFlag(id: id, body: request.body) { try store.setFavorite(id: $0, $1) }
     }
@@ -422,6 +425,14 @@ final class WallAPI {
   private func detail(id: String) -> HTTPResponse {
     guard let detail = try? store.assetDetail(id: id) else { return .notFound() }
     return .json(DetailDTO(detail, collectionIDs: store.collectionIDs(forAsset: id)))
+  }
+
+  /// The text of an image with the place of each line, for selecting it in the detail view.
+  private func textLines(id: String) async -> HTTPResponse {
+    guard let location = store.location, let detail = try? store.assetDetail(id: id) else { return .notFound() }
+    let url = location.url(forRelativePath: detail.asset.storedRelativePath)
+    let lines = await Task.detached(priority: .userInitiated) { (try? ImageTextLines.recognize(in: url)) ?? [] }.value
+    return .json(["lines": lines])
   }
 
   private func updateDetail(id: String, body: Data) -> HTTPResponse {

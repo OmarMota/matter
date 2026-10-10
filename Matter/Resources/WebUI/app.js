@@ -1593,6 +1593,58 @@ function stepDetail(delta) {
 document.getElementById("detailPrev").addEventListener("click", () => stepDetail(-1));
 document.getElementById("detailNext").addEventListener("click", () => stepDetail(1));
 
+// Text you can select on the picture itself: each recognised line becomes a
+// transparent line of real text, stretched over the place where it is drawn.
+async function addTextLayer(media, img, id, key) {
+  const [found] = await Promise.all([
+    api.get(`/api/text-lines/${id}`).catch(() => null),
+    img.decode().catch(() => {}),
+  ]);
+  if (!found?.lines?.length || media.dataset.key !== key || !img.isConnected) return;
+  const layer = document.createElement("div");
+  layer.className = "text-layer";
+  const spans = found.lines.map(line => {
+    const span = document.createElement("span");
+    span.textContent = line.text;
+    span.style.left = `${line.x * 100}%`;
+    span.style.top = `${line.y * 100}%`;
+    layer.appendChild(span);
+    return [span, line];
+  });
+  media.appendChild(layer);
+  // The layer covers exactly the picture, wherever the window puts it.
+  const fit = () => {
+    const width = img.offsetWidth, height = img.offsetHeight;
+    if (!width) return;
+    Object.assign(layer.style, { left: `${img.offsetLeft}px`, top: `${img.offsetTop}px`, width: `${width}px`, height: `${height}px` });
+    for (const [span, line] of spans) {
+      span.style.fontSize = `${line.height * height}px`;
+      span.style.transform = "";
+      const natural = span.offsetWidth;
+      if (natural) span.style.transform = `scaleX(${(line.width * width) / natural})`;
+    }
+  };
+  fit();
+  new ResizeObserver(fit).observe(media);
+}
+
+// Copying from the picture: one line of the picture per line of text.
+document.addEventListener("copy", (e) => {
+  const selection = window.getSelection();
+  if (selection.isCollapsed || !selection.anchorNode?.parentElement?.closest(".text-layer")) return;
+  const parts = [...selection.getRangeAt(0).cloneContents().querySelectorAll("span")].map(s => s.textContent).filter(Boolean);
+  e.clipboardData.setData("text/plain", parts.length ? parts.join("\n") : selection.toString());
+  e.preventDefault();
+});
+
+// ⌘C on text selected in the picture, also where the web view gets no Copy from the menu.
+document.addEventListener("keydown", (e) => {
+  if (!(e.metaKey && e.key.toLowerCase() === "c")) return;
+  const selection = window.getSelection();
+  if (selection.isCollapsed || !selection.anchorNode?.parentElement?.closest(".text-layer")) return;
+  document.execCommand("copy");
+});
+
 let paletteCount = 4;
 
 function renderDetail() {
@@ -1627,6 +1679,7 @@ function renderDetail() {
       const img = document.createElement("img");
       img.src = `/media/original/${d.id}?v=${d.version}`;
       media.appendChild(img);
+      addTextLayer(media, img, d.id, mediaKey);
     }
   }
 

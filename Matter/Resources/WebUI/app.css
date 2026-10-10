@@ -370,6 +370,15 @@ input, select { cursor: text; }
   flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 20px;
 }
 .detail-media img { max-width: 100%; max-height: 100%; object-fit: contain; }
+/* An image with the text found in it laid on top, invisible but selectable. */
+.detail-media { position: relative; }
+.detail-media img { -webkit-user-drag: none; -webkit-user-select: none; user-select: none; }
+.text-layer { position: absolute; overflow: hidden; line-height: 1; white-space: pre; }
+.text-layer span {
+  position: absolute; transform-origin: 0 0; color: transparent; cursor: text;
+  -webkit-user-select: text; user-select: text;
+}
+.text-layer ::selection { background: rgba(255, 90, 31, 0.38); }
 .detail-media video { max-width: 100%; max-height: 100%; }
 .detail-media .placeholder-icon .icon { width: 48px; height: 48px; color: rgba(255,255,255,0.3); }
 
