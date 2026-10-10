@@ -210,7 +210,7 @@ struct VideoEditorExportSettingsDrawer: View {
     HStack(spacing: 8) {
       Image(systemName: tab.icon)
         .font(.system(size: 12, weight: .semibold))
-        .foregroundColor(.accentColor)
+        .foregroundColor(EditorBrand.selection)
 
       Text(tab.title)
         .font(.system(size: 12, weight: .semibold))
@@ -658,7 +658,7 @@ private struct DimensionsEditor: View {
       } label: {
         Image(systemName: state.exportSettings.aspectRatioLocked ? "lock" : "lock.open")
           .font(.system(size: 10, weight: .medium))
-          .foregroundColor(state.exportSettings.aspectRatioLocked ? .accentColor : .secondary)
+          .foregroundColor(state.exportSettings.aspectRatioLocked ? EditorBrand.selection : .secondary)
           .frame(width: 24, height: 24)
           .liquidGlassControl(
             isActive: state.exportSettings.aspectRatioLocked,
@@ -755,22 +755,12 @@ private struct AudioEditor: View {
   }
 
   private func volumeSlider(for role: VideoEditorAudioTrackRole) -> some View {
-    HStack(spacing: 8) {
-      Label(role.localizedLabel, systemImage: role.icon)
-        .font(.system(size: 11))
-        .foregroundColor(.secondary)
-        .lineLimit(1)
-        .frame(width: 120, alignment: .leading)
-
-      Slider(value: volumeBinding(for: role).stepped(by: 0.05, in: 0 ... 2), in: 0 ... 2)
-        .controlSize(.small)
-
-      Text("\(Int(state.exportSettings.audioVolume(for: role) * 100))%")
-        .font(.system(size: 11, weight: .medium))
-        .foregroundColor(.primary)
-        .monospacedDigit()
-        .frame(width: 40, alignment: .trailing)
-    }
+    EditorSlider(
+      role.localizedLabel,
+      value: volumeBinding(for: role).stepped(by: 0.05, in: 0 ... 2),
+      in: 0 ... 2,
+      format: { "\(Int(($0 * 100).rounded()))%" }
+    )
   }
 
   private func volumeBinding(for role: VideoEditorAudioTrackRole) -> Binding<Float> {

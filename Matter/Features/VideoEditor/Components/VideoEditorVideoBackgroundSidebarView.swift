@@ -49,20 +49,9 @@ struct VideoBackgroundSidebarView: View {
       state.backgroundPadding = 0
     } label: {
       Text(L10n.Common.none)
-        .font(Typography.labelMedium)
-        .foregroundColor(SidebarColors.labelPrimary)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, Spacing.sm)
-        .background(
-          Capsule(style: .continuous)
-            .fill(state.backgroundStyle == .none ? Color.accentColor.opacity(0.3) : SidebarColors.itemDefault)
-        )
-        .overlay(
-          Capsule(style: .continuous)
-            .stroke(state.backgroundStyle == .none ? Color.accentColor : Color.clear, lineWidth: Size.strokeSelected)
-        )
     }
-    .buttonStyle(.plain)
+    .buttonStyle(EditorMonoButtonStyle(isSolid: state.backgroundStyle == .none, height: 30, fillsWidth: true))
+    .overlay(Rectangle().strokeBorder(EditorBrand.control, lineWidth: 1))
   }
 
   // MARK: - Gradient Section
@@ -264,13 +253,14 @@ struct VideoBackgroundSidebarView: View {
         spacing: GridConfig.gap
       ) {
         ForEach(AspectRatioOption.allCases) { option in
-          AspectRatioOptionButton(
-            option: option,
-            isSelected: selectedAspectRatioOption == option,
-            orientation: aspectRatioOrientation
-          ) {
+          // The editor's own hard-edged option: chalk when chosen, like Format and Size.
+          Button {
             applyBackgroundRatio(option)
+          } label: {
+            Text(option.effectiveDisplayName(orientation: aspectRatioOrientation))
           }
+          .buttonStyle(EditorMonoButtonStyle(isSolid: selectedAspectRatioOption == option, height: 30, fillsWidth: true))
+          .overlay(Rectangle().strokeBorder(EditorBrand.control, lineWidth: 1))
         }
       }
     }
@@ -298,7 +288,11 @@ struct VideoBackgroundSidebarView: View {
 
   private var selectedAspectRatioOption: AspectRatioOption? {
     switch state.exportSettings.dimensionPreset {
-    case .original:
+    case .original,
+         .p720,
+         .p1080,
+         .p2160:
+      // A resolution alone leaves the ratio on Auto.
       .auto
     case .percent90,
          .percent80,
@@ -307,9 +301,6 @@ struct VideoBackgroundSidebarView: View {
          .percent40,
          .percent30,
          .percent20,
-         .p720,
-         .p1080,
-         .p2160,
          .crop:
       nil
     case .custom:
@@ -330,10 +321,20 @@ struct VideoBackgroundSidebarView: View {
 
   private func applyBackgroundRatio(_ option: AspectRatioOption) {
     var settings = state.exportSettings
+    // The resolution picked in the bottom bar's Size survives a change of ratio.
+    let shortSide = settings.dimensionPreset.isAspectRatioPreset
+      ? settings.ratioShortSide
+      : settings.dimensionPreset.shortSide.map { Int($0) }
+    settings.ratioShortSide = option == .auto || option == .free ? nil : shortSide
 
     switch option {
     case .auto:
-      settings.dimensionPreset = .original
+      settings.dimensionPreset = switch shortSide {
+      case 720: .p720
+      case 1080: .p1080
+      case 2160: .p2160
+      default: .original
+      }
     case .free:
       let resolvedSize = settings.exportSize(from: state.naturalSize)
       let fallbackSize = CGSize(width: settings.customWidth, height: settings.customHeight)

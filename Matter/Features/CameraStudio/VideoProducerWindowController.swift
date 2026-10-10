@@ -62,6 +62,12 @@ final class VideoProducerWindowController: NSWindowController, NSWindowDelegate,
     NSApp.activate(ignoringOtherApps: true)
     showWindow(nil)
     window?.makeKeyAndOrderFront(nil)
+    // The studio is content: it stays in Matter's own captures.
+    if let window { CapturableAppWindows.register(CGWindowID(window.windowNumber)) }
+  }
+
+  func windowWillClose(_ notification: Notification) {
+    if let window { CapturableAppWindows.unregister(CGWindowID(window.windowNumber)) }
   }
 
   private static func isStudio(_ url: URL?) -> Bool {

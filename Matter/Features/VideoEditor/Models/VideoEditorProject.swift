@@ -10,6 +10,7 @@
 //    video.mp4      the picture only (silent)
 //    sounds/*.wav   one file per sound effect, 48 kHz 16-bit
 //    music.mp3      optional bed
+//    cursor.json    optional: where the pointer is, 60 times a second
 //
 //  Matter imports it by copying the whole folder into its own storage
 //  (`VideoEditorProjectStore`) and keeps the edit beside it in `matter.json`.
@@ -55,6 +56,8 @@ nonisolated struct VideoProjectManifest: Codable, Equatable {
   var duration: TimeInterval?
   var sounds: [Sound]?
   var music: Music?
+  /// The pointer's track (`cursor.json`), for zooms that follow it.
+  var cursor: String?
 
   enum ManifestError: LocalizedError, Equatable {
     case notAProject
@@ -98,7 +101,7 @@ nonisolated struct VideoProjectManifest: Codable, Equatable {
 
   /// Every file the manifest names, relative to the bundle.
   var referencedFiles: [String] {
-    [video] + (sounds ?? []).map(\.file) + [music?.file].compactMap { $0 }
+    [video] + (sounds ?? []).map(\.file) + [music?.file, cursor].compactMap { $0 }
   }
 
   /// Rejects absolute paths and anything that climbs out of the bundle, then
@@ -225,6 +228,38 @@ nonisolated struct VideoEditorProject: Equatable, Identifiable {
 
   func fileURL(for clip: VideoEditorSoundClip) -> URL {
     directoryURL.appendingPathComponent(clip.file)
+  }
+
+  /// The recorder's pointer track as the editor's mouse-tracking data, so a
+  /// project gets the same cursor-following zooms as one of Matter's own
+  /// recordings. Nil when the project has none.
+  func cursorMetadata() -> RecordingMetadata? {
+    struct Track: Decodable {
+      var samplesPerSecond: Int?
+      var width: Double?
+      var height: Double?
+      /// `[seconds, x, y]`, x and y as fractions of the picture from its top-left corner.
+      var samples: [[Double]]
+    }
+    guard let data = try? Data(contentsOf: directoryURL.appendingPathComponent("cursor.json")),
+          let track = try? JSONDecoder().decode(Track.self, from: data)
+    else { return nil }
+    let samples = track.samples.compactMap { sample -> RecordedMouseSample? in
+      guard sample.count >= 3 else { return nil }
+      return RecordedMouseSample(
+        time: sample[0],
+        normalizedX: CGFloat(sample[1]),
+        normalizedY: CGFloat(sample[2]),
+        isInsideCapture: true
+      )
+    }
+    guard samples.count >= 2 else { return nil }
+    return RecordingMetadata(
+      coordinateSpace: .topLeftNormalized,
+      captureSize: CGSize(width: track.width ?? 1920, height: track.height ?? 1080),
+      samplesPerSecond: track.samplesPerSecond ?? 60,
+      mouseSamples: samples
+    )
   }
 }
 

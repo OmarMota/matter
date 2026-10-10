@@ -10,13 +10,14 @@ import SwiftUI
 // MARK: - Zoom Colors
 
 enum ZoomColors {
-  /// Primary colors - use system accent for native feel
+  /// The editor's one accent: orange, the same as the timeline's selection
+  /// (not the system accent, which is whatever the Mac is set to).
   static var primary: Color {
-    Color(NSColor.controlAccentColor)
+    EditorBrand.selection
   }
 
   static var primaryDark: Color {
-    Color(NSColor.controlAccentColor).opacity(0.85)
+    EditorBrand.selection.opacity(0.85)
   }
 
   // Semantic colors

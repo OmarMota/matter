@@ -21,7 +21,7 @@ struct VideoEditorMainView: View {
   var onCancel: (() -> Void)?
 
   /// The timeline's height, set by the divider above it and kept across windows.
-  @AppStorage("videoEditor.timelineHeight") private var timelineHeight: Double = 300
+  @AppStorage("videoEditor.studioTimelineHeight") private var timelineHeight: Double = 400
   @State private var dividerDragStart: Double?
 
   static let minimumTimelineHeight: CGFloat = 110
@@ -63,6 +63,9 @@ struct VideoEditorMainView: View {
     }
     .background(EditorRoomBackground())
     .environment(\.colorScheme, .dark)
+    // Native sliders, toggles and pickers take the editor's orange, not the system accent.
+    .tint(EditorBrand.selection)
+    .accentColor(EditorBrand.selection)
     // Keyboard shortcuts. The single timeline keys (V, C, S, ⌫, ← →) go through
     // the window (`VideoEditorWindow.onEditorKey`) so text fields keep them.
     .background {

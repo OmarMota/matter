@@ -71,7 +71,7 @@ struct VideoEditorSoundLaneView: View {
   private static let snapDistance: CGFloat = 8
 
   /// Narrowest a block is drawn, so a 30 ms click can still be grabbed.
-  private static let minBlockWidth: CGFloat = 12
+  private static let minBlockWidth: CGFloat = 5
   private static let labelMinWidth: CGFloat = 40
   private static let blockInset: CGFloat = 5
 
@@ -307,20 +307,21 @@ struct VideoEditorSoundLaneView: View {
         with: .color(border),
         style: StrokeStyle(lineWidth: isSelected ? 1.5 : 1, dash: clip.isMuted ? [3, 2] : [])
       )
-      // The exact start, where the sound hits: 1 pt centred on the time, the
-      // lane's full height, like the playhead's line.
-      context.fill(
-        Path(CGRect(x: rect.minX - 0.5, y: 0, width: 1, height: size.height)),
-        with: .color(isSelected ? EditorBrand.selection : EditorBrand.ink(0.75))
-      )
-
-      // The volume line: 0 at the bottom, as recorded (0 dB) in the middle,
-      // +6 dB at the top. Drag it up or down.
+      // The volume as a level inside the block: empty at silence, as recorded
+      // (0 dB) half way, +6 dB full. Drag its top edge up or down. A take or
+      // the music shows its waveform instead.
       let volumeY = Self.volumeY(clip.volume, in: rect)
-      context.fill(
-        Path(CGRect(x: rect.minX + 1, y: volumeY - 0.5, width: max(1, rect.width - 2), height: 1)),
-        with: .color(isSelected ? EditorBrand.onSelection.opacity(0.8) : EditorBrand.ink(0.5))
-      )
+      if !(content == .music || clip.take != nil) {
+        context.fill(
+          Path(CGRect(x: rect.minX + 1, y: volumeY, width: max(1, rect.width - 2), height: max(0, rect.maxY - 1 - volumeY))),
+          with: .color(isSelected ? EditorBrand.onSelection.opacity(0.2) : EditorBrand.ink(clip.isMuted ? 0.06 : 0.16))
+        )
+      } else {
+        context.fill(
+          Path(CGRect(x: rect.minX + 1, y: volumeY - 0.5, width: max(1, rect.width - 2), height: 1)),
+          with: .color(isSelected ? EditorBrand.onSelection.opacity(0.8) : EditorBrand.ink(0.5))
+        )
+      }
       if let drag = volumeDrag, drag.ids.contains(clip.id) {
         let label = context.resolve(
           Text(VideoEditorSoundClip.decibelLabel(for: clip.volume)).font(EditorBrand.mono(9)).foregroundColor(EditorBrand.chalk)

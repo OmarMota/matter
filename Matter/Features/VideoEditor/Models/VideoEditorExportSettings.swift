@@ -518,6 +518,11 @@ nonisolated struct ExportSettings: Equatable, Codable {
   /// Custom size: the part of the source picture to keep, in source pixels (origin
   /// top-left). Applies while `dimensionPreset == .crop`; nil keeps the whole frame.
   var cropRect: CGRect?
+  /// The resolution (short side: 720, 1080, 2160) of a ratio canvas
+  /// (`dimensionPreset` 1:1, 16:9…); nil keeps the recording's own scale. The
+  /// ratio and the size are chosen apart: the background's Ratio sets the
+  /// canvas' shape, the bottom bar's Size how many pixels it has.
+  var ratioShortSide: Int?
 
   /// The crop the export applies, or nil when there is none (another size preset,
   /// no rect, or a rect covering the whole frame).
@@ -542,9 +547,15 @@ nonisolated struct ExportSettings: Equatable, Codable {
       guard let aspectRatio = dimensionPreset.aspectRatio else {
         return naturalSize
       }
-      return VideoEditorExportLayout.aspectRatioCanvasSize(
+      let canvas = VideoEditorExportLayout.aspectRatioCanvasSize(
         for: naturalSize,
         aspectRatio: aspectRatio
+      )
+      let short = min(canvas.width, canvas.height)
+      guard let target = ratioShortSide, target > 0, short > 0 else { return canvas }
+      let scale = CGFloat(target) / short
+      return VideoEditorExportLayout.evenSize(
+        CGSize(width: canvas.width * scale, height: canvas.height * scale)
       )
 
     case .percent90, .percent80, .percent60, .percent50, .percent40, .percent30, .percent20:
@@ -662,7 +673,7 @@ extension ExportSettings {
   private enum CodingKeys: String, CodingKey {
     case format, quality, dimensionPreset, customWidth, customHeight, aspectRatioLocked
     case audioMode, audioVolume, systemAudioVolume, microphoneAudioVolume
-    case cropRect
+    case cropRect, ratioShortSide
   }
 
   nonisolated init(from decoder: Decoder) throws {
@@ -681,5 +692,6 @@ extension ExportSettings {
     microphoneAudioVolume = try container.decodeIfPresent(Float.self, forKey: .microphoneAudioVolume)
       ?? microphoneAudioVolume
     cropRect = try container.decodeIfPresent(CGRect.self, forKey: .cropRect)
+    ratioShortSide = try container.decodeIfPresent(Int.self, forKey: .ratioShortSide)
   }
 }

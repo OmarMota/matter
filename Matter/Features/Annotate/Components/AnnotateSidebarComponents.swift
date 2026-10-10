@@ -568,11 +568,42 @@ struct AnnotateAddColorSwatch: View {
   }
 }
 
+/// Swatches drawn as hard-edged squares: the video editor's look. Annotate
+/// keeps its circles.
+private struct SquareColorSwatchesKey: EnvironmentKey {
+  static let defaultValue = false
+}
+
+extension EnvironmentValues {
+  var squareColorSwatches: Bool {
+    get { self[SquareColorSwatchesKey.self] }
+    set { self[SquareColorSwatchesKey.self] = newValue }
+  }
+}
+
 struct AnnotateFlexibleColorSwatchCircle: View {
   let color: Color
   let isSelected: Bool
+  @Environment(\.squareColorSwatches) private var isSquare
 
   var body: some View {
+    if isSquare {
+      Rectangle()
+        .fill(AnnotateColorPaletteStore.isClear(color) ? Color.clear : color)
+        .aspectRatio(1, contentMode: .fit)
+        .overlay(
+          Rectangle().strokeBorder(
+            isSelected ? SidebarColors.borderSelected : Color.white.opacity(0.14),
+            lineWidth: isSelected ? Size.strokeSelected : Size.strokeDefault
+          )
+        )
+        .contentShape(Rectangle())
+    } else {
+      circle
+    }
+  }
+
+  private var circle: some View {
     ZStack {
       Circle()
         .fill(AnnotateColorPaletteStore.isClear(color) ? Color.clear : color)
@@ -590,7 +621,31 @@ struct AnnotateFlexibleColorSwatchCircle: View {
 }
 
 struct AnnotateFlexibleAddColorSwatch: View {
+  @Environment(\.squareColorSwatches) private var isSquare
+
   var body: some View {
+    if isSquare {
+      Rectangle()
+        .fill(Color.white.opacity(0.04))
+        .aspectRatio(1, contentMode: .fit)
+        .overlay(
+          Rectangle().strokeBorder(
+            Color.white.opacity(0.3),
+            style: StrokeStyle(lineWidth: Size.strokeDefault, dash: [3, 2])
+          )
+        )
+        .overlay(
+          Image(systemName: "plus")
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundColor(.secondary)
+        )
+        .contentShape(Rectangle())
+    } else {
+      circle
+    }
+  }
+
+  private var circle: some View {
     ZStack {
       Circle()
         .fill(SidebarColors.itemDefault.opacity(0.55))

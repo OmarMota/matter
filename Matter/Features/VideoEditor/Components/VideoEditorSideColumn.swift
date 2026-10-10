@@ -2,10 +2,10 @@
 //  VideoEditorSideColumn.swift
 //  Matter
 //
-//  The column beside the picture (studio-timeline mockup): one frosted panel
-//  with what is being worked on — a sound's settings, Record and the Audio
-//  Producer, the selection, or the project when nothing is selected — and a
-//  panel of keys under it. It replaces the popovers that used to open on the
+//  The column beside the picture (studio-timeline mockup): the keys in a
+//  panel that folds to its title, and under it one frosted panel with what is
+//  being worked on — a sound's settings, Record and the Audio Producer, the
+//  selection, or the project when nothing is selected. It replaces the popovers that used to open on the
 //  timeline, so the timeline never jumps when the selection changes.
 //
 
@@ -17,11 +17,14 @@ struct VideoEditorSideColumn: View {
 
   static let width: CGFloat = 320
 
+  /// The keys fold away to their title; the choice is kept.
+  @AppStorage("videoEditor.keysExpanded") private var keysExpanded = false
+
   var body: some View {
     ScrollView(.vertical) {
       VStack(spacing: 8) {
-        primary
         keys
+        primary
       }
       .padding(.bottom, 8)
     }
@@ -134,6 +137,8 @@ struct VideoEditorSideColumn: View {
   private var keys: some View {
     let rows: [([String], String)] = [
       (["Space"], L10n.VideoProject.keyPlay),
+      (["V"], L10n.VideoEditor.selectTool),
+      (["C"], L10n.VideoEditor.cutTool),
       (["R"], L10n.VideoProject.keyRecord),
       (["⌘"], L10n.VideoProject.keyAdd),
       (["⇧"], L10n.VideoProject.keyRange),
@@ -144,20 +149,38 @@ struct VideoEditorSideColumn: View {
       (["Esc"], L10n.VideoProject.keyDeselect),
     ]
     return VStack(alignment: .leading, spacing: 10) {
-      EditorCaption(text: L10n.VideoProject.keysCaption)
-      Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 7) {
-        ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-          GridRow {
-            EditorKbd(keys: row.0)
-            Text(row.1)
-              .font(EditorBrand.sans(12, weight: .regular))
-              .foregroundStyle(EditorBrand.ink60)
-              .lineLimit(1)
+      Button {
+        keysExpanded.toggle()
+      } label: {
+        HStack {
+          EditorCaption(text: L10n.VideoProject.keysCaption)
+          Spacer()
+          Image(systemName: keysExpanded ? "chevron.up" : "chevron.down")
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundStyle(EditorBrand.ink40)
+        }
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(L10n.VideoProject.keysCaption)
+      .accessibilityValue(keysExpanded ? "expanded" : "collapsed")
+
+      if keysExpanded {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 7) {
+          ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            GridRow {
+              EditorKbd(keys: row.0)
+              Text(row.1)
+                .font(EditorBrand.sans(12, weight: .regular))
+                .foregroundStyle(EditorBrand.ink60)
+                .lineLimit(1)
+            }
           }
         }
       }
     }
-    .padding(14)
+    .padding(.horizontal, 14)
+    .padding(.vertical, keysExpanded ? 14 : 10)
     .frame(maxWidth: .infinity, alignment: .leading)
     .editorPanel()
   }

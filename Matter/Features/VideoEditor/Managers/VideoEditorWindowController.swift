@@ -225,6 +225,8 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
 
   func showWindow() {
     window?.makeKeyAndOrderFront(nil)
+    // The editor is content worth a screenshot: it stays in Matter's own captures.
+    if let window { CapturableAppWindows.register(CGWindowID(window.windowNumber)) }
     window?.makeMain()
     NSApp.activate(ignoringOtherApps: true)
   }
@@ -281,6 +283,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
   }
 
   func windowWillClose(_: Notification) {
+    if let window { CapturableAppWindows.unregister(CGWindowID(window.windowNumber)) }
     // Quitting closes windows without asking: the last edit still lands.
     saveProject()
     projectAutosaveCancellable = nil

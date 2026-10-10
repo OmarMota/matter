@@ -125,7 +125,7 @@ struct ZoomSettingsContent: View {
           .font(.system(size: 9, weight: .semibold))
           .padding(.horizontal, 6)
           .padding(.vertical, 3)
-          .background(Capsule().fill((segment.isAutoMode ? Color.green : ZoomColors.primary).opacity(0.18)))
+          .background(Rectangle().fill((segment.isAutoMode ? Color.green : ZoomColors.primary).opacity(0.18)))
           .foregroundColor(segment.isAutoMode ? .green : ZoomColors.primary)
       }
 
@@ -192,9 +192,9 @@ struct ZoomSettingsContent: View {
           : Color.white.opacity(0.08)
       )
       .foregroundColor(isDisabled ? .secondary : .primary)
-      .clipShape(Capsule(style: .continuous))
+      .clipShape(Rectangle())
       .overlay(
-        Capsule(style: .continuous)
+        Rectangle()
           .strokeBorder(isSelected ? ZoomColors.primary.opacity(0.45) : Color.clear, lineWidth: 1)
       )
     }
@@ -216,7 +216,7 @@ struct ZoomSettingsContent: View {
     }
     .padding(10)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Radius.rect(Radius.card).fill(Color.white.opacity(0.06)))
+    .background(Rectangle().fill(Color.white.opacity(0.06)))
   }
 
   private var emptyState: some View {
@@ -240,26 +240,12 @@ struct ZoomSettingsContent: View {
 
   private var zoomLevelSection: some View {
     VStack(alignment: .leading, spacing: 6) {
-      HStack {
-        Text(L10n.VideoEditor.zoomLevel)
-          .font(.system(size: 11, weight: .medium))
-          .foregroundColor(.secondary)
-
-        Spacer()
-
-        Text(zoomDisplayValue(for: localZoomLevel))
-          .font(.system(size: 11, weight: .semibold))
-          .monospacedDigit()
-      }
-
       HStack(spacing: 8) {
-        Text("1x")
-          .font(.system(size: 9))
-          .foregroundColor(.secondary)
-
-        Slider(
+        EditorSlider(
+          L10n.VideoEditor.zoomLevel,
           value: $localZoomLevel.stepped(by: 0.1, in: ZoomSegment.minZoomLevel ... ZoomSegment.maxZoomLevel),
-          in: ZoomSegment.minZoomLevel ... ZoomSegment.maxZoomLevel
+          in: ZoomSegment.minZoomLevel ... ZoomSegment.maxZoomLevel,
+          format: { _ in zoomDisplayValue(for: localZoomLevel) }
         ) { isEditing in
           if isEditing {
             beginContinuousEdit()
@@ -270,9 +256,6 @@ struct ZoomSettingsContent: View {
         }
         .accessibilityIdentifier("video-editor.zoom-level")
 
-        Text("4x")
-          .font(.system(size: 9))
-          .foregroundColor(.secondary)
       }
 
       HStack(spacing: 4) {
@@ -290,7 +273,7 @@ struct ZoomSettingsContent: View {
                   ? ZoomColors.primary.opacity(0.3)
                   : Color.white.opacity(0.1)
               )
-              .clipShape(Radius.controlRect(forHeight: 17))
+              .clipShape(Rectangle())
           }
           .buttonStyle(.plain)
         }
@@ -300,21 +283,11 @@ struct ZoomSettingsContent: View {
 
   private var followSpeedSection: some View {
     VStack(alignment: .leading, spacing: 6) {
-      HStack {
-        Text(L10n.VideoEditor.followSpeed)
-          .font(.system(size: 11, weight: .medium))
-          .foregroundColor(.secondary)
-
-        Spacer()
-
-        Text("\(Int((localFollowSpeed * 100).rounded()))%")
-          .font(.system(size: 11, weight: .semibold))
-          .monospacedDigit()
-      }
-
-      Slider(
+      EditorSlider(
+        L10n.VideoEditor.followSpeed,
         value: $localFollowSpeed.stepped(by: 0.05, in: AutoFocusSettings.followSpeedRange),
-        in: AutoFocusSettings.followSpeedRange
+        in: AutoFocusSettings.followSpeedRange,
+        format: { _ in "\(Int((localFollowSpeed * 100).rounded()))%" }
       ) { isEditing in
         if isEditing {
           beginContinuousEdit()
@@ -347,35 +320,18 @@ struct ZoomSettingsContent: View {
 
   private var transitionSmoothnessSection: some View {
     VStack(alignment: .leading, spacing: 6) {
-      HStack {
-        Text(L10n.VideoEditor.transitionSmoothness)
-          .font(.system(size: 11, weight: .medium))
-          .foregroundColor(.secondary)
-
-        Spacer()
-
-        Text(transitionDisplayValue(for: localTransitionDuration))
-          .font(.system(size: 11, weight: .semibold))
-          .monospacedDigit()
-      }
-
       HStack(spacing: 8) {
-        Text(L10n.VideoEditor.fast)
-          .font(.system(size: 9))
-          .foregroundColor(.secondary)
-
-        Slider(
+        EditorSlider(
+          L10n.VideoEditor.transitionSmoothness,
           value: $localTransitionDuration.stepped(by: 0.05, in: ZoomCalculator.transitionDurationRange),
-          in: ZoomCalculator.transitionDurationRange
+          in: ZoomCalculator.transitionDurationRange,
+          format: { _ in transitionDisplayValue(for: localTransitionDuration) }
         ) { isEditing in
           if !isEditing {
             applyTransitionDuration()
           }
         }
 
-        Text(L10n.VideoEditor.smooth)
-          .font(.system(size: 9))
-          .foregroundColor(.secondary)
       }
 
       HStack(spacing: 4) {
@@ -393,7 +349,7 @@ struct ZoomSettingsContent: View {
                   ? ZoomColors.primary.opacity(0.3)
                   : Color.white.opacity(0.1)
               )
-              .clipShape(Radius.controlRect(forHeight: 17))
+              .clipShape(Rectangle())
           }
           .buttonStyle(.plain)
         }
@@ -408,21 +364,11 @@ struct ZoomSettingsContent: View {
 
   private var focusMarginSection: some View {
     VStack(alignment: .leading, spacing: 6) {
-      HStack {
-        Text(L10n.VideoEditor.focusMargin)
-          .font(.system(size: 11, weight: .medium))
-          .foregroundColor(.secondary)
-
-        Spacer()
-
-        Text("\(Int((localFocusMargin * 100).rounded()))%")
-          .font(.system(size: 11, weight: .semibold))
-          .monospacedDigit()
-      }
-
-      Slider(
+      EditorSlider(
+        L10n.VideoEditor.focusMargin,
         value: $localFocusMargin.stepped(by: 0.05, in: AutoFocusSettings.focusMarginRange),
-        in: AutoFocusSettings.focusMarginRange
+        in: AutoFocusSettings.focusMarginRange,
+        format: { _ in "\(Int((localFocusMargin * 100).rounded()))%" }
       ) { isEditing in
         if isEditing {
           beginContinuousEdit()
@@ -469,7 +415,7 @@ struct ZoomSettingsContent: View {
                   ? ZoomColors.primary.opacity(0.3)
                   : Color.white.opacity(0.1)
               )
-              .clipShape(Radius.controlRect(forHeight: 24))
+              .clipShape(Rectangle())
           }
           .buttonStyle(.plain)
           .help(preset.name)
@@ -497,7 +443,7 @@ struct ZoomSettingsContent: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(Color.white.opacity(0.1))
-        .clipShape(Radius.controlRect(forHeight: 20))
+        .clipShape(Rectangle())
       }
       .buttonStyle(.plain)
 
@@ -508,14 +454,10 @@ struct ZoomSettingsContent: View {
           state.removeZoom(id: id)
         }
       } label: {
-        Image(systemName: "trash")
-          .font(.system(size: 10))
-          .foregroundColor(.red)
-          .padding(6)
-          .background(Color.red.opacity(0.1))
-          .clipShape(Radius.controlRect(forHeight: 24))
+        Text(L10n.Common.delete)
       }
-      .buttonStyle(.plain)
+      .buttonStyle(EditorMonoButtonStyle(height: 24))
+      .overlay(Rectangle().strokeBorder(EditorBrand.hairline, lineWidth: 1))
     }
   }
 

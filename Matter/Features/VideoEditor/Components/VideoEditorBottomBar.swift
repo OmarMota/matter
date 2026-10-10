@@ -35,6 +35,16 @@ struct VideoEditorBottomBar: View {
       case .custom: .crop
       }
     }
+
+    /// The resolution this choice gives a ratio canvas (nil: its own scale).
+    var shortSide: Int? {
+      switch self {
+      case .p720: 720
+      case .p1080: 1080
+      case .p2160: 2160
+      case .original, .custom: nil
+      }
+    }
   }
 
   private var settings: ExportSettings { state.exportSettings }
@@ -189,6 +199,15 @@ struct VideoEditorBottomBar: View {
 
   private var sizeSelection: SizeChoice? {
     guard !isAudio else { return nil }
+    // A ratio from the background panel keeps its shape; Size is its resolution.
+    if settings.dimensionPreset.isAspectRatioPreset {
+      switch settings.ratioShortSide {
+      case 720: return .p720
+      case 1080: return .p1080
+      case 2160: return .p2160
+      default: return .original
+      }
+    }
     switch settings.dimensionPreset {
     case .original: return .original
     case .p720: return .p720
@@ -201,7 +220,13 @@ struct VideoEditorBottomBar: View {
 
   private func choose(_ choice: SizeChoice) {
     var next = settings
-    next.dimensionPreset = choice.preset
+    if settings.dimensionPreset.isAspectRatioPreset, choice != .custom {
+      // Only the resolution changes: the ratio chosen for the background stays.
+      next.ratioShortSide = choice.shortSide
+    } else {
+      next.dimensionPreset = choice.preset
+      next.ratioShortSide = nil
+    }
     if choice == .custom, next.cropRect == nil {
       next.cropRect = CGRect(origin: .zero, size: state.naturalSize)
     }

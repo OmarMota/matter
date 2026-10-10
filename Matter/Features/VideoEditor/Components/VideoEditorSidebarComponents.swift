@@ -28,9 +28,9 @@ struct VideoGradientPresetButton: View {
 
   var body: some View {
     Button(action: action) {
-      Radius.rect(Radius.tile)
+      Rectangle()
         .fill(LinearGradient(colors: preset.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-        .sidebarItemStyle(isSelected: isSelected)
+        .sidebarItemStyle(isSelected: isSelected, cornerRadius: 0)
     }
     .buttonStyle(.plain)
   }
@@ -57,9 +57,10 @@ struct VideoColorSwatchGrid: View {
           Button {
             selectedColor = color
           } label: {
-            Circle()
-              .fill(color)
-              .colorSwatchStyle(isSelected: AnnotateColorPaletteStore.colorsMatch(selectedColor, color))
+            AnnotateFlexibleColorSwatchCircle(
+              color: color,
+              isSelected: AnnotateColorPaletteStore.colorsMatch(selectedColor, color)
+            )
           }
           .buttonStyle(.plain)
         }
@@ -84,6 +85,8 @@ struct VideoColorSwatchGrid: View {
         )
       }
     }
+    // Hard edges, like the rest of the editor.
+    .environment(\.squareColorSwatches, true)
   }
 
   private var customColorBinding: Binding<Color> {
@@ -107,63 +110,19 @@ struct VideoSliderRow: View {
 
   @State private var localValue: CGFloat = 0
   @State private var isDragging: Bool = false
-  @State private var textValue: String = ""
-  @FocusState private var isTextFieldFocused: Bool
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      HStack {
-        Text(label)
-          .font(Typography.labelSmall)
-          .foregroundColor(SidebarColors.labelSecondary)
-        Spacer()
-        TextField("", text: $textValue)
-          .font(Typography.labelSmall)
-          .foregroundColor(SidebarColors.labelSecondary.opacity(0.9))
-          .multilineTextAlignment(.trailing)
-          .textFieldStyle(.plain)
-          .frame(width: 36)
-          .padding(.horizontal, Spacing.xs)
-          .padding(.vertical, 2)
-          .background(
-            Radius.controlRect(forHeight: 17)
-              .fill(SidebarColors.itemDefault)
-          )
-          .focused($isTextFieldFocused)
-          .onAppear {
-            textValue = String(format: "%.0f", value)
-          }
-          .onChange(of: localValue) { newValue in
-            if !isTextFieldFocused {
-              textValue = String(format: "%.0f", newValue)
-            }
-          }
-          .onChange(of: isTextFieldFocused) { focused in
-            if !focused {
-              applyTextValue()
-            }
-          }
-          .onSubmit {
-            applyTextValue()
-            isTextFieldFocused = false
-          }
+    // The brand bar: the label and the value inside it.
+    EditorSlider(label, value: $localValue, in: range, format: { range.upperBound <= 1 ? "\(Int((Double($0) * 100).rounded()))%" : String(format: "%.0f", Double($0)) }) { editing in
+      isDragging = editing
+      if !editing {
+        // Sync to binding only when drag ends
+        value = localValue
+        onDragging?(false, localValue)
+      } else {
+        // Drag started
+        onDragging?(true, localValue)
       }
-      Slider(
-        value: $localValue,
-        in: range,
-        onEditingChanged: { editing in
-          isDragging = editing
-          if !editing {
-            // Sync to binding only when drag ends
-            value = localValue
-            onDragging?(false, localValue)
-          } else {
-            // Drag started
-            onDragging?(true, localValue)
-          }
-        }
-      )
-      .controlSize(.small)
     }
     .onAppear { localValue = value }
     .onChange(of: localValue) { newValue in
@@ -175,17 +134,6 @@ struct VideoSliderRow: View {
     .onChange(of: value) { newValue in
       // External changes sync to local (e.g., preset selection)
       if !isDragging { localValue = newValue }
-    }
-  }
-
-  private func applyTextValue() {
-    if let newValue = Double(textValue) {
-      let clampedValue = min(max(CGFloat(newValue), range.lowerBound), range.upperBound)
-      localValue = clampedValue
-      value = clampedValue
-      textValue = String(format: "%.0f", clampedValue)
-    } else {
-      textValue = String(format: "%.0f", localValue)
     }
   }
 }
@@ -216,8 +164,7 @@ struct VideoDefaultWallpaperButton: View {
         }
       }
       .clipped()
-      .cornerRadius(Radius.tile)
-      .sidebarItemStyle(isSelected: isSelected)
+      .sidebarItemStyle(isSelected: isSelected, cornerRadius: 0)
     }
     .buttonStyle(.plain)
     .onAppear {
@@ -267,8 +214,7 @@ struct VideoCustomWallpaperButton: View {
           }
         }
         .clipped()
-        .cornerRadius(Radius.tile)
-        .sidebarItemStyle(isSelected: isSelected)
+        .sidebarItemStyle(isSelected: isSelected, cornerRadius: 0)
       }
       .buttonStyle(.plain)
 

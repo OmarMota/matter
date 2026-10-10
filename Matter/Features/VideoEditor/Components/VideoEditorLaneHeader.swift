@@ -45,7 +45,7 @@ struct VideoEditorLaneHeader: View {
           .contentShape(Rectangle())
           .onTapGesture(count: 2) { openPopover() }
           .onTapGesture { selectTrack(extending: NSEvent.modifierFlags.contains(.shift)) }
-        if height >= 36 {
+        if height >= 40 {
           Text(L10n.VideoProject.clipCount(state.soundCount(onTrack: track.id)) + " · " + (isMuted ? "OFF" : VideoEditorLaneHeaderLabel.short(decibels) + " dB"))
             .font(EditorBrand.mono(9.5))
             .foregroundStyle(dragStartDecibels != nil ? EditorBrand.chalk : EditorBrand.ink40)
@@ -67,6 +67,8 @@ struct VideoEditorLaneHeader: View {
     }
     .padding(.leading, 12)
     .padding(.trailing, 10)
+    // Room under the name and the count for the level bar.
+    .padding(.bottom, 8)
     .frame(height: height)
     // The armed track: an orange edge, as the take will land here.
     .overlay(alignment: .leading) {

@@ -324,9 +324,13 @@ struct EditorMonoButtonStyle: ButtonStyle {
   var isSolid = false
   var accent: Color? = nil
   var height: CGFloat = 32
+  /// Stretch to the width it is given (a cell of a grid).
+  var fillsWidth = false
 
   func makeBody(configuration: Configuration) -> some View {
-    EditorMonoButtonBody(configuration: configuration, isOn: isOn, isSolid: isSolid, accent: accent, height: height)
+    EditorMonoButtonBody(
+      configuration: configuration, isOn: isOn, isSolid: isSolid, accent: accent, height: height, fillsWidth: fillsWidth
+    )
   }
 }
 
@@ -336,6 +340,7 @@ private struct EditorMonoButtonBody: View {
   let isSolid: Bool
   let accent: Color?
   let height: CGFloat
+  let fillsWidth: Bool
   @Environment(\.isEnabled) private var isEnabled
   @State private var isHovered = false
 
@@ -359,7 +364,8 @@ private struct EditorMonoButtonBody: View {
       .textCase(.uppercase)
       .lineLimit(1)
       .foregroundStyle(foreground)
-      .padding(.horizontal, 12)
+      .padding(.horizontal, fillsWidth ? 4 : 12)
+      .frame(maxWidth: fillsWidth ? .infinity : nil)
       .frame(height: height)
       .background(fill)
       .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.3)
@@ -389,5 +395,148 @@ struct EditorFacts: View {
         .font(EditorBrand.mono(11))
       }
     }
+  }
+}
+
+// MARK: - Slider
+
+/// The editor's slider, called like the native one:
+/// `EditorSlider("Padding", value:in:format:) { editing in }`.
+/// With a label it is the brand bar (`MatterSlider`'s look): hard edges, the
+/// label and the value inside, a chalk fill that ends in a line handle, dots
+/// on the empty part. Without one it is a hairline with a square handle, for
+/// tight spots like the timeline's zoom. Drag anywhere or click to jump.
+struct EditorSlider<Value: BinaryFloatingPoint>: View {
+  let label: String
+  @Binding var value: Value
+  let range: ClosedRange<Value>
+  var format: ((Value) -> String)?
+  var onEditingChanged: (Bool) -> Void = { _ in }
+
+  @Environment(\.isEnabled) private var isEnabled
+  @State private var isDragging = false
+
+  private static var handle: CGFloat { 10 }
+  private static var barHeight: CGFloat { 32 }
+
+  init(
+    _ label: String = "",
+    value: Binding<Value>,
+    in range: ClosedRange<Value>,
+    format: ((Value) -> String)? = nil,
+    onEditingChanged: @escaping (Bool) -> Void = { _ in }
+  ) {
+    self.label = label
+    _value = value
+    self.range = range
+    self.format = format
+    self.onEditingChanged = onEditingChanged
+  }
+
+  private var fraction: CGFloat {
+    let span = range.upperBound - range.lowerBound
+    guard span > 0 else { return 0 }
+    return min(1, max(0, CGFloat((value - range.lowerBound) / span)))
+  }
+
+  private var valueText: String {
+    format?(value) ?? String(format: "%.0f", Double(value))
+  }
+
+  var body: some View {
+    Group {
+      if label.isEmpty { line } else { bar }
+    }
+    .opacity(isEnabled ? 1 : 0.35)
+    .accessibilityElement()
+    .accessibilityLabel(label)
+    .accessibilityValue(valueText)
+    .accessibilityAdjustableAction { direction in
+      let step = (range.upperBound - range.lowerBound) / 20
+      onEditingChanged(true)
+      switch direction {
+      case .increment: value = min(range.upperBound, value + step)
+      case .decrement: value = max(range.lowerBound, value - step)
+      @unknown default: break
+      }
+      onEditingChanged(false)
+    }
+  }
+
+  private func drag(width: CGFloat, inset: CGFloat) -> some Gesture {
+    DragGesture(minimumDistance: 0)
+      .onChanged { drag in
+        if !isDragging {
+          isDragging = true
+          onEditingChanged(true)
+        }
+        let progress = min(1, max(0, (drag.location.x - inset) / max(1, width - inset * 2)))
+        value = range.lowerBound + Value(progress) * (range.upperBound - range.lowerBound)
+      }
+      .onEnded { _ in
+        isDragging = false
+        onEditingChanged(false)
+      }
+  }
+
+  // The brand bar.
+  private var bar: some View {
+    GeometryReader { geometry in
+      let width = geometry.size.width
+      let end = fraction * width
+      let labelEnd = 12 + Self.textWidth(label) + 8
+      let valueWidth = Self.textWidth(valueText)
+      let valueStart = width - 10 - valueWidth - 8
+      let handleX = end - 10 < labelEnd ? 6 : min(end - 10, valueStart)
+      ZStack(alignment: .leading) {
+        Rectangle().fill(EditorBrand.ink(isDragging ? 0.07 : 0.045))
+        HStack(spacing: 0) {
+          ForEach(0 ..< 7, id: \.self) { index in
+            Rectangle().fill(EditorBrand.ink(0.22)).frame(width: 2, height: 2)
+            if index < 6 { Spacer(minLength: 0) }
+          }
+        }
+        .padding(.leading, labelEnd)
+        .padding(.trailing, 12 + valueWidth + 10)
+        Rectangle().fill(EditorBrand.ink(0.16)).frame(width: max(0, end))
+        Rectangle().fill(EditorBrand.ink(0.85)).frame(width: 2, height: Self.barHeight * 0.45).offset(x: handleX)
+        HStack {
+          Text(label).foregroundStyle(EditorBrand.ink60)
+          Spacer(minLength: 8)
+          Text(valueText).foregroundStyle(EditorBrand.chalk).monospacedDigit()
+        }
+        .font(.system(size: 12))
+        .lineLimit(1)
+        .padding(.leading, 12)
+        .padding(.trailing, 10)
+      }
+      .overlay(Rectangle().strokeBorder(EditorBrand.ink(isDragging ? 0.28 : 0.07), lineWidth: 1))
+      .contentShape(Rectangle())
+      .gesture(drag(width: width, inset: 0))
+    }
+    .frame(height: Self.barHeight)
+  }
+
+  // The hairline.
+  private var line: some View {
+    GeometryReader { geometry in
+      let travel = max(1, geometry.size.width - Self.handle)
+      let x = fraction * travel
+      ZStack(alignment: .leading) {
+        Rectangle().fill(EditorBrand.ink(0.25)).frame(height: 1)
+        Rectangle().fill(EditorBrand.chalk).frame(width: x + Self.handle / 2, height: isDragging ? 2 : 1)
+        Rectangle().fill(EditorBrand.chalk)
+          .frame(width: Self.handle, height: Self.handle)
+          .offset(x: x)
+      }
+      .frame(maxHeight: .infinity)
+      .contentShape(Rectangle())
+      .gesture(drag(width: geometry.size.width, inset: Self.handle / 2))
+    }
+    .frame(height: 18)
+  }
+
+  private static func textWidth(_ text: String) -> CGFloat {
+    (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12)]).width
   }
 }

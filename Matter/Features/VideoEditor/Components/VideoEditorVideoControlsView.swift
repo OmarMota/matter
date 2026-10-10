@@ -4,7 +4,7 @@
 //
 //  The transport under the picture, as frosted panels (studio-timeline mockup):
 //  PLAY with the frame and 5 s steps, a progress line to scrub and the time;
-//  then history, delete and add; then the two timeline tools (Select V, Cut C)
+//  then history, add and Delete; then the two timeline tools (Select, Cut)
 //  and the safe-area guides. The zoom lives on the timeline's ruler.
 //
 
@@ -115,17 +115,22 @@ struct VideoControlsView: View {
       .disabled(!state.canRedo)
       .keyboardShortcut("z", modifiers: [.command, .shift])
 
-      iconButton("trash", help: L10n.VideoEditor.deleteSelectionHint) {
-        state.deleteSelection()
-      }
-      .disabled(!state.canDeleteSelection || state.isGIF)
-
       iconButton("plus.rectangle.on.rectangle", help: L10n.VideoEditor.addClipHint) {
         insertClipsViaPicker()
       }
       .disabled(state.isGIF)
+
+      // Destructive actions are always named, never an icon alone.
+      Button {
+        state.deleteSelection()
+      } label: {
+        Text(L10n.Common.delete)
+      }
+      .buttonStyle(EditorMonoButtonStyle(height: 44))
+      .disabled(!state.canDeleteSelection || state.isGIF)
+      .help(L10n.VideoEditor.deleteSelectionHint)
     }
-    .padding(.horizontal, 8)
+    .padding(.leading, 8)
     .frame(maxHeight: .infinity)
   }
 
@@ -133,8 +138,8 @@ struct VideoControlsView: View {
 
   private var tools: some View {
     HStack(spacing: 0) {
-      tool(.select, title: L10n.VideoEditor.selectTool, key: "V", help: L10n.VideoEditor.selectToolHint)
-      tool(.cut, title: L10n.VideoEditor.cutTool, key: "C", help: L10n.VideoEditor.cutToolHint)
+      tool(.select, title: L10n.VideoEditor.selectTool, help: L10n.VideoEditor.selectToolHint)
+      tool(.cut, title: L10n.VideoEditor.cutTool, help: L10n.VideoEditor.cutToolHint)
       Rectangle().fill(EditorBrand.hairline).frame(width: 1).padding(.vertical, 8)
       // Title/Action Safe guides (and the layers menu beside it).
       VideoEditorGuidesControl()
@@ -143,14 +148,12 @@ struct VideoControlsView: View {
     .frame(maxHeight: .infinity)
   }
 
-  private func tool(_ tool: VideoEditorTimelineTool, title: String, key: String, help: String) -> some View {
+  /// Their keys (V, C) are listed in the side column's Keys.
+  private func tool(_ tool: VideoEditorTimelineTool, title: String, help: String) -> some View {
     Button {
       state.timelineTool = tool
     } label: {
-      HStack(spacing: 8) {
-        Text(title)
-        EditorKbd(keys: [key])
-      }
+      Text(title)
     }
     .buttonStyle(EditorMonoButtonStyle(isOn: state.timelineTool == tool, height: 44))
     .help(help)

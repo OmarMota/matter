@@ -22,13 +22,13 @@ struct VideoTimelineView: View {
 
   /// Lane sizes from brand/editor.html.
   static let rulerHeight: CGFloat = 34
-  static let videoLaneTop: CGFloat = 30
-  static let videoLaneHeight: CGFloat = 64
+  static let videoLaneTop: CGFloat = 26
+  static let videoLaneHeight: CGFloat = 48
   static let effectLaneHeight: CGFloat = 26
   static let audioLaneHeight: CGFloat = 46
   /// A video project's Sounds and Music lanes.
-  static let soundLaneHeight: CGFloat = 38
-  static let musicLaneHeight: CGFloat = 42
+  static let soundLaneHeight: CGFloat = 42
+  static let musicLaneHeight: CGFloat = 52
   /// Rows sit edge to edge, split by hairlines (studio-timeline mockup).
   static let laneGap: CGFloat = 0
   static let bottomPadding: CGFloat = 16
@@ -79,15 +79,15 @@ struct VideoTimelineView: View {
   /// timeline scrolls.
   private var lanes: [(lane: Lane, y: CGFloat, height: CGFloat)] {
     var rows: [(lane: Lane?, size: RowSize)] = [(nil, RowSize(natural: Self.videoLaneTop, minimum: 18))]
-    rows.append((.video, RowSize(natural: Self.videoLaneHeight, minimum: 40)))
+    rows.append((.video, RowSize(natural: Self.videoLaneHeight, minimum: 36)))
     func add(_ lane: Lane, _ size: RowSize) {
       rows.append((nil, RowSize(natural: Self.laneGap, minimum: 0)))
       rows.append((lane, size))
     }
     if showsZoomLane { add(.zoom, RowSize(natural: Self.effectLaneHeight, minimum: Self.effectLaneHeight)) }
     if showsSpeedLane { add(.speed, RowSize(natural: Self.effectLaneHeight, minimum: Self.effectLaneHeight)) }
-    for track in soundTracks { add(.soundTrack(track.id), RowSize(natural: Self.soundLaneHeight, minimum: 24)) }
-    if showsMusicLane { add(.music, RowSize(natural: Self.musicLaneHeight, minimum: 24)) }
+    for track in soundTracks { add(.soundTrack(track.id), RowSize(natural: Self.soundLaneHeight, minimum: 36)) }
+    if showsMusicLane { add(.music, RowSize(natural: Self.musicLaneHeight, minimum: 36)) }
     if showsAudioLane { add(.audio, RowSize(natural: Self.audioLaneHeight, minimum: 24)) }
 
     let heights = Self.fit(
@@ -537,7 +537,7 @@ struct VideoEditorTimelineZoomSlider: View {
       Image(systemName: "minus.magnifyingglass")
         .font(.system(size: 10, weight: .medium))
         .foregroundStyle(EditorBrand.ink40)
-      Slider(
+      EditorSlider(
         value: Binding(
           get: { Double(log(max(1, viewport.zoomLevel))) },
           set: { value in

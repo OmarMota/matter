@@ -57,15 +57,16 @@ struct VideoEditorRailButton: View {
         .foregroundColor(iconColor)
         .frame(width: 32, height: 32)
         .background(surface)
-        .clipShape(Radius.controlRect(forHeight: 32))
-        .contentShape(Radius.controlRect(forHeight: 32))
+        .clipShape(Rectangle())
+        .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    .help(tooltip)
+    .accessibilityLabel(tooltip)
     .onHover { hovering in
       withAnimation(LiquidGlassTokens.hoverSpring) { isHovering = hovering }
     }
     .animation(LiquidGlassTokens.hoverSpring, value: isSelected)
-    .help(tooltip)
   }
 
   private var icon: String {

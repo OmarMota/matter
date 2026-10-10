@@ -72,33 +72,19 @@ struct ZoomSettingsPopover: View {
           .font(.system(size: 9, weight: .medium))
           .padding(.horizontal, 6)
           .padding(.vertical, 2)
-          .background(Capsule().fill(ZoomColors.primary.opacity(0.2)))
+          .background(Rectangle().fill(ZoomColors.primary.opacity(0.2)))
       }
     }
   }
 
   private var zoomLevelSection: some View {
     VStack(alignment: .leading, spacing: 6) {
-      HStack {
-        Text(L10n.VideoEditor.zoomLevel)
-          .font(.system(size: 11, weight: .medium))
-          .foregroundColor(.secondary)
-
-        Spacer()
-
-        Text(String(format: "%.0f%%", localZoomLevel * 100))
-          .font(.system(size: 11, weight: .semibold))
-          .monospacedDigit()
-      }
-
       HStack(spacing: 8) {
-        Text("1x")
-          .font(.system(size: 9))
-          .foregroundColor(.secondary)
-
-        Slider(
+        EditorSlider(
+          L10n.VideoEditor.zoomLevel,
           value: $localZoomLevel.stepped(by: 0.1, in: ZoomSegment.minZoomLevel ... ZoomSegment.maxZoomLevel),
-          in: ZoomSegment.minZoomLevel ... ZoomSegment.maxZoomLevel
+          in: ZoomSegment.minZoomLevel ... ZoomSegment.maxZoomLevel,
+          format: { _ in String(format: "%.0f%%", localZoomLevel * 100) }
         ) { isEditing in
           if isEditing {
             beginContinuousEdit()
@@ -109,9 +95,6 @@ struct ZoomSettingsPopover: View {
         }
         .accessibilityIdentifier("video-editor.zoom-level")
 
-        Text("4x")
-          .font(.system(size: 9))
-          .foregroundColor(.secondary)
       }
 
       // Quick presets
@@ -130,7 +113,7 @@ struct ZoomSettingsPopover: View {
                   ? ZoomColors.primary.opacity(0.3)
                   : Color.white.opacity(0.1)
               )
-              .clipShape(Radius.controlRect(forHeight: 17))
+              .clipShape(Rectangle())
           }
           .buttonStyle(.plain)
         }
@@ -168,7 +151,7 @@ struct ZoomSettingsPopover: View {
                   ? ZoomColors.primary.opacity(0.3)
                   : Color.white.opacity(0.1)
               )
-              .clipShape(Radius.controlRect(forHeight: 24))
+              .clipShape(Rectangle())
           }
           .buttonStyle(.plain)
           .help(preset.name)
@@ -193,7 +176,7 @@ struct ZoomSettingsPopover: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(Color.white.opacity(0.1))
-        .clipShape(Radius.controlRect(forHeight: 20))
+        .clipShape(Rectangle())
       }
       .buttonStyle(.plain)
 
@@ -205,14 +188,10 @@ struct ZoomSettingsPopover: View {
           state.removeZoom(id: id)
         }
       } label: {
-        Image(systemName: "trash")
-          .font(.system(size: 10))
-          .foregroundColor(.red)
-          .padding(6)
-          .background(Color.red.opacity(0.1))
-          .clipShape(Radius.controlRect(forHeight: 24))
+        Text(L10n.Common.delete)
       }
-      .buttonStyle(.plain)
+      .buttonStyle(EditorMonoButtonStyle(height: 24))
+      .overlay(Rectangle().strokeBorder(EditorBrand.hairline, lineWidth: 1))
     }
   }
 

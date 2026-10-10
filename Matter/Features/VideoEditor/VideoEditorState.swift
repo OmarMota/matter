@@ -1072,6 +1072,7 @@ final class VideoEditorState: ObservableObject {
   ) {
     let initialMetadata = sessionData?.recordingMetadata
       ?? Self.loadRecordingMetadata(for: url, originalURL: originalURL)
+      ?? project?.cursorMetadata()
     let editorAssetURL = sessionData?.sourceSnapshotURL
       ?? Self.editorAssetURL(for: url, metadata: initialMetadata)
 
@@ -1251,6 +1252,7 @@ final class VideoEditorState: ObservableObject {
         selectedClipId = seed.id
         activeClipId = seed.id
         activeItemSource = .primary
+        seedAutomaticCamera(duration: CMTimeGetSeconds(loadedDuration))
       }
       DiagnosticLogger.shared.log(.info, .editor, "Video metadata loaded", context: [
         "duration": String(format: "%.1fs", CMTimeGetSeconds(loadedDuration)),
@@ -2580,6 +2582,58 @@ final class VideoEditorState: ObservableObject {
       sourceURL = url
     }
     originalURL = url
+  }
+
+  // MARK: - Automatic camera
+
+  /// A project opened for the first time, with a pointer track: zooms that
+  /// follow the pointer wherever something happens (clicks, typing, drags),
+  /// and the whole picture in the pauses between. They are ordinary zoom
+  /// blocks: move, change or delete them like any other.
+  private func seedAutomaticCamera(duration: TimeInterval) {
+    guard let project, hasMouseTrackingData, zoomSegments.isEmpty, duration > 0 else { return }
+    let actions: Set<String> = ["click", "key", "space", "enter", "grab", "release"]
+    let times = project.record.importedSounds
+      .filter { actions.contains($0.kind) }
+      .map(\.start)
+      .sorted()
+    let segments = Self.automaticCameraSegments(actionTimes: times, duration: duration)
+    guard !segments.isEmpty else { return }
+    zoomSegments = segments
+    initialZoomSegments = segments
+  }
+
+  /// Zoom blocks around bursts of activity: actions less than `pause` apart
+  /// share a block, which opens a little before the first and holds a little
+  /// after the last. Blocks never overlap and never pass a block's longest length.
+  nonisolated static func automaticCameraSegments(
+    actionTimes: [TimeInterval],
+    duration: TimeInterval,
+    zoomLevel: CGFloat = 1.6,
+    pause: TimeInterval = 2.2,
+    lead: TimeInterval = 0.5,
+    hold: TimeInterval = 1.0
+  ) -> [ZoomSegment] {
+    var spans: [(start: TimeInterval, end: TimeInterval)] = []
+    for time in actionTimes where time >= 0 && time <= duration {
+      let start = max(0, time - lead), end = min(duration, time + hold)
+      if let last = spans.last, start - last.end < pause - lead - hold {
+        spans[spans.count - 1].end = max(last.end, end)
+      } else {
+        spans.append((start, end))
+      }
+    }
+    var segments: [ZoomSegment] = []
+    for span in spans {
+      var start = span.start
+      // Longer than one block may be: several, end to end.
+      while span.end - start > ZoomSegment.minDuration {
+        let length = min(ZoomSegment.maxDuration, span.end - start)
+        segments.append(ZoomSegment(startTime: start, duration: length, zoomLevel: zoomLevel, zoomType: .auto))
+        start += length
+      }
+    }
+    return segments
   }
 
   // MARK: - Zoom Management
@@ -3966,6 +4020,10 @@ final class VideoEditorState: ObservableObject {
       recordingMetadata = restoredSessionData.recordingMetadata
     } else {
       recordingMetadata = Self.loadRecordingMetadata(for: sourceURL, originalURL: originalURL)
+    }
+    // A project brings its pointer track with it (cursor.json).
+    if recordingMetadata?.mouseSamples.isEmpty ?? true, let cursor = project?.cursorMetadata() {
+      recordingMetadata = cursor
     }
 
     metadataRevision = UUID()
