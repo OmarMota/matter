@@ -2,7 +2,8 @@
 //  VideoProducerLauncher.swift
 //  Matter
 //
-//  Opens Video Producer, the separate web studio next to Matter, in the browser.
+//  Opens Video Producer, the separate web studio next to Matter, in a window of
+//  Matter (VideoProducerWindowController).
 //  If its server isn't answering on localhost:4321 yet, starts it first
 //  (node studio/server.mjs in the chosen Video_Producer folder) and waits for it.
 //  The server keeps running after Matter quits, like one started from a terminal.
@@ -21,7 +22,7 @@ enum VideoProducerLauncher {
     guard let url = URL(string: "http://localhost:\(port)\(path)") else { return }
     Task {
       if await isRunning() {
-        NSWorkspace.shared.open(url)
+        VideoProducerWindowController.shared.show(url)
         return
       }
       guard !starting else { return }
@@ -36,7 +37,7 @@ enum VideoProducerLauncher {
       for _ in 0..<40 {
         try? await Task.sleep(for: .milliseconds(250))
         if await isRunning() {
-          NSWorkspace.shared.open(url)
+          VideoProducerWindowController.shared.show(url)
           return
         }
       }
