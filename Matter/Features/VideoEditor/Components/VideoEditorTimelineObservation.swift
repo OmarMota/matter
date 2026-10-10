@@ -25,6 +25,9 @@ final class VideoEditorTimelineObservation: ObservableObject {
         state.$selectedSoundId.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$selectedSoundIds.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$audioTrackRoles.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$laneMix.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$recordingSession.map { $0?.phase }.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$isRecordPanelOpen.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$speedSegments.removeDuplicates().map { _ in () }.eraseToAnyPublisher()
       ]
     case .zoom:
@@ -45,6 +48,8 @@ final class VideoEditorTimelineObservation: ObservableObject {
         state.$selectedSoundId.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$selectedSoundIds.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$inspectedSoundId.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$soundDragPreview.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
+        state.$recordingSession.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$laneMix.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$renderedSounds.removeDuplicates().map { _ in () }.eraseToAnyPublisher(),
         state.$renderingSoundIDs.removeDuplicates().map { _ in () }.eraseToAnyPublisher()

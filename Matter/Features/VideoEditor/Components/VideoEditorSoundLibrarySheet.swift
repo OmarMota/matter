@@ -216,7 +216,7 @@ struct VideoEditorSoundLibrarySheet: View {
     .frame(height: 38)
     .background(isSelected ? EditorBrand.ink(0.1) : Color.clear)
     .overlay(alignment: .leading) {
-      if isSelected { Rectangle().fill(EditorBrand.chalk).frame(width: 2) }
+      if isSelected { Rectangle().fill(EditorBrand.selection).frame(width: 2) }
     }
     .contentShape(Rectangle())
     .onTapGesture(count: 2) {
@@ -296,11 +296,11 @@ struct VideoEditorSoundLibrarySheet: View {
     audition.stop()
     do {
       switch request {
-      case .add(let time):
+      case .add(let time, let track):
         if asMusic {
           try state.addMusic(from: item.url)
         } else {
-          try state.addSound(from: item.url, atSequence: time, name: item.name)
+          try state.addSound(from: item.url, atSequence: time, name: item.name, track: track)
         }
       case .replace(let id):
         try state.replaceSound(id: id, with: item.url, onlyThisClip: onlyThisClip, name: item.name)

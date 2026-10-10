@@ -110,7 +110,7 @@ final class VideoEditorSoundLaneUXTests: XCTestCase {
     XCTAssertEqual(VideoEditorDecibels.decibels(fromLinear: 0), VideoEditorDecibels.floor)
     XCTAssertEqual(VideoEditorDecibels.linear(fromDecibels: -6), 0.501, accuracy: 0.001)
     XCTAssertEqual(VideoEditorDecibels.linear(fromDecibels: VideoEditorDecibels.floor), 0, "The bottom is silence")
-    XCTAssertEqual(VideoEditorLaneHeader.label(-10), "−10.0 dB")
+    XCTAssertEqual(VideoEditorLaneHeaderLabel.full(-10), "−10.0 dB")
   }
 
   // MARK: - Library

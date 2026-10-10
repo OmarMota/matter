@@ -51,6 +51,12 @@ nonisolated struct VideoEditorSoundClip: Identifiable, Equatable, Hashable, Coda
   /// Music only: dip under the sound effects (and, optionally, the video's own
   /// audio). On by default.
   var ducking: VideoEditorDucking
+  /// The effect track the sound sits on; nil puts it on its kind's own track
+  /// (clicks with clicks, keys with keys — see `VideoEditorSoundTrack`).
+  var track: String?
+  /// A take recorded on the timeline: its raw recording and the Audio
+  /// Producer's choices, so it can be cleaned again. Nil for imported sounds.
+  var take: VideoEditorTakeInfo?
 
   static let volumeRange: ClosedRange<Double> = 0 ... 2
   static let maxFade: TimeInterval = 10
@@ -68,7 +74,9 @@ nonisolated struct VideoEditorSoundClip: Identifiable, Equatable, Hashable, Coda
     effect: VideoEditorSoundEffect? = nil,
     fadeIn: TimeInterval = 0,
     fadeOut: TimeInterval = 0,
-    ducking: VideoEditorDucking = .default
+    ducking: VideoEditorDucking = .default,
+    track: String? = nil,
+    take: VideoEditorTakeInfo? = nil
   ) {
     self.id = id
     self.name = name
@@ -83,6 +91,14 @@ nonisolated struct VideoEditorSoundClip: Identifiable, Equatable, Hashable, Coda
     self.fadeIn = min(Self.maxFade, max(0, fadeIn))
     self.fadeOut = min(Self.maxFade, max(0, fadeOut))
     self.ducking = ducking.clamped
+    self.track = track
+    self.take = take
+  }
+
+  /// The track the sound is drawn and mixed on: "music" for the bed, else its
+  /// own track or its kind's.
+  var trackID: String {
+    isMusic ? VideoEditorSoundTrack.musicID : (track ?? VideoEditorSoundTrack.defaultID(forKind: kind))
   }
 
   var isMusic: Bool {
@@ -116,7 +132,7 @@ nonisolated struct VideoEditorSoundClip: Identifiable, Equatable, Hashable, Coda
 
 extension VideoEditorSoundClip {
   private enum CodingKeys: String, CodingKey {
-    case id, name, kind, file, start, anchor, duration, volume, isMuted, effect, fadeIn, fadeOut, ducking
+    case id, name, kind, file, start, anchor, duration, volume, isMuted, effect, fadeIn, fadeOut, ducking, track, take
   }
 
   nonisolated init(from decoder: Decoder) throws {
@@ -134,9 +150,92 @@ extension VideoEditorSoundClip {
       effect: try container.decodeIfPresent(VideoEditorSoundEffect.self, forKey: .effect),
       fadeIn: try container.decodeIfPresent(TimeInterval.self, forKey: .fadeIn) ?? 0,
       fadeOut: try container.decodeIfPresent(TimeInterval.self, forKey: .fadeOut) ?? 0,
-      ducking: try container.decodeIfPresent(VideoEditorDucking.self, forKey: .ducking) ?? .default
+      ducking: try container.decodeIfPresent(VideoEditorDucking.self, forKey: .ducking) ?? .default,
+      track: try container.decodeIfPresent(String.self, forKey: .track),
+      take: try container.decodeIfPresent(VideoEditorTakeInfo.self, forKey: .take)
     )
   }
+}
+
+// MARK: - Tracks
+
+/// A row of the timeline holding sound effects. The project's own content
+/// makes them: every kind of sound goes on its family's track (clicks, keys,
+/// movement, alerts…), so a project without key presses has no Keys track.
+/// Tracks can be added (to sort sounds by hand) and renamed; level, mute, solo
+/// and names live in `VideoEditorLaneMix.tracks`.
+nonisolated struct VideoEditorSoundTrack: Identifiable, Equatable, Hashable {
+  let id: String
+  var label: String
+  var isMusic: Bool { id == Self.musicID }
+
+  static let musicID = "music"
+  static let voiceID = "voice"
+  /// Families in the order their tracks are listed: the voice first.
+  static let builtInOrder = [voiceID, "clicks", "keys", "movement", "alerts", "errors", "sounds"]
+
+  static func defaultID(forKind kind: String) -> String {
+    switch kind.lowercased() {
+    case "voice", "voiceover", "vo", "narration": voiceID
+    case "click", "tap", "press": "clicks"
+    case "key", "keys", "type", "typing", "keyboard": "keys"
+    case "whoosh", "swipe", "swoosh", "slide", "scroll", "riser", "swish": "movement"
+    case "chime", "bell", "notify", "notification", "success", "pop", "bubble": "alerts"
+    case "error", "fail", "buzz": "errors"
+    default: "sounds"
+    }
+  }
+
+  static func defaultLabel(for id: String) -> String {
+    switch id {
+    case "clicks": L10n.VideoProject.trackClicks
+    case "keys": L10n.VideoProject.trackKeys
+    case "movement": L10n.VideoProject.trackMovement
+    case "alerts": L10n.VideoProject.trackAlerts
+    case "errors": L10n.VideoProject.trackErrors
+    case voiceID: L10n.VideoProject.trackVoice
+    case musicID: L10n.VideoProject.musicCaption
+    default: L10n.VideoProject.trackSounds
+    }
+  }
+}
+
+/// A take recorded on the timeline. The raw recording keeps its countdown (the
+/// room, for the noise reduction); the clip's file is the cleaned take from
+/// `rawOffset` on.
+nonisolated struct VideoEditorTakeInfo: Equatable, Hashable, Codable {
+  /// Path of the raw recording inside the project ("takes/raw/<id>.wav").
+  var raw: String
+  /// Seconds into the raw recording where the clip starts (after the countdown).
+  var rawOffset: TimeInterval
+  var kind: VideoEditorTakeProcessor.Kind
+  var preset: VideoEditorTakeProcessor.Preset
+  /// Steps switched off in the Audio Producer.
+  var disabled: [VideoEditorTakeProcessor.Step] = []
+  /// Where only the room is heard in the raw recording.
+  var noiseStart: TimeInterval?
+  var noiseEnd: TimeInterval?
+  /// The take as recorded: loudness (LUFS) and the room's level (dBFS).
+  var inputLoudness: Double?
+  var room: Double?
+
+  var noise: ClosedRange<TimeInterval>? {
+    guard let noiseStart, let noiseEnd, noiseEnd > noiseStart else { return nil }
+    return noiseStart ... noiseEnd
+  }
+}
+
+/// One track's mix and name. A nil level follows the Sounds default
+/// (`VideoEditorLaneMix.soundsLevel`), so older projects keep their level.
+nonisolated struct VideoEditorTrackMix: Equatable, Hashable, Codable {
+  var label: String?
+  var level: Double?
+  var muted: Bool = false
+  var solo: Bool = false
+  /// Made with «+ Track»: listed even while empty, and deletable.
+  var added: Bool = false
+  /// Creation order of added tracks.
+  var order: Double?
 }
 
 // MARK: - Lane mix
@@ -145,10 +244,13 @@ extension VideoEditorSoundClip {
 /// sound effects start 10 dB down: the recorder's clicks peak near -8 dBFS,
 /// which on a silent screen recording reads far too loud.
 nonisolated struct VideoEditorLaneMix: Equatable, Hashable, Codable {
+  /// The default level of every effect track (each can set its own).
   var soundsLevel: Double
   var soundsMuted: Bool
   var musicLevel: Double
   var musicMuted: Bool
+  /// Per track: name, level, mute, solo (the music's solo lives here too).
+  var tracks: [String: VideoEditorTrackMix]?
 
   static let defaultSoundsLevel = pow(10, -10.0 / 20)
 
@@ -163,6 +265,33 @@ nonisolated struct VideoEditorLaneMix: Equatable, Hashable, Codable {
 
   var musicGain: Float {
     musicMuted ? 0 : Float(min(1, max(0, musicLevel)))
+  }
+
+  func track(_ id: String) -> VideoEditorTrackMix {
+    tracks?[id] ?? VideoEditorTrackMix()
+  }
+
+  /// A track's level, 0…1: its own, else the lane's (the voice starts at 0 dB:
+  /// the -10 dB default is for the recorder's loud clicks).
+  func level(ofTrack id: String) -> Double {
+    if id == VideoEditorSoundTrack.musicID { return musicLevel }
+    return tracks?[id]?.level ?? (id == VideoEditorSoundTrack.voiceID ? 1 : soundsLevel)
+  }
+
+  func isMuted(track id: String) -> Bool {
+    id == VideoEditorSoundTrack.musicID ? musicMuted : (soundsMuted || track(id).muted)
+  }
+
+  var hasSolo: Bool {
+    tracks?.values.contains(where: \.solo) ?? false
+  }
+
+  /// What the mixer multiplies a track's clips by: silent when muted, or when
+  /// another track is soloed and this one is not.
+  func gain(ofTrack id: String) -> Float {
+    if hasSolo, !track(id).solo { return 0 }
+    if isMuted(track: id) { return 0 }
+    return Float(min(1, max(0, level(ofTrack: id))))
   }
 }
 

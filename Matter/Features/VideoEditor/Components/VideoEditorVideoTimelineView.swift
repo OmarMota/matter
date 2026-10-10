@@ -31,8 +31,10 @@ struct VideoTimelineView: View {
   static let musicLaneHeight: CGFloat = 30
   static let laneGap: CGFloat = 10
   static let bottomPadding: CGFloat = 16
-  /// Fixed column on the left holding the lane icons.
-  static let gutterWidth: CGFloat = 48
+  /// Fixed column on the left holding the lane icons…
+  static let compactGutterWidth: CGFloat = 48
+  /// …and, when the video has sound tracks, their names, M / S and levels.
+  static let trackGutterWidth: CGFloat = 132
   /// Room after the timeline's end so the last piece's grip is not flush.
   static let trailingPadding: CGFloat = 24
 
@@ -58,8 +60,11 @@ struct VideoTimelineView: View {
   /// The recording's own sound. A silent recording (a project's video) has
   /// nothing to show, so the lane goes.
   private var showsAudioLane: Bool { !state.isGIF && (!state.audioTrackRoles.isEmpty || state.hasInsertedClips) }
-  private var showsSoundsLane: Bool { !state.isGIF && (state.project != nil || !state.effectSounds.isEmpty) }
+  private var soundTracks: [VideoEditorSoundTrack] { state.isGIF ? [] : state.soundTracks }
   private var showsMusicLane: Bool { !state.isGIF && (state.project != nil || !state.musicSounds.isEmpty) }
+  private var gutterWidth: CGFloat {
+    soundTracks.isEmpty && !showsMusicLane ? Self.compactGutterWidth : Self.trackGutterWidth
+  }
 
   /// One row of the timeline: its natural height and the least it may be
   /// squeezed to when the divider above the timeline is pulled down.
@@ -80,7 +85,7 @@ struct VideoTimelineView: View {
     }
     if showsZoomLane { add(.zoom, RowSize(natural: Self.effectLaneHeight, minimum: Self.effectLaneHeight)) }
     if showsSpeedLane { add(.speed, RowSize(natural: Self.effectLaneHeight, minimum: Self.effectLaneHeight)) }
-    if showsSoundsLane { add(.sounds, RowSize(natural: Self.soundLaneHeight, minimum: 22)) }
+    for track in soundTracks { add(.soundTrack(track.id), RowSize(natural: Self.soundLaneHeight, minimum: 22)) }
     if showsMusicLane { add(.music, RowSize(natural: Self.musicLaneHeight, minimum: 22)) }
     if showsAudioLane { add(.audio, RowSize(natural: Self.audioLaneHeight, minimum: 24)) }
 
@@ -111,8 +116,10 @@ struct VideoTimelineView: View {
     (lanes.last.map { $0.y + $0.height } ?? Self.rulerHeight) + Self.bottomPadding
   }
 
-  enum Lane {
-    case video, zoom, speed, sounds, music, audio
+  enum Lane: Hashable {
+    case video, zoom, speed, music, audio
+    /// One effect track of a video project (clicks, keys…, or one added by hand).
+    case soundTrack(String)
   }
 
   var body: some View {
@@ -144,7 +151,7 @@ struct VideoTimelineView: View {
   private func timelineBody(_ laneLayout: [(lane: Lane, y: CGFloat, height: CGFloat)]) -> some View {
     HStack(spacing: 0) {
       gutter(laneLayout)
-        .frame(width: Self.gutterWidth, height: totalHeight, alignment: .topLeading)
+        .frame(width: gutterWidth, height: totalHeight, alignment: .topLeading)
 
       GeometryReader { geometry in
         let viewportWidth = max(0, geometry.size.width - Self.trailingPadding)
@@ -192,10 +199,10 @@ struct VideoTimelineView: View {
     width: CGFloat
   ) -> CGPoint? {
     guard let primary = state.selectedSounds.first,
-          let entry = laneLayout.first(where: { $0.lane == (primary.isMusic ? .music : .sounds) })
+          let entry = laneLayout.first(where: { $0.lane == (primary.isMusic ? .music : .soundTrack(primary.trackID)) })
     else { return nil }
     let starts = state.selectedSounds
-      .filter { $0.isMusic == primary.isMusic }
+      .filter { $0.trackID == primary.trackID }
       .compactMap { state.soundSequenceRange(for: $0)?.lowerBound }
     guard let first = starts.min() else { return nil }
     let visibleLeft = viewport.scrollOffset + 2
@@ -208,9 +215,45 @@ struct VideoTimelineView: View {
 
   private func gutter(_ laneLayout: [(lane: Lane, y: CGFloat, height: CGFloat)]) -> some View {
     ZStack(alignment: .topLeading) {
+      // REC and «+ Track» in the ruler's row, over the track names.
+      if state.project != nil, !state.isGIF {
+        HStack(spacing: 0) {
+          Button {
+            state.isRecordPanelOpen.toggle()
+          } label: {
+            HStack(spacing: 5) {
+              Rectangle().fill(EditorBrand.selection).frame(width: 7, height: 7)
+                .opacity(state.isRecording ? 0.35 : 1)
+              Text(L10n.VideoProject.record.uppercased())
+            }
+            .font(EditorBrand.mono(9))
+            .tracking(0.6)
+            .foregroundStyle(state.isRecording ? EditorBrand.selection : EditorBrand.ink80)
+            .frame(width: gutterWidth / 2, height: Self.rulerHeight)
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .help(L10n.VideoProject.recordTitle + " (R)")
+          .popover(isPresented: Binding(get: { state.isRecordPanelOpen }, set: { state.isRecordPanelOpen = $0 }), arrowEdge: .trailing) {
+            VideoEditorRecordPanel(state: state)
+          }
+          Button {
+            state.addSoundTrack()
+          } label: {
+            Text("+ " + L10n.VideoProject.trackShort.uppercased())
+              .font(EditorBrand.mono(9))
+              .tracking(0.6)
+              .foregroundStyle(EditorBrand.ink50)
+              .frame(width: gutterWidth / 2, height: Self.rulerHeight)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .help(L10n.VideoProject.newTrack)
+        }
+      }
       ForEach(laneLayout, id: \.lane) { entry in
         laneIcon(entry.lane, height: entry.height)
-          .frame(width: Self.gutterWidth, height: entry.height)
+          .frame(width: gutterWidth, height: entry.height)
           .offset(y: entry.y)
       }
     }
@@ -225,10 +268,12 @@ struct VideoTimelineView: View {
       gutterGlyph("plus.magnifyingglass", help: L10n.VideoEditor.zooms)
     case .speed:
       gutterGlyph("gauge.with.dots.needle.67percent", help: L10n.VideoEditor.speeds)
-    case .sounds:
-      VideoEditorLaneHeader(state: state, lane: .sounds, height: height)
+    case .soundTrack(let id):
+      if let track = soundTracks.first(where: { $0.id == id }) {
+        VideoEditorLaneHeader(state: state, track: track, height: height)
+      }
     case .music:
-      VideoEditorLaneHeader(state: state, lane: .music, height: height)
+      VideoEditorLaneHeader(state: state, track: state.musicTrack, height: height)
     case .audio:
       Button {
         isAudioSettingsOpen.toggle()
@@ -269,7 +314,7 @@ struct VideoTimelineView: View {
         .gesture(scrubGesture(timelineWidth: contentWidth))
 
       ForEach(laneLayout, id: \.lane) { entry in
-        lane(entry.lane, height: entry.height, width: contentWidth)
+        lane(entry.lane, height: entry.height, width: contentWidth, y: entry.y, layout: laneLayout)
           .offset(y: entry.y)
       }
 
@@ -282,7 +327,13 @@ struct VideoTimelineView: View {
   }
 
   @ViewBuilder
-  private func lane(_ lane: Lane, height: CGFloat, width: CGFloat) -> some View {
+  private func lane(
+    _ lane: Lane,
+    height: CGFloat,
+    width: CGFloat,
+    y: CGFloat,
+    layout: [(lane: Lane, y: CGFloat, height: CGFloat)]
+  ) -> some View {
     switch lane {
     case .video:
       if state.isGIF {
@@ -308,16 +359,31 @@ struct VideoTimelineView: View {
       ZoomTimelineTrack(state: state, timelineWidth: width, visibleRange: renderRange).equatable()
     case .speed:
       SpeedTimelineTrack(state: state, timelineWidth: width, visibleRange: renderRange).equatable()
-    case .sounds:
+    case .soundTrack(let id):
       VideoEditorSoundLaneView(
-        state: state, content: .effects, timelineWidth: width, height: height, visibleRange: renderRange
+        state: state, content: .effects(track: id), timelineWidth: width, height: height, visibleRange: renderRange,
+        laneY: y, trackAt: Self.trackFinder(layout)
       )
     case .music:
       VideoEditorSoundLaneView(
-        state: state, content: .music, timelineWidth: width, height: height, visibleRange: renderRange
+        state: state, content: .music, timelineWidth: width, height: height, visibleRange: renderRange,
+        laneY: y, trackAt: Self.trackFinder(layout)
       )
     case .audio:
       VideoEditorAudioLaneView(state: state, timelineWidth: width, height: height, visibleRange: renderRange)
+    }
+  }
+
+  /// The effect track under a y of the timeline's content (for a drag that
+  /// moves sounds up or down a track), nil off the effect tracks.
+  static func trackFinder(_ layout: [(lane: Lane, y: CGFloat, height: CGFloat)]) -> (CGFloat) -> String? {
+    { y in
+      for entry in layout {
+        guard case .soundTrack(let id) = entry.lane else { continue }
+        // The gap above a track belongs to it, so there is no dead band.
+        if y >= entry.y - laneGap, y < entry.y + entry.height { return id }
+      }
+      return nil
     }
   }
 

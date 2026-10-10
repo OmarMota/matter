@@ -3,8 +3,10 @@
 //  Matter
 //
 //  The editor's brand pieces (brand/editor.html, brand/brand.css): black and chalk,
-//  one ink at a few opacities, hairlines, hard edges. Chalk marks what you hold —
-//  the playhead, the selection, the crop. Numbers and technical labels are mono.
+//  one ink at a few opacities, hairlines, hard edges. Orange marks what is
+//  selected (pieces, spaces, zoom and speed blocks, sounds); chalk marks the
+//  playhead and the crop; green only says a switch is on (solo). Numbers and
+//  technical labels are mono.
 //
 
 import SwiftUI
@@ -21,6 +23,13 @@ enum EditorBrand {
   static let chalk = MenuPanelStyle.chalk
 
   static func ink(_ opacity: Double) -> Color { chalk.opacity(opacity) }
+
+  /// What is selected on the timeline: #FF5A1F.
+  static let selection = Color(red: 1, green: 0x5A / 255, blue: 0x1F / 255)
+  /// Text and marks on an orange fill.
+  static let onSelection = Color(red: 0x12 / 255, green: 0x04 / 255, blue: 0)
+  /// A switch that is on (a soloed track): #6DFF6A.
+  static let on = Color(red: 0x6D / 255, green: 1, blue: 0x6A / 255)
 
   static let ink80 = ink(0.8)
   static let ink60 = ink(0.6)
@@ -233,5 +242,30 @@ struct EditorCaption: View {
       .tracking(0.8)
       .foregroundStyle(EditorBrand.ink40)
       .lineLimit(1)
+  }
+}
+
+// MARK: - Keys
+
+/// A shortcut drawn like shadcn/ui's Kbd: each key 20 pt tall, at least as
+/// wide, 4 pt radius, a muted fill and muted text; the keys of a combination
+/// sit 4 pt apart (KbdGroup).
+struct EditorKbd: View {
+  let keys: [String]
+
+  var body: some View {
+    HStack(spacing: 4) {
+      ForEach(Array(keys.enumerated()), id: \.offset) { _, key in
+        Text(key)
+          .font(.system(size: 11, weight: .medium))
+          .foregroundStyle(EditorBrand.ink60)
+          .padding(.horizontal, 4)
+          .frame(minWidth: 20)
+          .frame(height: 20)
+          .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(EditorBrand.ink(0.1)))
+      }
+    }
+    .fixedSize()
+    .accessibilityHidden(true)
   }
 }

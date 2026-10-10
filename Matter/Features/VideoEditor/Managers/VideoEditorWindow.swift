@@ -17,7 +17,8 @@ extension Notification.Name {
 
 /// The editor's single keys (brand/editor.html): V and C pick the timeline tool,
 /// S cuts at the playhead, ⌫ deletes the selected piece or space, ← / → step one
-/// frame and ⇧← / ⇧→ five seconds.
+/// frame and ⇧← / ⇧→ five seconds — or, with sounds selected, move them one
+/// frame (⇧: ten). ⌘C / ⌘V / ⌘D copy, paste and duplicate sounds.
 enum VideoEditorKeyCommand: Equatable {
   case selectTool
   case cutTool
@@ -29,6 +30,12 @@ enum VideoEditorKeyCommand: Equatable {
   case selectAll
   /// Esc: drop the sound selection.
   case deselect
+  /// ⌘C / ⌘V / ⌘D on sounds; unused (and passed on) without sounds to act on.
+  case copySounds
+  case pasteSounds
+  case duplicateSounds
+  /// R: start or stop recording onto the armed track.
+  case record
 }
 
 /// Custom NSWindow for video editing with dark mode appearance
@@ -50,7 +57,15 @@ class VideoEditorWindow: NSWindow {
   /// The command a bare key stands for, or nil. Shift only changes the arrows.
   static func keyCommand(keyCode: UInt16, characters: String?, modifiers: NSEvent.ModifierFlags) -> VideoEditorKeyCommand? {
     let relevant = modifiers.intersection([.command, .shift, .option, .control])
-    if relevant == .command, characters?.lowercased() == "a" { return .selectAll }
+    if relevant == .command {
+      switch characters?.lowercased() {
+      case "a": return .selectAll
+      case "c": return .copySounds
+      case "v": return .pasteSounds
+      case "d": return .duplicateSounds
+      default: break
+      }
+    }
     if relevant.isEmpty, keyCode == escapeKeyCode { return .deselect }
     if relevant.isEmpty || relevant == .shift {
       switch keyCode {
@@ -68,6 +83,7 @@ class VideoEditorWindow: NSWindow {
     case "v": return .selectTool
     case "c": return .cutTool
     case "s": return .cutAtPlayhead
+    case "r": return .record
     default: return nil
     }
   }

@@ -35,7 +35,7 @@ struct VideoEditorSoundSelectionToolbar: View {
           ),
           range: VideoEditorDecibels.floor ... 6,
           step: 0.5,
-          format: VideoEditorLaneHeader.label,
+          format: VideoEditorLaneHeaderLabel.full,
           height: 24
         )
         .frame(width: 206)

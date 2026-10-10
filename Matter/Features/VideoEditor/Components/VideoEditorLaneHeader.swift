@@ -2,85 +2,121 @@
 //  VideoEditorLaneHeader.swift
 //  Matter
 //
-//  The Sounds and Music lanes' headers, in the timeline's left gutter: the
-//  lane's icon, its level as a meter and a dB figure. Drag up or down on the
-//  header to set the level (0.5 dB per point); click it for a dB slider and
-//  the lane's mute. The level scales every clip on the lane, in the preview
-//  and the export alike.
+//  A sound track's header, in the timeline's left gutter: its name, M (mute)
+//  and S (solo), and its level as a hairline meter with the dB under the name.
+//  Click the name to select every sound on the track, double-click it (or
+//  right-click → Rename) for the name, the level slider and Delete. Drag up or
+//  down anywhere on the header to set the level (0.5 dB per point). Level,
+//  mute and solo scale every clip on the track, in the preview and the export
+//  alike; a soloed track silences the others that are not.
 //
 
 import SwiftUI
 
 struct VideoEditorLaneHeader: View {
-  enum Lane {
-    case sounds
-    case music
-  }
-
   @ObservedObject var state: VideoEditorState
-  let lane: Lane
+  let track: VideoEditorSoundTrack
   let height: CGFloat
 
   @State private var isPopoverOpen = false
   @State private var dragStartDecibels: Double?
+  @State private var name = ""
 
   private static let decibelsPerPoint = 0.5
 
-  private var level: Double {
-    lane == .sounds ? state.laneMix.soundsLevel : state.laneMix.musicLevel
-  }
-
-  private var isMuted: Bool {
-    lane == .sounds ? state.laneMix.soundsMuted : state.laneMix.musicMuted
-  }
+  private var isMuted: Bool { state.isTrackMuted(track.id) }
+  private var isSoloed: Bool { state.isTrackSoloed(track.id) }
+  private var isAudible: Bool { state.isTrackAudible(track.id) }
 
   private var decibels: Double {
-    VideoEditorDecibels.decibels(fromLinear: level)
+    VideoEditorDecibels.decibels(fromLinear: state.trackLevel(track.id))
   }
 
   var body: some View {
-    HStack(spacing: 4) {
-      VStack(spacing: 1) {
-        Image(systemName: icon)
-          .font(.system(size: 12, weight: .medium))
-          .foregroundStyle(isMuted ? EditorBrand.ink40 : (isPopoverOpen || dragStartDecibels != nil ? EditorBrand.chalk : EditorBrand.ink60))
+    HStack(spacing: 6) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(track.label.uppercased())
+          .font(EditorBrand.mono(9.5))
+          .tracking(0.6)
+          .foregroundStyle(isAudible ? EditorBrand.ink80 : EditorBrand.ink40)
+          .strikethrough(!isAudible, color: EditorBrand.ink40)
+          .lineLimit(1)
+          .truncationMode(.tail)
+          .contentShape(Rectangle())
+          .onTapGesture(count: 2) { openPopover() }
+          .onTapGesture { selectTrack(extending: NSEvent.modifierFlags.contains(.shift)) }
         if height >= 26 {
-          Text(isMuted ? "OFF" : Self.shortLabel(decibels))
+          Text(isMuted ? "OFF" : VideoEditorLaneHeaderLabel.short(decibels) + " dB")
             .font(EditorBrand.mono(8.5))
-            .foregroundStyle(EditorBrand.ink50)
+            .foregroundStyle(dragStartDecibels != nil ? EditorBrand.chalk : EditorBrand.ink40)
             .monospacedDigit()
         }
       }
-      .frame(maxWidth: .infinity)
+      .frame(maxWidth: .infinity, alignment: .leading)
 
-      // The level as a meter: 0 dB at the top, -40 dB at the bottom.
+      HStack(spacing: 3) {
+        if !track.isMusic {
+          toggle("R", isOn: state.recordTarget == track.id, color: EditorBrand.selection, help: L10n.VideoProject.armTrack) {
+            state.recordTarget = track.id
+          }
+          .disabled(state.isRecording)
+        }
+        toggle("M", isOn: isMuted, color: EditorBrand.chalk, help: L10n.VideoProject.muteTrack) { state.toggleTrackMuted(track.id) }
+        toggle("S", isOn: isSoloed, color: EditorBrand.on, help: L10n.VideoProject.soloTrack) { state.toggleTrackSolo(track.id) }
+      }
+    }
+    .padding(.leading, 10)
+    .padding(.trailing, 6)
+    .frame(height: height)
+    // The level as a hairline along the bottom: 0 dB full, -40 dB empty.
+    .overlay(alignment: .bottomLeading) {
       GeometryReader { geometry in
         let fraction = isMuted ? 0 : CGFloat((decibels - VideoEditorDecibels.floor) / -VideoEditorDecibels.floor)
-        ZStack(alignment: .bottom) {
+        ZStack(alignment: .leading) {
           Rectangle().fill(EditorBrand.ink(0.1))
-          Rectangle().fill(EditorBrand.ink(0.7)).frame(height: geometry.size.height * fraction)
+          Rectangle().fill(EditorBrand.ink(dragStartDecibels != nil ? 1 : 0.6)).frame(width: geometry.size.width * fraction)
         }
       }
-      .frame(width: 3)
-      .padding(.vertical, 4)
+      .frame(height: 2)
+      .padding(.horizontal, 10)
+      .padding(.bottom, 2)
+      .allowsHitTesting(false)
     }
-    .padding(.horizontal, 6)
-    .frame(height: height)
     .contentShape(Rectangle())
     .gesture(levelDrag)
-    .onTapGesture { isPopoverOpen = true }
     .popover(isPresented: $isPopoverOpen, arrowEdge: .trailing) { popover }
-    .help(lane == .sounds ? L10n.VideoProject.soundsLaneHeaderHint : L10n.VideoProject.musicLaneHeaderHint)
-    .accessibilityElement()
-    .accessibilityLabel(lane == .sounds ? L10n.VideoProject.soundsCaption : L10n.VideoProject.musicCaption)
-    .accessibilityValue(isMuted ? L10n.VideoProject.mute : Self.label(decibels))
+    .contextMenu { menu }
+    .help(L10n.VideoProject.trackHeaderHint)
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(track.label)
+    .accessibilityValue(isMuted ? L10n.VideoProject.mute : VideoEditorLaneHeaderLabel.full(decibels))
   }
 
-  private var icon: String {
-    switch lane {
-    case .sounds: isMuted ? "speaker.slash" : "speaker.wave.2"
-    case .music: isMuted ? "speaker.slash" : "music.quarternote.3"
+  private func toggle(_ letter: String, isOn: Bool, color: Color, help: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Text(letter)
+        .font(EditorBrand.mono(9))
+        .frame(width: 16, height: 16)
+        .foregroundStyle(isOn ? Color.black : EditorBrand.ink50)
+        .background(isOn ? color : Color.clear)
+        .overlay(Rectangle().strokeBorder(isOn ? color : EditorBrand.ink(0.2), lineWidth: 1))
     }
+    .buttonStyle(.plain)
+    .help(help)
+  }
+
+  private func selectTrack(extending: Bool) {
+    let ids = Set(state.soundClips.filter { $0.trackID == track.id }.map(\.id))
+    guard !ids.isEmpty else { return }
+    state.selectedSoundIds = extending ? state.selectedSoundIds.union(ids) : ids
+    if state.selectedSoundId == nil || !state.selectedSoundIds.contains(state.selectedSoundId ?? "") {
+      state.selectedSoundId = state.soundClips.first { ids.contains($0.id) }?.id
+    }
+  }
+
+  private func openPopover() {
+    name = track.label
+    isPopoverOpen = true
   }
 
   private var levelDrag: some Gesture {
@@ -93,28 +129,50 @@ struct VideoEditorLaneHeader: View {
       .onEnded { _ in dragStartDecibels = nil }
   }
 
+  @ViewBuilder
+  private var menu: some View {
+    Button(L10n.VideoProject.renameTrack) { openPopover() }
+    Button(L10n.VideoProject.selectTrack) { selectTrack(extending: false) }
+      .disabled(state.soundCount(onTrack: track.id) == 0)
+    Button(isMuted ? L10n.VideoProject.unmute : L10n.VideoProject.mute) { state.toggleTrackMuted(track.id) }
+    if !track.isMusic {
+      Divider()
+      Button(L10n.VideoProject.newTrack) { state.addSoundTrack() }
+      Button(L10n.VideoProject.deleteTrack, role: .destructive) { state.deleteTrack(track.id) }
+        .disabled(!state.canDeleteTrack(track.id))
+    }
+  }
+
   private var popover: some View {
     VStack(alignment: .leading, spacing: 10) {
-      EditorCaption(text: lane == .sounds ? L10n.VideoProject.soundsCaption : L10n.VideoProject.musicCaption)
+      EditorCaption(text: L10n.VideoProject.trackName)
+      TextField(L10n.VideoProject.trackName, text: $name)
+        .textFieldStyle(.roundedBorder)
+        .font(EditorBrand.sans(12))
+        .onSubmit { commitName() }
       MatterSlider(
         label: L10n.VideoProject.soundsLevel,
         value: Binding(get: { decibels }, set: { setDecibels($0, coalescing: true) }),
         range: VideoEditorDecibels.floor ... 0,
         step: 0.5,
-        format: Self.label,
+        format: VideoEditorLaneHeaderLabel.full,
         height: 30
       )
-      Toggle(L10n.VideoProject.muteLane, isOn: Binding(
-        get: { isMuted },
-        set: { value in
-          state.setLaneMix { mix in
-            if lane == .sounds { mix.soundsMuted = value } else { mix.musicMuted = value }
+      HStack {
+        Toggle(L10n.VideoProject.muteLane, isOn: Binding(get: { isMuted }, set: { _ in state.toggleTrackMuted(track.id) }))
+          .toggleStyle(.checkbox)
+          .font(EditorBrand.sans(12))
+        Spacer()
+        if !track.isMusic {
+          Button(L10n.VideoProject.deleteTrack, role: .destructive) {
+            state.deleteTrack(track.id)
+            isPopoverOpen = false
           }
+          .disabled(!state.canDeleteTrack(track.id))
+          .help(L10n.VideoProject.deleteTrackHint)
         }
-      ))
-      .toggleStyle(.checkbox)
-      .font(EditorBrand.sans(12))
-      Text(lane == .sounds ? L10n.VideoProject.soundsLevelHint : L10n.VideoProject.musicLevelHint)
+      }
+      Text(track.isMusic ? L10n.VideoProject.musicLevelHint : L10n.VideoProject.soundsLevelHint)
         .font(EditorBrand.sans(11, weight: .regular))
         .foregroundStyle(EditorBrand.ink50)
         .fixedSize(horizontal: false, vertical: true)
@@ -123,22 +181,29 @@ struct VideoEditorLaneHeader: View {
     .frame(width: 260)
     .background(EditorBrand.panel)
     .environment(\.colorScheme, .dark)
+    .onDisappear { commitName() }
   }
 
-  private func setDecibels(_ value: Double, coalescing: Bool) {
-    let linear = VideoEditorDecibels.linear(fromDecibels: value)
-    state.setLaneMix(coalescingKey: coalescing ? "lane-\(lane)" : nil) { mix in
-      if lane == .sounds { mix.soundsLevel = linear } else { mix.musicLevel = linear }
+  private func commitName() {
+    if name.trimmingCharacters(in: .whitespacesAndNewlines) != track.label, !name.isEmpty {
+      state.renameTrack(track.id, to: name)
     }
   }
 
-  static func label(_ decibels: Double) -> String {
+  private func setDecibels(_ value: Double, coalescing: Bool) {
+    state.setTrackLevel(track.id, VideoEditorDecibels.linear(fromDecibels: value), coalescing: coalescing)
+  }
+}
+
+/// dB labels shared by the headers and the selection toolbar.
+enum VideoEditorLaneHeaderLabel {
+  static func full(_ decibels: Double) -> String {
     decibels <= VideoEditorDecibels.floor + 0.001
       ? "−∞ dB"
       : String(format: "%+.1f dB", decibels).replacingOccurrences(of: "-", with: "−")
   }
 
-  static func shortLabel(_ decibels: Double) -> String {
+  static func short(_ decibels: Double) -> String {
     decibels <= VideoEditorDecibels.floor + 0.001
       ? "−∞"
       : String(format: "%.0f", decibels).replacingOccurrences(of: "-", with: "−")

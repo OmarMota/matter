@@ -7,23 +7,44 @@
 //  inspector make, and the Sound Studio renders behind a preset.
 //
 
+import AppKit
 import AVFoundation
 import Combine
 import Foundation
 
 /// Why the sound library sheet is open.
 enum VideoEditorSoundLibraryRequest: Identifiable, Equatable {
-  /// Add the chosen sound at a timeline time.
-  case add(atSequence: TimeInterval)
+  /// Add the chosen sound at a timeline time (on a given effect track, or on
+  /// its kind's own when nil).
+  case add(atSequence: TimeInterval, track: String? = nil)
   /// Swap the file of a sound (and, by default, of every clip using the same sound).
   case replace(soundID: String)
 
   var id: String {
     switch self {
-    case .add(let time): "add-\(time)"
+    case .add(let time, let track): "add-\(time)-\(track ?? "")"
     case .replace(let id): "replace-\(id)"
     }
   }
+}
+
+/// Sounds being dragged on the timeline, shifted by `delta` seconds of
+/// timeline (the snap already applied). `duplicate` (⌥ held) drops copies and
+/// leaves the originals where they were.
+struct VideoEditorSoundDragPreview: Equatable {
+  let ids: Set<String>
+  var delta: TimeInterval
+  /// Effect tracks moved up (−) or down (+) by a vertical drag.
+  var trackShift: Int = 0
+  var duplicate: Bool
+  /// Timeline time the drag snapped to, drawn as a guide; nil when free.
+  var snappedTime: TimeInterval?
+}
+
+/// One copied sound: the clip and its start relative to the first copied one.
+struct VideoEditorSoundClipboardItem: Equatable {
+  let clip: VideoEditorSoundClip
+  let offset: TimeInterval
 }
 
 /// A sound rendered with its preset and boost, cached in the project.
@@ -119,8 +140,8 @@ extension VideoEditorState {
     var videoTriggers: [ClosedRange<TimeInterval>]?
     let mix = laneMix
     return Dictionary(uniqueKeysWithValues: soundClips.map { clip in
-      // Each lane's header level and mute scale its clips.
-      let volume = clip.mixVolume * (clip.isMusic ? mix.musicGain : mix.soundsGain)
+      // Each track's header level, mute and solo scale its clips.
+      let volume = clip.mixVolume * mix.gain(ofTrack: clip.trackID)
       var gain = VideoEditorSoundComposer.Gain(volume: volume, fadeIn: clip.fadeIn, fadeOut: clip.fadeOut)
       if clip.isMusic, clip.ducking.isEnabled {
         var triggers = effectTriggers
@@ -138,8 +159,10 @@ extension VideoEditorState {
 
   /// Output-time spans of the sound effects that are heard.
   func soundEffectTriggers() -> [ClosedRange<TimeInterval>] {
-    effectSounds.compactMap { clip in
-      guard !clip.isMuted, clip.volume > 0.001, let start = soundOutputStart(for: clip) else { return nil }
+    let mix = laneMix
+    return effectSounds.compactMap { clip in
+      guard !clip.isMuted, clip.volume > 0.001, mix.gain(ofTrack: clip.trackID) > 0,
+            let start = soundOutputStart(for: clip) else { return nil }
       return start ... start + max(0.01, soundDuration(for: clip))
     }
   }
@@ -249,9 +272,10 @@ extension VideoEditorState {
 
   /// Select the sounds whose blocks fall between two timeline times (a
   /// marquee), adding to the selection when `extending`.
-  func selectSounds(inSequence range: ClosedRange<TimeInterval>, music: Bool, extending: Bool) {
+  func selectSounds(inSequence range: ClosedRange<TimeInterval>, music: Bool, track: String? = nil, extending: Bool) {
     let hit = soundClips.filter { clip in
-      guard clip.isMusic == music, let span = soundSequenceRange(for: clip) else { return false }
+      guard clip.isMusic == music, track.map({ clip.trackID == $0 }) ?? true,
+            let span = soundSequenceRange(for: clip) else { return false }
       return span.lowerBound <= range.upperBound && span.upperBound >= range.lowerBound
     }.map(\.id)
     var ids = extending ? selectedSoundIds.union([selectedSoundId].compactMap { $0 }) : []
@@ -279,6 +303,31 @@ extension VideoEditorState {
 
   func isSoundSelected(_ id: String) -> Bool {
     id == selectedSoundId || selectedSoundIds.contains(id)
+  }
+
+  /// ⇧-click: every sound on the same lane between the sound clicked last and
+  /// `id`, added to the selection. Falls back to adding `id` alone when the
+  /// last click was on the other lane.
+  func selectSoundRange(to id: String) {
+    guard let target = soundClips.first(where: { $0.id == id }),
+          let anchorID = selectedSoundId,
+          let anchor = soundClips.first(where: { $0.id == anchorID }),
+          anchor.trackID == target.trackID,
+          let from = soundSequenceRange(for: anchor)?.lowerBound,
+          let to = soundSequenceRange(for: target)?.lowerBound
+    else {
+      selectSound(id: id, extending: true)
+      return
+    }
+    let low = min(from, to) - 0.0005, high = max(from, to) + 0.0005
+    let hit = soundClips.filter { clip in
+      guard clip.trackID == target.trackID, let start = soundSequenceRange(for: clip)?.lowerBound else { return false }
+      return start >= low && start <= high
+    }.map(\.id)
+    selectedSoundIds = selectedSoundIds.union(hit).union([anchorID])
+    // The anchor stays, so a second ⇧-click re-measures from the same sound.
+    if selectedZoomId != nil { selectedZoomId = nil }
+    if selectedSpeedId != nil { selectedSpeedId = nil }
   }
 
   /// Volume for every selected sound at once (one undo step per drag).
@@ -395,12 +444,13 @@ extension VideoEditorState {
     from url: URL,
     atSequence time: TimeInterval,
     name: String? = nil,
-    kind: String = "sound"
+    kind: String = "sound",
+    track: String? = nil
   ) throws -> VideoEditorSoundClip {
     let (file, duration) = try copyAudioIntoProject(url, folder: "sounds")
     let name = name ?? url.deletingPathExtension().lastPathComponent
     let context = sourceContext(atSequence: time)
-    let clip: VideoEditorSoundClip = if let context, context.clip.isPrimary {
+    var clip: VideoEditorSoundClip = if let context, context.clip.isPrimary {
       VideoEditorSoundClip(name: name, kind: kind, file: file, start: context.sourceTime, duration: duration)
     } else {
       VideoEditorSoundClip(
@@ -410,6 +460,7 @@ extension VideoEditorState {
         )
       )
     }
+    clip.track = track
     commitSoundClips(soundClips + [clip])
     selectSound(id: clip.id)
     return clip
@@ -434,6 +485,152 @@ extension VideoEditorState {
     }
     try FileManager.default.copyItem(at: access.url, to: directory.appendingPathComponent(name))
     return ("\(folder)/\(name)", duration)
+  }
+
+  // MARK: - Moving, duplicating, copying
+
+  /// The clip placed so it starts at a timeline time, or nil when it cannot
+  /// land there: a sound effect has to sit on the recording (its anchor).
+  func relocatedSound(_ clip: VideoEditorSoundClip, toSequenceStart time: TimeInterval) -> VideoEditorSoundClip? {
+    let clamped = max(0, min(time, sequenceDuration))
+    var copy = clip
+    switch clip.anchor {
+    case .source:
+      guard let context = sourceContext(atSequence: clamped), context.clip.isPrimary else { return nil }
+      copy.start = context.sourceTime
+    case .output:
+      copy.start = sequenceMap.toOutput(clamped)
+    }
+    return copy
+  }
+
+  /// The largest shift (towards `delta`) that keeps every sound of `ids` on the
+  /// timeline: none starts before 0 or after the end.
+  func clampedSoundShift(ids: Set<String>, by delta: TimeInterval) -> TimeInterval {
+    let starts = soundClips.filter { ids.contains($0.id) }.compactMap { soundSequenceRange(for: $0)?.lowerBound }
+    guard let first = starts.min(), let last = starts.max() else { return 0 }
+    return max(-first, min(sequenceDuration - last, delta))
+  }
+
+  /// The sounds of `ids` shifted by `delta` seconds of timeline, every other
+  /// sound unchanged; nil when one of them cannot land.
+  private func soundClipsShifted(ids: Set<String>, by delta: TimeInterval, tracks trackShift: Int) -> [VideoEditorSoundClip]? {
+    var result: [VideoEditorSoundClip] = []
+    for clip in soundClips {
+      guard ids.contains(clip.id) else { result.append(clip); continue }
+      guard let start = soundSequenceRange(for: clip)?.lowerBound,
+            var moved = relocatedSound(clip, toSequenceStart: start + delta)
+      else { return nil }
+      if trackShift != 0 { moved.track = shiftedTrack(of: clip, by: trackShift) }
+      result.append(moved)
+    }
+    return result
+  }
+
+  /// Move several sounds together, keeping their spacing (and, with
+  /// `tracks`, that many effect tracks up or down). One undo step.
+  @discardableResult
+  func moveSounds(ids: Set<String>, by delta: TimeInterval, tracks trackShift: Int = 0) -> Bool {
+    let shift = clampedSoundShift(ids: ids, by: delta)
+    guard abs(shift) > 0.000_5 || trackShift != 0 else { return true }
+    guard let moved = soundClipsShifted(ids: ids, by: shift, tracks: trackShift) else { return false }
+    commitSoundClips(moved)
+    return true
+  }
+
+  /// Copies of `ids` shifted by `delta` (and `tracks`), added beside the
+  /// originals and selected (⌥-drag). One undo step.
+  @discardableResult
+  func duplicateSounds(ids: Set<String>, by delta: TimeInterval, tracks trackShift: Int = 0) -> Bool {
+    let shift = clampedSoundShift(ids: ids, by: delta)
+    var copies: [VideoEditorSoundClip] = []
+    for clip in soundClips where ids.contains(clip.id) {
+      guard let start = soundSequenceRange(for: clip)?.lowerBound,
+            var copy = relocatedSound(clip, toSequenceStart: start + shift)
+      else { return false }
+      copy.id = UUID().uuidString
+      if trackShift != 0 { copy.track = shiftedTrack(of: clip, by: trackShift) }
+      copies.append(copy)
+    }
+    guard !copies.isEmpty else { return false }
+    commitSoundClips(soundClips + copies)
+    selectCopies(copies)
+    return true
+  }
+
+  /// ⌘D: the selection again, right after itself.
+  @discardableResult
+  func duplicateSelectedSounds() -> Bool {
+    let selected = selectedSounds
+    let spans = selected.compactMap { soundSequenceRange(for: $0) }
+    guard let first = spans.map(\.lowerBound).min(), let last = spans.map(\.upperBound).max() else { return false }
+    return duplicateSounds(ids: Set(selected.map(\.id)), by: max(1 / max(1, frameRate), last - first))
+  }
+
+  /// ← / → with sounds selected: move them one frame (⇧: ten).
+  @discardableResult
+  func nudgeSelectedSounds(frames: Int) -> Bool {
+    let ids = Set(selectedSounds.map(\.id))
+    guard !ids.isEmpty else { return false }
+    if !moveSounds(ids: ids, by: Double(frames) / max(1, frameRate)) { NSSound.beep() }
+    return true
+  }
+
+  /// ⌘C: keep the selected sounds, each relative to the first.
+  @discardableResult
+  func copySelectedSounds() -> Bool {
+    let items = selectedSounds.compactMap { clip in soundSequenceRange(for: clip).map { (clip, $0.lowerBound) } }
+    guard let first = items.map(\.1).min() else { return false }
+    soundClipboard = items.map { VideoEditorSoundClipboardItem(clip: $0.0, offset: $0.1 - first) }
+    return true
+  }
+
+  var canPasteSounds: Bool {
+    !soundClipboard.isEmpty && project != nil
+  }
+
+  /// ⌘V: the copied sounds again, the first at `time` (the playhead by
+  /// default). Sounds that cannot land there are left out; the rest are selected.
+  @discardableResult
+  func pasteSounds(atSequence time: TimeInterval? = nil) -> Bool {
+    guard canPasteSounds else { return false }
+    let at = time ?? CMTimeGetSeconds(currentTime)
+    let copies: [VideoEditorSoundClip] = soundClipboard.compactMap { item in
+      guard var copy = relocatedSound(item.clip, toSequenceStart: at + item.offset) else { return nil }
+      copy.id = UUID().uuidString
+      return copy
+    }
+    guard !copies.isEmpty else {
+      NSSound.beep()
+      return true
+    }
+    commitSoundClips(soundClips + copies)
+    selectCopies(copies)
+    return true
+  }
+
+  private func selectCopies(_ copies: [VideoEditorSoundClip]) {
+    selectedSoundIds = Set(copies.map(\.id))
+    selectedSoundId = copies.first?.id
+    inspectedSoundId = nil
+    if selectedZoomId != nil { selectedZoomId = nil }
+    if selectedSpeedId != nil { selectedSpeedId = nil }
+  }
+
+  /// Where a dragged sound may snap: the playhead, the cuts between pieces and
+  /// the other sounds' starts and ends (timeline seconds).
+  func soundSnapTargets(excluding ids: Set<String>) -> [TimeInterval] {
+    var targets = [CMTimeGetSeconds(currentTime)]
+    for placement in placements {
+      targets.append(placement.start)
+      targets.append(placement.end)
+    }
+    for clip in soundClips where !ids.contains(clip.id) {
+      guard let span = soundSequenceRange(for: clip) else { continue }
+      targets.append(span.lowerBound)
+      targets.append(span.upperBound)
+    }
+    return targets
   }
 
   /// Change one sound. `coalescingKey` merges a slider drag into one undo step.
@@ -544,8 +741,144 @@ extension VideoEditorState {
     VideoEditorSoundClip(
       id: clip.id, name: clip.name, kind: clip.kind, file: clip.file, start: clip.start,
       anchor: clip.anchor, duration: clip.duration, volume: clip.volume, isMuted: clip.isMuted,
-      effect: clip.effect, fadeIn: clip.fadeIn, fadeOut: clip.fadeOut, ducking: clip.ducking
+      effect: clip.effect, fadeIn: clip.fadeIn, fadeOut: clip.fadeOut, ducking: clip.ducking,
+      track: clip.track, take: clip.take
     )
+  }
+
+  // MARK: - Tracks
+
+  /// The effect tracks, top to bottom: the families the project's sounds use
+  /// (clicks, keys, movement…), then the ones added by hand. A project with no
+  /// sound effects yet still gets one empty Sounds track to click into.
+  var soundTracks: [VideoEditorSoundTrack] {
+    let mix = laneMix.tracks ?? [:]
+    let used = Set(effectSounds.map(\.trackID))
+    let builtIn = VideoEditorSoundTrack.builtInOrder.filter { used.contains($0) || mix[$0]?.added == true }
+    let others = Set(used).union(mix.filter { $0.value.added }.map(\.key))
+      .subtracting(VideoEditorSoundTrack.builtInOrder)
+      .subtracting([VideoEditorSoundTrack.musicID])
+      .sorted { (mix[$0]?.order ?? .infinity, $0) < (mix[$1]?.order ?? .infinity, $1) }
+    var ids = builtIn + others
+    // A project always has a Voice track to record onto, and one to click into.
+    if project != nil, !ids.contains(VideoEditorSoundTrack.voiceID) { ids.insert(VideoEditorSoundTrack.voiceID, at: 0) }
+    if project != nil, ids == [VideoEditorSoundTrack.voiceID] { ids.append("sounds") }
+    return ids.map { id in
+      VideoEditorSoundTrack(id: id, label: mix[id]?.label ?? VideoEditorSoundTrack.defaultLabel(for: id))
+    }
+  }
+
+  var musicTrack: VideoEditorSoundTrack {
+    VideoEditorSoundTrack(
+      id: VideoEditorSoundTrack.musicID,
+      label: laneMix.tracks?[VideoEditorSoundTrack.musicID]?.label ?? L10n.VideoProject.musicCaption
+    )
+  }
+
+  /// The effect track `shift` rows below (above, when negative) the clip's,
+  /// held at the first and last.
+  func shiftedTrack(of clip: VideoEditorSoundClip, by shift: Int) -> String {
+    let ids = soundTracks.map(\.id)
+    guard !clip.isMusic, let index = ids.firstIndex(of: clip.trackID) else { return clip.trackID }
+    return ids[max(0, min(ids.count - 1, index + shift))]
+  }
+
+  /// Change one track's mix or name; a slider drag (same key) is one undo step.
+  func setTrackMix(_ id: String, coalescingKey: String? = nil, _ change: (inout VideoEditorTrackMix) -> Void) {
+    setLaneMix(coalescingKey: coalescingKey.map { "track-\(id)-\($0)" }) { mix in
+      var tracks = mix.tracks ?? [:]
+      var entry = tracks[id] ?? VideoEditorTrackMix()
+      change(&entry)
+      if let level = entry.level { entry.level = min(1, max(0, level)) }
+      tracks[id] = entry
+      mix.tracks = tracks
+    }
+  }
+
+  /// A track's level, mute and solo as the header shows them.
+  func trackLevel(_ id: String) -> Double { laneMix.level(ofTrack: id) }
+
+  func setTrackLevel(_ id: String, _ level: Double, coalescing: Bool) {
+    if id == VideoEditorSoundTrack.musicID {
+      setLaneMix(coalescingKey: coalescing ? "lane-music" : nil) { $0.musicLevel = level }
+    } else {
+      setTrackMix(id, coalescingKey: coalescing ? "level" : nil) { $0.level = level }
+    }
+  }
+
+  func isTrackMuted(_ id: String) -> Bool { laneMix.isMuted(track: id) }
+
+  func toggleTrackMuted(_ id: String) {
+    if id == VideoEditorSoundTrack.musicID {
+      setLaneMix { $0.musicMuted.toggle() }
+    } else {
+      // A track muted while the whole Sounds lane was (an older recipe) unmutes both.
+      let muted = isTrackMuted(id)
+      setLaneMix { mix in
+        var tracks = mix.tracks ?? [:]
+        var entry = tracks[id] ?? VideoEditorTrackMix()
+        entry.muted = !muted
+        tracks[id] = entry
+        mix.tracks = tracks
+        if muted { mix.soundsMuted = false }
+      }
+    }
+  }
+
+  func isTrackSoloed(_ id: String) -> Bool { laneMix.track(id).solo }
+
+  func toggleTrackSolo(_ id: String) {
+    setTrackMix(id) { $0.solo.toggle() }
+  }
+
+  /// Heard in the mix right now (not muted, not silenced by another's solo).
+  func isTrackAudible(_ id: String) -> Bool {
+    !isTrackMuted(id) && (!laneMix.hasSolo || isTrackSoloed(id))
+  }
+
+  func renameTrack(_ id: String, to label: String) {
+    let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
+    setTrackMix(id) { $0.label = name.isEmpty ? nil : name }
+  }
+
+  /// «+ Track»: an empty effect track at the bottom; returns its id.
+  @discardableResult
+  func addSoundTrack() -> String {
+    let id = "track-" + UUID().uuidString.prefix(8).lowercased()
+    let order = (laneMix.tracks?.values.compactMap(\.order).max() ?? 0) + 1
+    let count = soundTracks.count + 1
+    setTrackMix(id) { entry in
+      entry.added = true
+      entry.order = order
+      entry.label = L10n.VideoProject.trackNumbered(count)
+    }
+    return id
+  }
+
+  func soundCount(onTrack id: String) -> Int {
+    soundClips.filter { $0.trackID == id }.count
+  }
+
+  /// An added track can go once it is empty.
+  func canDeleteTrack(_ id: String) -> Bool {
+    laneMix.tracks?[id]?.added == true && soundCount(onTrack: id) == 0
+  }
+
+  func deleteTrack(_ id: String) {
+    guard canDeleteTrack(id) else { return }
+    setLaneMix { mix in mix.tracks?[id] = nil }
+  }
+
+  /// Move the selected effect sounds onto a track. One undo step.
+  func moveSelectedSounds(toTrack id: String) {
+    let ids = Set(selectedSounds.filter { !$0.isMusic }.map(\.id))
+    guard !ids.isEmpty else { return }
+    commitSoundClips(soundClips.map { clip in
+      guard ids.contains(clip.id) else { return clip }
+      var copy = clip
+      copy.track = id
+      return copy
+    })
   }
 
   // MARK: - Audition

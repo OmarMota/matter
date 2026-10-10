@@ -4,7 +4,7 @@
 //
 //  The timeline's video lane: each piece is a strip of frames at its own position,
 //  named in a chip above it, and the space between pieces is hatched with its
-//  length. Black and chalk, hard edges; chalk marks the selection.
+//  length. Black and chalk, hard edges; orange marks the selection.
 //
 //  Two tools, like every editor. Select (V) picks a piece or a space, trims a piece
 //  by its grips (the piece stays in place, so a trim leaves space), and drags a
@@ -210,13 +210,13 @@ struct VideoEditorClipStripView: View, Equatable {
         .clipped()
       Rectangle()
         .strokeBorder(
-          isSelected ? EditorBrand.chalk : EditorBrand.ink(0.22),
+          isSelected ? EditorBrand.selection : EditorBrand.ink(0.22),
           style: StrokeStyle(lineWidth: 1, dash: isSelected ? [] : [4, 3])
         )
       if width > 34 {
         Text(String(format: "%.1f s", gap.duration))
           .font(EditorBrand.mono(10))
-          .foregroundStyle(isSelected ? EditorBrand.chalk : EditorBrand.ink50)
+          .foregroundStyle(isSelected ? EditorBrand.selection : EditorBrand.ink50)
           .lineLimit(1)
           .padding(.horizontal, 4)
           .background(EditorBrand.panel)
@@ -266,7 +266,7 @@ struct VideoEditorClipStripView: View, Equatable {
 
       Rectangle()
         .strokeBorder(
-          isSelected ? EditorBrand.chalk : EditorBrand.hairline,
+          isSelected ? EditorBrand.selection : EditorBrand.hairline,
           lineWidth: isSelected ? 2 : 1
         )
         .allowsHitTesting(false)
@@ -306,7 +306,7 @@ struct VideoEditorClipStripView: View, Equatable {
     .help(tooltip(for: clip))
   }
 
-  /// The piece's name and length in a chip above it; chalk when selected.
+  /// The piece's name and length in a chip above it; orange when selected.
   private func nameChip(_ placement: TimelineSequence.Placement, width: CGFloat, isSelected: Bool) -> some View {
     HStack(spacing: 6) {
       Rectangle()
@@ -314,30 +314,30 @@ struct VideoEditorClipStripView: View, Equatable {
         .frame(width: 12, height: 12)
       Text(name(of: placement.clip))
         .font(EditorBrand.sans(11))
-        .foregroundStyle(isSelected ? Color.black : EditorBrand.ink80)
+        .foregroundStyle(isSelected ? EditorBrand.onSelection : EditorBrand.ink80)
         .lineLimit(1)
       Text(EditorBrand.clock(placement.duration))
         .font(EditorBrand.mono(10))
-        .foregroundStyle(isSelected ? Color.black.opacity(0.55) : EditorBrand.ink40)
+        .foregroundStyle(isSelected ? EditorBrand.onSelection.opacity(0.6) : EditorBrand.ink40)
         .lineLimit(1)
         .fixedSize()
     }
     .padding(.leading, 4)
     .padding(.trailing, 8)
     .frame(height: Self.chipHeight)
-    .background(isSelected ? EditorBrand.chalk : EditorBrand.ink(0.06))
+    .background(isSelected ? EditorBrand.selection : EditorBrand.ink(0.06))
     .overlay(Rectangle().strokeBorder(isSelected ? Color.clear : EditorBrand.hairline, lineWidth: 1))
     .fixedSize()
     .frame(maxWidth: max(0, width), alignment: .leading)
     .clipped()
   }
 
-  /// The grip at a piece's edge: a short bar, chalk when the piece is selected.
+  /// The grip at a piece's edge: a short bar, orange when the piece is selected.
   private func grip(isSelected: Bool) -> some View {
     ZStack {
-      if isSelected { EditorBrand.chalk }
+      if isSelected { EditorBrand.selection }
       Rectangle()
-        .fill(isSelected ? Color.black : EditorBrand.ink(0.35))
+        .fill(isSelected ? EditorBrand.onSelection : EditorBrand.ink(0.35))
         .frame(width: 2, height: 22)
     }
     .frame(width: Self.gripWidth, height: trackHeight)

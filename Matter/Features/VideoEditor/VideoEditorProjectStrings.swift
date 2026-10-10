@@ -354,3 +354,114 @@ extension L10n.VideoProject {
     L10n.format("video-editor.project.used-by-clips", defaultValue: "×%d in project", comment: "How many clips use a sound", count)
   }
 }
+
+extension L10n.VideoProject {
+  // MARK: Timeline editing (move, duplicate, copy)
+
+  nonisolated static let duplicateSounds = L10n.string("video-editor.project.duplicate-sounds", defaultValue: "Duplicate", comment: "Menu item (⌘D): the selected sounds again, right after them")
+  nonisolated static let copySounds = L10n.string("video-editor.project.copy-sounds", defaultValue: "Copy", comment: "Menu item (⌘C): copy the selected sounds")
+  nonisolated static let pasteSoundsHere = L10n.string("video-editor.project.paste-sounds-here", defaultValue: "Paste Here", comment: "Menu item: paste the copied sounds where the pointer is")
+}
+
+extension L10n.VideoProject {
+  // MARK: Tracks
+
+  nonisolated static let trackClicks = L10n.string("video-editor.project.track-clicks", defaultValue: "Clicks", comment: "Effect track name: clicks, taps")
+  nonisolated static let trackKeys = L10n.string("video-editor.project.track-keys", defaultValue: "Keys", comment: "Effect track name: key presses")
+  nonisolated static let trackMovement = L10n.string("video-editor.project.track-movement", defaultValue: "Movement", comment: "Effect track name: whooshes, swipes, scrolls")
+  nonisolated static let trackAlerts = L10n.string("video-editor.project.track-alerts", defaultValue: "Alerts", comment: "Effect track name: chimes, pops, notifications")
+  nonisolated static let trackErrors = L10n.string("video-editor.project.track-errors", defaultValue: "Errors", comment: "Effect track name: error sounds")
+  nonisolated static let trackSounds = L10n.string("video-editor.project.track-sounds", defaultValue: "Sounds", comment: "Effect track name: any other sound")
+  nonisolated static let newTrack = L10n.string("video-editor.project.new-track", defaultValue: "New Track", comment: "Add an empty effect track")
+  nonisolated static let renameTrack = L10n.string("video-editor.project.rename-track", defaultValue: "Rename Track", comment: "Menu item")
+  nonisolated static let deleteTrack = L10n.string("video-editor.project.delete-track", defaultValue: "Delete Track", comment: "Menu item: remove an empty added track")
+  nonisolated static let deleteTrackHint = L10n.string("video-editor.project.delete-track-hint", defaultValue: "Only an empty track you added can be deleted", comment: "Tooltip")
+  nonisolated static let trackName = L10n.string("video-editor.project.track-name", defaultValue: "Name", comment: "Track name field")
+  nonisolated static let soloTrack = L10n.string("video-editor.project.solo-track", defaultValue: "Solo: hear only this track (and other soloed ones)", comment: "Tooltip on S")
+  nonisolated static let muteTrack = L10n.string("video-editor.project.mute-track", defaultValue: "Mute this track", comment: "Tooltip on M")
+  nonisolated static let trackHeaderHint = L10n.string(
+    "video-editor.project.track-header-hint",
+    defaultValue: "Click the name to select the track's sounds, double-click to rename. Drag up or down for the level.",
+    comment: "Tooltip on an effect track header"
+  )
+  nonisolated static let moveToTrackMenu = L10n.string("video-editor.project.move-to-track-menu", defaultValue: "Move to Track", comment: "Submenu: move the selected sounds onto another track")
+  nonisolated static let selectTrack = L10n.string("video-editor.project.select-track", defaultValue: "Select All on This Track", comment: "Menu item")
+
+  nonisolated static func trackNumbered(_ number: Int) -> String {
+    L10n.format("video-editor.project.track-numbered", defaultValue: "Track %d", comment: "Name of a new track", number)
+  }
+
+}
+
+extension L10n.VideoProject {
+  // MARK: Recording and the Audio Producer
+
+  nonisolated static let armTrack = L10n.string("video-editor.project.arm-track", defaultValue: "Record onto this track (R starts)", comment: "Tooltip on R in a track header")
+  nonisolated static let recordHere = L10n.string("video-editor.project.record-here", defaultValue: "Record Here", comment: "Menu item: record onto this track from the pointer")
+  nonisolated static let trackShort = L10n.string("video-editor.project.track-short", defaultValue: "Track", comment: "Short label of the + Track button")
+  nonisolated static let trackVoice = L10n.string("video-editor.project.track-voice", defaultValue: "Voice", comment: "Track name: voice-over takes")
+  nonisolated static let record = L10n.string("video-editor.project.record", defaultValue: "Rec", comment: "Button: open the recording panel")
+  nonisolated static let recordTitle = L10n.string("video-editor.project.record-title", defaultValue: "Record", comment: "Recording panel title")
+  nonisolated static let recordOnto = L10n.string("video-editor.project.record-onto", defaultValue: "Onto", comment: "Recording panel: the track the take goes on")
+  nonisolated static let recordStart = L10n.string("video-editor.project.record-start", defaultValue: "Record from the Playhead", comment: "Button")
+  nonisolated static let recordStop = L10n.string("video-editor.project.record-stop", defaultValue: "Stop and Keep", comment: "Button while recording")
+  nonisolated static let recordCountdown = L10n.string("video-editor.project.record-countdown", defaultValue: "3-2-1 first (the room is measured in the silence)", comment: "Toggle")
+  nonisolated static let recordPlaysSound = L10n.string("video-editor.project.record-plays-sound", defaultValue: "Play the video's sound while recording (use headphones)", comment: "Toggle")
+  nonisolated static let recordHint = L10n.string(
+    "video-editor.project.record-hint",
+    defaultValue: "R starts and stops, Space stops, Esc throws the take away. The take replaces nothing: it lands as a clip you can move.",
+    comment: "Recording panel hint"
+  )
+  nonisolated static let recordStatusRecording = L10n.string("video-editor.project.record-recording", defaultValue: "Recording", comment: "Status")
+  nonisolated static let recordStatusProcessing = L10n.string("video-editor.project.record-processing", defaultValue: "Cleaning the take…", comment: "Status")
+  nonisolated static let recordNoMic = L10n.string("video-editor.project.record-no-mic", defaultValue: "Matter needs Microphone access: System Settings → Privacy & Security.", comment: "Error")
+  nonisolated static let recordNoInput = L10n.string("video-editor.project.record-no-input", defaultValue: "No microphone input.", comment: "Error")
+  nonisolated static let recordTooShort = L10n.string("video-editor.project.record-too-short", defaultValue: "Too short: nothing was kept.", comment: "Status")
+  nonisolated static let recordCancelled = L10n.string("video-editor.project.record-cancelled", defaultValue: "Take thrown away.", comment: "Status")
+  nonisolated static let recordNeedsProject = L10n.string("video-editor.project.record-needs-project", defaultValue: "Recording works in a video project.", comment: "Error")
+
+  nonisolated static let audioProducer = L10n.string("video-editor.project.audio-producer", defaultValue: "Audio Producer", comment: "Section and menu item: clean a recorded take")
+  nonisolated static let openAudioProducer = L10n.string("video-editor.project.open-audio-producer", defaultValue: "Audio Producer…", comment: "Menu item on a recorded take")
+  nonisolated static let producerInput = L10n.string("video-editor.project.producer-input", defaultValue: "Input", comment: "Meter: the take's loudness as recorded")
+  nonisolated static let producerRoom = L10n.string("video-editor.project.producer-room", defaultValue: "Room", comment: "Meter: the room's noise level")
+  nonisolated static let producerOutput = L10n.string("video-editor.project.producer-output", defaultValue: "Output", comment: "Meter: the cleaned take's level")
+  nonisolated static let producerApply = L10n.string("video-editor.project.producer-apply", defaultValue: "Apply", comment: "Button: clean the take again")
+  nonisolated static let producerOriginal = L10n.string("video-editor.project.producer-original", defaultValue: "Original", comment: "Button: every step off")
+  nonisolated static let producerHint = L10n.string(
+    "video-editor.project.producer-hint",
+    defaultValue: "Apply cleans the raw recording again; the raw file stays in the project.",
+    comment: "Audio Producer hint"
+  )
+  nonisolated static let producerNoTake = L10n.string("video-editor.project.producer-no-take", defaultValue: "Select a recorded take to clean it here.", comment: "Audio Producer empty state")
+
+  nonisolated static func takeName(_ kind: String, _ number: Int) -> String {
+    L10n.format("video-editor.project.take-name", defaultValue: "%@ %d", comment: "Name of a recorded take: Voice 1, Foley 2", kind, number)
+  }
+
+  nonisolated static func countdown(_ n: Int) -> String {
+    L10n.format("video-editor.project.countdown", defaultValue: "%d · silence", comment: "Recording countdown", n)
+  }
+
+  nonisolated static func presetTitle(_ preset: VideoEditorTakeProcessor.Preset) -> String {
+    switch preset {
+    case .podcast: L10n.string("video-editor.project.preset-podcast", defaultValue: "Podcast", comment: "Voice preset")
+    case .natural: L10n.string("video-editor.project.preset-natural", defaultValue: "Natural", comment: "Voice preset")
+    case .radio: L10n.string("video-editor.project.preset-radio", defaultValue: "Radio", comment: "Voice preset")
+    case .clean: L10n.string("video-editor.project.preset-clean", defaultValue: "Clean", comment: "Foley preset")
+    case .tight: L10n.string("video-editor.project.preset-tight", defaultValue: "Tight", comment: "Foley preset")
+    case .raw: L10n.string("video-editor.project.preset-raw", defaultValue: "Raw", comment: "Foley preset")
+    }
+  }
+
+  nonisolated static func stepTitle(_ step: VideoEditorTakeProcessor.Step) -> String {
+    switch step {
+    case .highPass: L10n.string("video-editor.project.step-high-pass", defaultValue: "High-pass", comment: "Audio Producer step")
+    case .noise: L10n.string("video-editor.project.step-noise", defaultValue: "Noise reduction", comment: "Audio Producer step")
+    case .gate: L10n.string("video-editor.project.step-gate", defaultValue: "Gate", comment: "Audio Producer step")
+    case .deEss: L10n.string("video-editor.project.step-de-ess", defaultValue: "De-esser", comment: "Audio Producer step")
+    case .eq: L10n.string("video-editor.project.step-eq", defaultValue: "Voice EQ", comment: "Audio Producer step")
+    case .compressor: L10n.string("video-editor.project.step-compressor", defaultValue: "Compressor", comment: "Audio Producer step")
+    case .loudness: L10n.string("video-editor.project.step-loudness", defaultValue: "Loudness", comment: "Audio Producer step")
+    }
+  }
+}

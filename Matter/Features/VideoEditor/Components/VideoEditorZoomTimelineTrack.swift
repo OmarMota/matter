@@ -565,7 +565,7 @@ private struct ZoomBlockVisual: View, Equatable {
   }
 
   private var stateBorderColor: Color {
-    if isSelected { return EditorBrand.chalk }
+    if isSelected { return EditorBrand.selection }
     if isEdgeHovered { return EditorBrand.ink(0.6) }
     return EditorBrand.ink(0.35)
   }
@@ -588,7 +588,7 @@ private struct ZoomBlockVisual: View, Equatable {
         Spacer(minLength: 0)
       }
       .padding(.horizontal, handleWidth)
-      .foregroundColor(isSelected ? EditorBrand.chalk : EditorBrand.ink60)
+      .foregroundColor(isSelected ? EditorBrand.selection : EditorBrand.ink60)
     } else {
       HStack {
         Spacer(minLength: 0)

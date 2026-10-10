@@ -82,7 +82,9 @@ final class VideoEditorClipStripInteractionTests: XCTestCase {
     XCTAssertEqual(command(51, nil), .deleteSelection)
     XCTAssertEqual(command(123, nil), .step(frames: -1))
     XCTAssertEqual(command(124, nil, .shift), .jump(seconds: 5))
-    XCTAssertNil(command(8, "c", .command), "⌘C stays copy")
+    // ⌘C is the sounds' copy; with no sound selected the editor passes it on,
+    // so it stays the system copy (see VideoEditorSoundTimelineEditingTests).
+    XCTAssertEqual(command(8, "c", .command), .copySounds)
     XCTAssertNil(command(1, "s", .command), "⌘S stays Save")
   }
 

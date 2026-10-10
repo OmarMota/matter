@@ -671,6 +671,38 @@ final class VideoEditorState: ObservableObject {
   @Published var selectedSoundIds: Set<String> = []
   /// The sound whose inspector popover is open on its block.
   @Published var inspectedSoundId: String?
+  /// Sounds moving under a drag: every lane draws them shifted by `delta`
+  /// until the drop, so a selection spread over two lanes moves as one.
+  @Published var soundDragPreview: VideoEditorSoundDragPreview?
+  /// ⌘C on sounds: the copies, each with its start relative to the first.
+  var soundClipboard: [VideoEditorSoundClipboardItem] = []
+
+  // MARK: Recording on the timeline (VideoEditorState+Recording)
+
+  /// The recording panel (REC in the track gutter): record, and the Audio
+  /// Producer for the take.
+  @Published var isRecordPanelOpen = false
+  /// The armed track: the voice, or an effect track for foley.
+  @Published var recordTarget: String = VideoEditorSoundTrack.voiceID
+  /// The preset the next take is cleaned with (nil: the kind's default).
+  @Published var recordPreset: VideoEditorTakeProcessor.Preset?
+  @Published var recordUsesCountdown = true
+  @Published var recordPlaysSound = true
+  @Published var recordingSession: VideoEditorRecordingSession?
+  /// One line under the Record button: an error, or what just happened.
+  @Published var recordStatus: String?
+  /// The take shown in the Audio Producer.
+  @Published var producerSoundId: String?
+  /// Takes being cleaned again.
+  @Published var processingTakeIDs: Set<String> = []
+  var recordingEngine: AVAudioEngine?
+  var recordingSamples: [Float] = []
+  var recordingFirstHostTime: UInt64?
+  var recordingTimer: Timer?
+  /// The preview plays silent (recording without the video's sound).
+  var isPreviewSilenced = false {
+    didSet { player.volume = isPreviewSilenced ? 0 : 1 }
+  }
   /// The sound library sheet, when open (add at the playhead, or replace).
   @Published var soundLibraryRequest: VideoEditorSoundLibraryRequest?
   /// The Sounds and Music lanes' level and mute (their headers).
@@ -716,7 +748,7 @@ final class VideoEditorState: ObservableObject {
       : VideoEditorSoundComposer.Layout()
 
     guard exportSettings.audioMode == .custom else {
-      player.volume = 1.0
+      player.volume = isPreviewSilenced ? 0 : 1.0
       player.currentItem?.audioMix = VideoEditorSoundComposer.audioMix(
         base: nil,
         layout: soundLayout,
@@ -725,7 +757,7 @@ final class VideoEditorState: ObservableObject {
       return
     }
 
-    player.volume = 1.0
+    player.volume = isPreviewSilenced ? 0 : 1.0
     let settingsSnapshot = exportSettings
     let audioTrackRolesSnapshot = audioTrackRoles
     let itemSnapshot = player.currentItem
@@ -1489,6 +1521,11 @@ final class VideoEditorState: ObservableObject {
   }
 
   func togglePlayback() {
+    // Space while recording stops and keeps the take.
+    if recordingSession != nil {
+      toggleRecording()
+      return
+    }
     if isPlaying {
       pause()
     } else {
@@ -3124,6 +3161,10 @@ final class VideoEditorState: ObservableObject {
       guard !effectSounds.isEmpty else { return false }
       selectAllSoundEffects()
     case .deselect:
+      if recordingSession != nil {
+        finishRecording(keep: false)
+        return true
+      }
       guard hasSoundSelection || inspectedSoundId != nil else { return false }
       inspectedSoundId = nil
       clearSoundSelection()
@@ -3138,9 +3179,21 @@ final class VideoEditorState: ObservableObject {
         deleteSelection()
       }
     case .step(let frames):
+      // With sounds selected the arrows move them a frame, else the playhead.
+      if hasSoundSelection { return nudgeSelectedSounds(frames: frames) }
       stepTimeline(by: Double(frames) / max(1, frameRate))
     case .jump(let seconds):
+      if hasSoundSelection { return nudgeSelectedSounds(frames: seconds < 0 ? -10 : 10) }
       stepTimeline(by: seconds)
+    case .record:
+      guard project != nil else { return false }
+      toggleRecording()
+    case .copySounds:
+      return hasSoundSelection && copySelectedSounds()
+    case .pasteSounds:
+      return pasteSounds()
+    case .duplicateSounds:
+      return hasSoundSelection && duplicateSelectedSounds()
     }
     return true
   }

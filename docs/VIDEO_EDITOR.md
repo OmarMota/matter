@@ -203,6 +203,25 @@ playhead's claimed position before starting, so replay cannot loop end → rewin
 - Recordings made before the sidecar existed contain one mixed track and expose a single volume control; separated sources cannot be recovered from them.
 - Exports are re-normalized to one stereo AAC track after multitrack export (`RecordingAudioCompatibilityExporter`), so saved files stay broadly compatible.
 
+## Sound Tracks (video projects)
+
+A project's sound effects sit on **tracks** made from its content: each sound goes on its kind's family (`VideoEditorSoundTrack.defaultID(forKind:)` — clicks, keys, movement, alerts, errors, sounds), so a project without key presses has no Keys track. `VideoEditorSoundClip.track` overrides it (a drag or Move to Track); «+ Track» adds an empty one. Music keeps its own lane at the bottom.
+
+- **Headers** (`Components/VideoEditorLaneHeader.swift`, in a 132 pt gutter): name (click selects the track's sounds, double-click renames), M, S, the level as a hairline with the dB. Drag up/down for the level. Level, mute, solo and names live in `VideoEditorLaneMix.tracks`; a track with no level of its own follows `soundsLevel`, so older recipes keep theirs. A soloed track silences every other sound track, music included (`VideoEditorLaneMix.gain(ofTrack:)`); muted tracks do not duck the music.
+- **Selection:** click; `⌘`-click adds or removes one; `⇧`-click takes every sound on the same track between it and the last one clicked; a marquee from empty space; `⌘A`; `Esc`.
+- **Moving** (`VideoEditorSoundLaneView`): a drag carries the whole selection (`VideoEditorState.soundDragPreview`, drawn by every lane) and keeps its spacing; up or down moves it that many effect tracks. It snaps to the playhead, the cuts and the other sounds within 8 pt (a dashed guide), else to 1/60 s; `⌘` drags freely; `⌥` drops copies and leaves the originals (dashed ghosts while dragging). One undo step each.
+- **Duplicate / copy / paste:** `⌘D` puts the selection again right after itself; `⌘C` / `⌘V` paste at the playhead (or at the pointer from the right-click menu), keeping the spacing. Sounds that cannot land (a sound effect must sit on the recording) are left out.
+- **Selection colour:** orange (`EditorBrand.selection`) on every lane — pieces, spaces, zoom, speed, sounds; the playhead and the crop stay chalk; green (`EditorBrand.on`) is only a switch that is on (S). Shortcuts in the UI are drawn with `EditorKbd` (shadcn's Kbd look).
+
+## Recording on the timeline (voice and foley)
+
+One environment, `Components/VideoEditorRecordPanel.swift` (REC in the track gutter, or `R`): the armed track (R on a header — the Voice track, always present in a project, or any effect track for foley), the preset, the 3-2-1, whether the video plays its sound, the Record button with the input meter, and the **Audio Producer** for the take.
+
+- `VideoEditorState+Recording.swift`: the mic opens only for the take (like Sound Studio, so a Bluetooth headset is not left in call mode). A 2.4 s lead-in of silence (the room, for the noise reduction), then the video plays from the playhead and the take grows on the armed lane. `R` / `Space` stop and keep, `Esc` throws it away; the timeline's end stops it. The raw recording (lead-in included) is kept in `takes/raw/`; the cleaned take from the play instant on is `takes/<id>.wav`, a clip on its frame (`.source` anchor; `.output` over a space) with `VideoEditorSoundClip.take` (`VideoEditorTakeInfo`: raw path, offset, kind, preset, steps off, noise window, measured input loudness and room).
+- `Services/VideoEditorTakeProcessor.swift` (the Audio Producer chain, mono 48 kHz, pure Swift): high-pass → noise reduction (soft expander under the room + 6 dB) → gate → de-esser → voice EQ → compressor → loudness (BS.1770 integrated: Podcast/Natural -16 LUFS, Radio -14, ceiling -1.5 dBFS). Foley presets (Clean, Tight, Raw) skip de-esser and EQ and peak-normalise to -1 dBFS. All steps off is the take as recorded.
+- **Audio Producer** (right-click a take → Audio Producer…, or the panel with a take selected): input / room / output, preset, each step on/off, Original, Apply. Apply re-cleans the raw recording into a new file (so nothing cached plays the old one); one undo step.
+
+
 ## Export
 
 `Services/VideoEditorExporter.swift` routes `exportTrimmed(state:to:progress:)`:
@@ -258,6 +277,10 @@ playhead's claimed position before starting, so replay cannot loop end → rewin
 | Set trim end at playhead | `O` |
 | Timeline zoom in/out/fit | `⌘=` / `⌘-` / `⌘0` |
 | Cloud upload | `⌘U` |
+| Select every sound effect / none | `⌘A` / `Esc` |
+| Copy / paste (at the playhead) / duplicate sounds | `⌘C` / `⌘V` / `⌘D` |
+| Move the selected sounds one frame / ten (else: step the playhead) | `←` `→` / `⇧←` `⇧→` |
+| Record onto the armed track / stop and keep / throw the take away | `R` / `Space` or `R` / `Esc` |
 
 ## Bottom Bar (HEAD)
 
