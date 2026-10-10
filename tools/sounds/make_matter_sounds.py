@@ -14,6 +14,8 @@ pair, and none uses a bell or a reverb tail.
     error            two low buzzes
 
 Output: Matter/Resources/Sounds/Matter-<name>.wav (44.1 kHz, 16-bit mono).
+The sounds in RECORDED are recordings now (48 kHz stereo), kept as they are:
+this script no longer writes them unless they are named on the command line.
 Each one can be replaced by the user's own recording (Sound Studio)."""
 import math, random, struct, sys, wave, os
 
@@ -113,6 +115,11 @@ SOUNDS = {
 }
 
 
+# Recorded, not rendered: the shutter, and the microphone opening, closing
+# and being cancelled.
+RECORDED = {"capture", "dictation-start", "dictation-done", "dictation-cancel"}
+
+
 def render(name, length, fn, folder):
     frames = bytearray()
     total = int(RATE * length)
@@ -134,5 +141,8 @@ def render(name, length, fn, folder):
 
 
 folder = sys.argv[1] if len(sys.argv) > 1 else "Matter/Resources/Sounds"
+forced = set(sys.argv[2:])
 for name, (length, fn) in SOUNDS.items():
+    if name in RECORDED and name not in forced:
+        continue
     print(render(name, length, fn, folder))
