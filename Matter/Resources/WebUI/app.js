@@ -1595,23 +1595,26 @@ document.getElementById("detailNext").addEventListener("click", () => stepDetail
 
 // Text you can select on the picture itself: each recognised line becomes a
 // transparent line of real text, stretched over the place where it is drawn.
+//
+// Dragging on an empty part of the picture — or anywhere, after the area
+// button — draws an area: only that part is read, closer up, and only its
+// text can be selected. A click outside the area, or Esc, reads the whole
+// picture again.
+let pictureText = null;
+
 async function addTextLayer(media, img, id, key) {
-  const [found] = await Promise.all([
-    api.get(`/api/text-lines/${id}`).catch(() => null),
-    img.decode().catch(() => {}),
-  ]);
-  if (!found?.lines?.length || media.dataset.key !== key || !img.isConnected) return;
+  await img.decode().catch(() => {});
+  if (media.dataset.key !== key || !img.isConnected) return;
   const layer = document.createElement("div");
   layer.className = "text-layer";
-  const spans = found.lines.map(line => {
-    const span = document.createElement("span");
-    span.textContent = line.text;
-    span.style.left = `${line.x * 100}%`;
-    span.style.top = `${line.y * 100}%`;
-    layer.appendChild(span);
-    return [span, line];
-  });
+  const box = document.createElement("div");
+  box.className = "text-area";
+  box.hidden = true;
+  layer.appendChild(box);
   media.appendChild(layer);
+
+  let spans = [], area = null, request = 0;
+  const place = (el, r) => Object.assign(el.style, { left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` });
   // The layer covers exactly the picture, wherever the window puts it.
   const fit = () => {
     const width = img.offsetWidth, height = img.offsetHeight;
@@ -1624,14 +1627,116 @@ async function addTextLayer(media, img, id, key) {
       if (natural) span.style.transform = `scaleX(${(line.width * width) / natural})`;
     }
   };
-  fit();
+  const show = (lines) => {
+    spans.forEach(([span]) => span.remove());
+    spans = lines.map(line => {
+      const span = document.createElement("span");
+      span.textContent = line.text;
+      span.style.left = `${line.x * 100}%`;
+      span.style.top = `${line.y * 100}%`;
+      layer.appendChild(span);
+      return [span, line];
+    });
+    fit();
+  };
+  const read = async (next) => {
+    area = next;
+    box.hidden = !area;
+    if (area) place(box, area);
+    window.getSelection().removeAllRanges();
+    show([]);
+    const mine = ++request;
+    const query = area ? `?x=${area.x}&y=${area.y}&w=${area.w}&h=${area.h}` : "";
+    const found = await api.get(`/api/text-lines/${id}${query}`).catch(() => null);
+    if (mine === request && layer.isConnected) show(found?.lines || []);
+  };
+  const button = document.getElementById("detailArea");
+  const choose = (on) => { layer.classList.toggle("choosing", on); button.classList.toggle("active", on); };
+
+  layer.addEventListener("mousedown", (e) => {
+    if (e.button !== 0) return;
+    const choosing = layer.classList.contains("choosing");
+    if (e.target.closest("span") && !choosing) return; // on text: a text selection
+    e.preventDefault();
+    const r = layer.getBoundingClientRect();
+    const at = (ev) => ({ x: clamp01((ev.clientX - r.left) / r.width), y: clamp01((ev.clientY - r.top) / r.height) });
+    const from = at(e);
+    let drawn = null;
+    const move = (ev) => {
+      const to = at(ev);
+      drawn = { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), w: Math.abs(to.x - from.x), h: Math.abs(to.y - from.y) };
+      box.hidden = false;
+      place(box, drawn);
+    };
+    const up = () => {
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseup", up);
+      choose(false);
+      // Too small to be an area: a click, which goes back to the whole picture.
+      const real = drawn && drawn.w * r.width > 8 && drawn.h * r.height > 8;
+      if (real) read(drawn);
+      else if (area) read(null);
+      else { box.hidden = true; window.getSelection().removeAllRanges(); }
+    };
+    document.addEventListener("mousemove", move);
+    document.addEventListener("mouseup", up);
+  });
+
   new ResizeObserver(fit).observe(media);
+  choose(false);
+  pictureText = {
+    layer,
+    hasArea: () => !!area,
+    isChoosing: () => layer.classList.contains("choosing"),
+    choose,
+    clear: () => { choose(false); if (area) read(null); },
+    selectAll: () => {
+      if (!spans.length) return;
+      const range = document.createRange();
+      range.setStartBefore(spans[0][0]);
+      range.setEndAfter(spans[spans.length - 1][0]);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    },
+  };
+  read(null);
+}
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const livePictureText = () => (pictureText?.layer.isConnected && !overlay.hidden ? pictureText : null);
+
+document.getElementById("detailArea").addEventListener("click", (e) => {
+  e.currentTarget.blur();
+  const text = livePictureText();
+  if (text) text.choose(!text.isChoosing());
+});
+
+// Esc leaves the area before it closes the picture; ⌘A selects the text shown.
+document.addEventListener("keydown", (e) => {
+  const text = livePictureText();
+  if (!text || isTypingTarget(e.target)) return;
+  if (e.key === "Escape" && (text.hasArea() || text.isChoosing())) {
+    e.stopPropagation();
+    text.clear();
+  } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
+    e.preventDefault();
+    e.stopPropagation();
+    text.selectAll();
+  }
+}, true);
+
+// The selection, when it is text of the picture.
+function pictureSelection() {
+  const selection = window.getSelection();
+  const node = selection.anchorNode;
+  const element = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
+  return !selection.isCollapsed && element?.closest(".text-layer") ? selection : null;
 }
 
 // Copying from the picture: one line of the picture per line of text.
 document.addEventListener("copy", (e) => {
-  const selection = window.getSelection();
-  if (selection.isCollapsed || !selection.anchorNode?.parentElement?.closest(".text-layer")) return;
+  const selection = pictureSelection();
+  if (!selection) return;
   const parts = [...selection.getRangeAt(0).cloneContents().querySelectorAll("span")].map(s => s.textContent).filter(Boolean);
   e.clipboardData.setData("text/plain", parts.length ? parts.join("\n") : selection.toString());
   e.preventDefault();
@@ -1640,8 +1745,8 @@ document.addEventListener("copy", (e) => {
 // ⌘C on text selected in the picture, also where the web view gets no Copy from the menu.
 document.addEventListener("keydown", (e) => {
   if (!(e.metaKey && e.key.toLowerCase() === "c")) return;
-  const selection = window.getSelection();
-  if (selection.isCollapsed || !selection.anchorNode?.parentElement?.closest(".text-layer")) return;
+  const selection = pictureSelection();
+  if (!selection) return;
   document.execCommand("copy");
 });
 
@@ -1663,6 +1768,7 @@ function renderDetail() {
   if (media.dataset.key !== mediaKey) {
     media.dataset.key = mediaKey;
     media.innerHTML = "";
+    document.getElementById("detailArea").hidden = d.kind === "video" || d.kind === "document";
     if (d.kind === "video") {
       const video = document.createElement("video");
       video.src = `/media/original/${d.id}?v=${d.version}`;

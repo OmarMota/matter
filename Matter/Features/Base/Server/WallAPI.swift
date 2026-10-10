@@ -248,7 +248,13 @@ final class WallAPI {
       if request.method == "POST" { return updateDetail(id: id, body: request.body) }
     }
     if let id = request.pathComponent(after: "/api/text-lines/"), request.method == "GET" {
-      return await textLines(id: id)
+      let q = request.query
+      var area: CGRect?
+      if let x = q["x"].flatMap(Double.init), let y = q["y"].flatMap(Double.init),
+         let w = q["w"].flatMap(Double.init), let h = q["h"].flatMap(Double.init) {
+        area = CGRect(x: x, y: y, width: w, height: h)
+      }
+      return await textLines(id: id, area: area)
     }
     if let id = request.pathComponent(after: "/api/favorite/"), request.method == "POST" {
       return setFlag(id: id, body: request.body) { try store.setFavorite(id: $0, $1) }
@@ -427,11 +433,12 @@ final class WallAPI {
     return .json(DetailDTO(detail, collectionIDs: store.collectionIDs(forAsset: id)))
   }
 
-  /// The text of an image with the place of each line, for selecting it in the detail view.
-  private func textLines(id: String) async -> HTTPResponse {
+  /// The text of an image — or of one area of it — with the place of each
+  /// line, for selecting it in the detail view.
+  private func textLines(id: String, area: CGRect?) async -> HTTPResponse {
     guard let location = store.location, let detail = try? store.assetDetail(id: id) else { return .notFound() }
     let url = location.url(forRelativePath: detail.asset.storedRelativePath)
-    let lines = await Task.detached(priority: .userInitiated) { (try? ImageTextLines.recognize(in: url)) ?? [] }.value
+    let lines = await Task.detached(priority: .userInitiated) { (try? ImageTextLines.recognize(in: url, area: area)) ?? [] }.value
     return .json(["lines": lines])
   }
 

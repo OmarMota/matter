@@ -22,15 +22,36 @@ enum ImageTextLines {
     var height: Double
   }
 
-  static func recognize(in url: URL) throws -> [Line] {
+  /// `area`: read only this part of the image (fractions, origin top left).
+  /// Vision then looks at that part alone, so small text in it reads better
+  /// and nothing outside it comes back.
+  static func recognize(in url: URL, area: CGRect? = nil) throws -> [Line] {
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
     request.usesLanguageCorrection = true
     request.automaticallyDetectsLanguage = true
+    let region = area.map(visionRegion) ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+    guard region.width > 0, region.height > 0 else { return [] }
+    request.regionOfInterest = region
     try VNImageRequestHandler(url: url).perform([request])
     return lines(from: (request.results ?? []).compactMap { observation in
-      observation.topCandidates(1).first.map { ($0.string, observation.boundingBox) }
+      observation.topCandidates(1).first.map { ($0.string, inImage(observation.boundingBox, of: region)) }
     })
+  }
+
+  /// A top-left area as Vision wants it: inside the image, origin bottom left.
+  static func visionRegion(_ area: CGRect) -> CGRect {
+    let clipped = area.standardized.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+    guard !clipped.isNull else { return .zero }
+    return CGRect(x: clipped.minX, y: 1 - clipped.maxY, width: clipped.width, height: clipped.height)
+  }
+
+  /// Vision measures a box against the region it read; this is the same box against the whole image.
+  static func inImage(_ box: CGRect, of region: CGRect) -> CGRect {
+    CGRect(
+      x: region.minX + box.minX * region.width, y: region.minY + box.minY * region.height,
+      width: box.width * region.width, height: box.height * region.height
+    )
   }
 
   /// Vision measures from the bottom left and returns lines in no useful
