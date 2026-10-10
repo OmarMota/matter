@@ -942,6 +942,7 @@ private struct TranscriptCard: View {
             .padding(.horizontal, 16)
             .frame(height: 30)
             .overlay(Rectangle().strokeBorder(Voice.ink(0.2), lineWidth: 1))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         Button { onPaste(text) } label: {
