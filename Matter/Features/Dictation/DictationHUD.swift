@@ -90,6 +90,8 @@ final class DictationHUDModel: ObservableObject {
   @Published var dragging = false
   @Published var meetingStartedAt = Date()
   @Published var edge: DictationDock.Edge = .left
+  /// Paste on the no-field card found no field: the card says so.
+  @Published var pasteRefused = false
   var onStop: () -> Void = {}
   var onAcceptMeeting: () -> Void = {}
   var onDismissMeeting: () -> Void = {}
@@ -181,6 +183,7 @@ final class DictationHUDController {
       model.level = 0
       model.levels = Array(repeating: 0, count: DictationHUDModel.waveformLength)
     }
+    model.pasteRefused = false
     model.phase = phase
     present()
 
@@ -701,7 +704,7 @@ struct DictationHUDView: View {
     case .meetingSuggestion:
       suggestionLabel(title)
     case .transcript(let text):
-      TranscriptCard(text: text, onClose: model.onClose, onPaste: model.onPasteTranscript)
+      TranscriptCard(text: text, refused: model.pasteRefused, onClose: model.onClose, onPaste: model.onPasteTranscript)
     case .message:
       Text(title).font(Voice.sans(12.5)).fixedSize().labelBox()
     default:
@@ -900,6 +903,8 @@ private struct ElapsedTime: View {
 /// field you clicked keeps it.
 private struct TranscriptCard: View {
   let text: String
+  /// Paste found no field: the hint is spelled out.
+  let refused: Bool
   let onClose: () -> Void
   let onPaste: (String) -> Void
   @State private var copied = false
@@ -907,9 +912,9 @@ private struct TranscriptCard: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       HStack(spacing: 10) {
-        Text("Click into a text field, then Paste")
-          .font(Voice.sans(12, weight: .regular))
-          .foregroundStyle(Voice.ink(0.5))
+        Text(refused ? "No text field in focus: click into one, then Paste" : "Click into a text field, then Paste")
+          .font(Voice.sans(12, weight: refused ? .medium : .regular))
+          .foregroundStyle(Voice.ink(refused ? 1 : 0.5))
         Spacer()
         Button(action: onClose) {
           Image(systemName: "xmark").font(.system(size: 9, weight: .bold))

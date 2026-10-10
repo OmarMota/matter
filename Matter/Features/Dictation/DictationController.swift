@@ -102,7 +102,8 @@ final class DictationController {
         if await DictationInserter.pasteNow(text) {
           self?.hud.show(.done(inserted: true), autoHideAfter: 1.2)
         } else {
-          self?.hud.show(.message("Click into a text field first"), autoHideAfter: 1.6)
+          // Still nowhere to paste: the card stays, and says what to do.
+          self?.hud.model.pasteRefused = true
         }
       }
     }

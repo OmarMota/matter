@@ -24,11 +24,24 @@ enum DictationInserter {
     var appName: String?
   }
 
+  /// The copy a pasted dictation still has to put back, and the clipboard
+  /// count of that dictation.
+  private static var awaitingRestore: (previous: PasteboardSnapshot, ours: Int)?
+
   /// `startedIn`: the app that was in front when dictation began; if
-  /// another one is in front now, nothing is pasted.
+  /// another one is in front now, nothing is pasted. Returns as soon as the
+  /// paste is sent, so the widget and the sound answer with it; the
+  /// clipboard gets its copy back a moment later, on its own.
   static func deliver(_ text: String, startedIn: pid_t? = nil) async -> Result {
     let pasteboard = NSPasteboard.general
-    let previous = PasteboardSnapshot(pasteboard)
+    // A dictation right after another: the copy to put back is still the
+    // one from before the first.
+    let previous: PasteboardSnapshot
+    if let pending = awaitingRestore, pasteboard.changeCount == pending.ours {
+      previous = pending.previous
+    } else {
+      previous = PasteboardSnapshot(pasteboard)
+    }
     pasteboard.clearContents()
     pasteboard.setString(text, forType: .string)
     let ours = pasteboard.changeCount
@@ -40,28 +53,32 @@ enum DictationInserter {
     let before = fingerprint(of: element)
     postPaste()
 
-    // The app reads the clipboard when it handles ⌘V. If the field visibly
-    // changes, it has; otherwise wait long enough that it surely has.
-    var confirmed = false
-    if before != nil {
-      for _ in 0..<6 where !confirmed {
-        try? await Task.sleep(for: .milliseconds(80))
-        if let after = fingerprint(of: element), after != before { confirmed = true }
+    awaitingRestore = (previous, ours)
+    Task {
+      // The app reads the clipboard when it handles ⌘V. If the field visibly
+      // changes, it has; otherwise wait long enough that it surely has.
+      var confirmed = false
+      if before != nil {
+        for _ in 0..<6 where !confirmed {
+          try? await Task.sleep(for: .milliseconds(80))
+          if let after = fingerprint(of: element), after != before { confirmed = true }
+        }
       }
+      try? await Task.sleep(for: .milliseconds(confirmed ? 250 : 900))
+      // Put back what was there, unless you copied something new meanwhile.
+      if pasteboard.changeCount == ours { previous.restore(to: pasteboard) }
+      if awaitingRestore?.ours == ours { awaitingRestore = nil }
     }
-    try? await Task.sleep(for: .milliseconds(confirmed ? 250 : 900))
-    // Put back what was there, unless you copied something new meanwhile.
-    if pasteboard.changeCount == ours { previous.restore(to: pasteboard) }
     return Result(inserted: true, appName: appName)
   }
 
   /// Paste on request (the card's Paste button): into the field focused
-  /// now, whatever the app. In Matter itself only into a real text field,
-  /// since a stray ⌘V there imports into the Base.
+  /// now, whatever the app. Without a field nothing is sent: a ⌘V nobody
+  /// takes only makes the app in front beep (and in Matter itself it would
+  /// import into the Base).
   @discardableResult
   static func pasteNow(_ text: String) async -> Bool {
-    let isMatter = NSWorkspace.shared.frontmostApplication?.processIdentifier == ProcessInfo.processInfo.processIdentifier
-    if isMatter, await focusedTextElement() == nil { return false }
+    guard await focusedTextElement() != nil else { return false }
     let pasteboard = NSPasteboard.general
     pasteboard.clearContents()
     pasteboard.setString(text, forType: .string)
