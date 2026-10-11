@@ -847,6 +847,16 @@ input::selection, textarea::selection { background: var(--accent-bg); }
 .voice-coach-strengths { display: flex; flex-direction: column; gap: 4px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; color: var(--text-secondary); }
 .voice-fact-value small { font-size: 12px; font-weight: 400; color: var(--text-tertiary); letter-spacing: 0; }
 .voice-fact-note { font-size: 12px; color: var(--text-tertiary); }
+.voice-days { padding: 20px 22px; }
+.day-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+@media (max-width: 860px) { .day-rows { grid-template-columns: 1fr; } }
+.day-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; align-items: end; padding: 14px 0; border-top: 1px solid var(--border); }
+.day-row-text { display: flex; flex-direction: column; gap: 5px; }
+.day-bars { display: grid; grid-template-columns: repeat(14, 1fr); gap: 3px; height: 56px; align-items: end; }
+.day-bar { background: var(--text-tertiary); min-height: 3px; }
+.day-bar:hover { background: var(--text-strong); }
+.day-bar--latest, .day-bar--latest:hover { background: var(--accent); }
+.day-bar--empty { height: 3px; background: var(--bg-hover); }
 .voice-stat { gap: 6px; }
 .voice-big { font-size: 34px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.05; }
 .voice-rule { border: none; border-top: 1px solid var(--border); margin: 10px 0 4px; width: 100%; }

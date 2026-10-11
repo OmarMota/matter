@@ -221,6 +221,16 @@ struct DictationStatusDTO: Encodable {
     var name: String
   }
 
+  struct Day: Encodable {
+    var day: String
+    var words: Int
+    var wordsPerMinute: Double
+    var fillersPer100: Double
+    var sentenceWords: Double
+    var repeats: Int
+    var variety: Double
+  }
+
   struct Profile: Encodable {
     var name: String
     var summary: String
@@ -249,6 +259,8 @@ struct DictationStatusDTO: Encodable {
   var profile: Profile?
   /// Measured on the raw dictations and your meeting turns, live.
   var speaking: SpeakingMetrics
+  /// The same numbers day by day, oldest first, with the pace.
+  var speakingDays: [Day]
   var profileGenerating: Bool
   var profileError: String?
   var wordsUntilProfileUpdate: Int
@@ -307,6 +319,11 @@ struct DictationStatusDTO: Encodable {
     speaking = SpeakingMetrics.measure(
       controller.history.entries.prefix(300).map(\.raw) + DictationVoiceProfileStore.meetingTurns()
     )
+    speakingDays = controller.speakingDays.refresh(history: controller.history).suffix(90).map {
+      Day(day: $0.day, words: $0.metrics.words, wordsPerMinute: $0.wordsPerMinute,
+          fillersPer100: $0.metrics.fillersPer100, sentenceWords: $0.metrics.sentenceWords,
+          repeats: $0.metrics.repeats, variety: $0.metrics.variety)
+    }
     profileGenerating = voice.isGenerating
     profileError = voice.lastError
     wordsUntilProfileUpdate = voice.wordsUntilNextUpdate(totalWords: totalWords)

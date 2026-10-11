@@ -35,6 +35,7 @@ final class DictationController {
   private(set) var modelState: ModelState = .notInstalled
   let history = DictationHistoryStore()
   let voiceProfile = DictationVoiceProfileStore()
+  let speakingDays = DictationSpeakingDaysStore()
 
   private let recorder = DictationAudioRecorder()
   private let transcriber = DictationTranscriber()
@@ -377,6 +378,7 @@ final class DictationController {
         hud.show(.transcript(text), autoHideAfter: 20)
       }
       voiceProfile.refreshIfDue(history: history)
+      speakingDays.refresh(history: history)
     }
   }
 }

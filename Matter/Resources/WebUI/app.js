@@ -813,6 +813,51 @@ function voiceSpeakingHTML(m) {
     </div>`;
 }
 
+// Day by day: the last 14 days of each number as bars, the latest day against the days before it.
+function voiceDaysHTML(days) {
+  if (!days?.length) return "";
+  const byDay = new Map(days.map(x => [x.day, x]));
+  const iso = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const span = Array.from({ length: 14 }, (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - 13 + i));
+  const latest = days[days.length - 1];
+  const before = days.slice(0, -1).slice(-7);
+  const latestDate = new Date(`${latest.day}T00:00`);
+  const when = latest.day === iso(today) ? "Today" : latestDate.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  const row = (label, unit, value, digits) => {
+    const shown = (x) => value(x).toFixed(digits);
+    const usable = (x) => x && value(x) > 0;
+    const max = Math.max(...span.map(date => usable(byDay.get(iso(date))) ? value(byDay.get(iso(date))) : 0), 0.0001);
+    const bars = span.map(date => {
+      const x = byDay.get(iso(date));
+      const name = date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+      if (!usable(x)) return `<span class="day-bar day-bar--empty" title="${name} · nothing measured"></span>`;
+      return `<span class="day-bar${x.day === latest.day ? " day-bar--latest" : ""}" style="height:${Math.max(6, Math.round(value(x) / max * 100))}%" title="${name} · ${shown(x)} ${unit} · ${x.words.toLocaleString()} words"></span>`;
+    }).join("");
+    const past = before.filter(usable);
+    let change = "First day measured";
+    if (!usable(latest)) change = "Not measured";
+    else if (past.length) {
+      const average = past.reduce((sum, x) => sum + value(x), 0) / past.length;
+      const diff = value(latest) - average;
+      change = Math.abs(diff) < Math.pow(10, -digits) / 2 ? `Same as the ${past.length === 1 ? "day" : `${past.length} days`} before`
+        : `${diff > 0 ? "+" : "−"}${Math.abs(diff).toFixed(digits)} vs. the ${past.length === 1 ? "day" : `${past.length} days`} before`;
+    }
+    return `<div class="day-row"><div class="day-row-text"><div class="eyebrow">${label}</div>
+        <div class="voice-fact-value">${usable(latest) ? shown(latest) : "—"}<small> ${unit}</small></div>
+        <div class="voice-fact-note">${change}</div></div>
+      <div class="day-bars">${bars}</div></div>`;
+  };
+  return `<div class="dict-card voice-days"><div class="voice-card-head"><div class="voice-title">Day by day</div>
+      <span class="eyebrow">${when} · ${latest.words.toLocaleString()} words · last 14 days</span></div>
+      <div class="day-rows">
+        ${row("Pace", "words / min", x => x.wordsPerMinute, 0)}
+        ${row("Filler words", "/ 100 words", x => x.fillersPer100, 1)}
+        ${row("Average sentence", "words", x => x.sentenceWords, 0)}
+        ${row("Distinct words", "/ 100 words", x => x.variety, 0)}
+      </div></div>`;
+}
+
 function voiceProfileHTML(d, stats) {
   const p = d.profile;
   const total = d.totalWords || 0;
@@ -828,11 +873,12 @@ function voiceProfileHTML(d, stats) {
 
   if (!p) {
     return head + `<div class="dict-card voice-hero"><div class="eyebrow">Voice profile</div><div class="voice-hero-name">Not written yet</div>
-      <div class="voice-hero-text">After about 150 dictated words, the local model reads your dictations and describes how you talk: what you use your voice for, the phrase you repeat, when you're at your best. It refreshes every 2,000 words.</div></div>`;
+      <div class="voice-hero-text">After about 150 dictated words, the local model reads your dictations and describes how you talk: what you use your voice for, the phrase you repeat, when you're at your best. It refreshes every 2,000 words.</div></div>` + voiceDaysHTML(d.speakingDays);
   }
   return head + `<div class="dict-card voice-hero"><div class="voice-hero-name">${escapeHTML(p.name)}</div><div class="eyebrow">Voice profile</div>
       <div class="voice-hero-text">${escapeHTML(p.summary)}</div></div>
     <div class="voice-grid voice-grid--coach">${voiceCoachHTML(p.coach, d)}${voiceSpeakingHTML(d.speaking)}</div>
+    ${voiceDaysHTML(d.speakingDays)}
     <div class="voice-grid voice-grid--2">
       <div class="voice-stack">
         <div class="dict-card voice-fact"><div class="voice-fact-value">${p.catchphrase ? `“${escapeHTML(p.catchphrase.replace(/^["“]|["”]$/g, ""))}”` : "—"}</div><div class="eyebrow">Catchphrase</div></div>
