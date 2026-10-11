@@ -105,19 +105,24 @@ final class QuickAccessPanelController {
     startFollowingPointer()
   }
 
-  /// Two cheap checks a second while the panel is visible: if the pointer
+  /// Ten cheap checks a second while the panel is visible: if the pointer
   /// is on another display, the panel slides in there. Never while a mouse
   /// button is down, so dragging a capture out to an app on the other
-  /// screen doesn't pull the panel along.
+  /// screen doesn't pull the panel along. An entrance still in flight
+  /// doesn't hold it back (the move supersedes it), and the timer runs in
+  /// the common modes so a menu or a scroll being tracked doesn't stall it.
   private func startFollowingPointer() {
     followTimer?.invalidate()
-    followTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] timer in
+    let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] timer in
       MainActor.assumeIsolated {
         guard let self, self.panel != nil else { timer.invalidate(); return }
-        guard !self.isAnimating, NSEvent.pressedMouseButtons == 0 else { return }
+        guard !self.isDismissing, NSEvent.pressedMouseButtons == 0 else { return }
         self.moveToActiveScreenIfNeeded()
       }
     }
+    timer.tolerance = 0.02
+    RunLoop.main.add(timer, forMode: .common)
+    followTimer = timer
   }
 
   /// Re-anchor a visible panel to the display the user is capturing on.
