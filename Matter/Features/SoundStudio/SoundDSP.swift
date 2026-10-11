@@ -4,17 +4,23 @@
 //
 //  Turns a vocal imitation into clean sounds. A take is trimmed, analysed
 //  every 5 ms (loudness envelope, pitch by YIN, brightness as spectral
-//  centroid, how noisy it is) and re-synthesised from that analysis:
+//  centroid, how noisy it is), cut into its notes — each syllable, tap or
+//  whistled note, with its own pitch, loudness, length and brightness — and
+//  re-synthesised from that:
 //
 //    Clean    your voice, filtered, gated, compressed
 //    Tone     a clean oscillator that follows your pitch and loudness
-//    Pluck    a struck note at your median pitch, with your attack
 //    Blend    Tone and filtered noise, mixed by how voiced the take was
-//    Chime    a bell at your pitch: inharmonic partials, long decay
+//
+//  and the instruments, which play the take's notes, one strike each, in
+//  their own register (the melody is kept, moved by whole octaves):
+//
+//    Pluck    a struck string, with each note's attack
+//    Chime    a bell: inharmonic partials, long decay
 //    Marimba  a wooden bar: few partials, short and round
-//    Glass    two close sines an octave up, beating into a shimmer
+//    Glass    two close sines, beating into a shimmer
 //    Blip     a short square-ish note, a little drop at the end
-//    Pop      a bubble: a fast fall in pitch
+//    Pop      a bubble: a quick fall in pitch, or a rise where yours rose
 //    Click    a tight burst, no pitch
 //
 //  Then a mix: pitch, length, brightness, body, space, punch, level.
@@ -38,8 +44,20 @@ nonisolated enum SoundDSP {
 
     var summary: String {
       let pitch = medianPitch > 0 ? "\(Int(medianPitch)) Hz" : "unpitched"
-      return String(format: "%.2f s · %@ · %d%% voiced", duration, pitch, Int(voicedShare * 100))
+      let count = SoundDSP.notes(self).count
+      return String(format: "%.2f s · %@ · %d%% voiced · %d %@", duration, pitch, Int(voicedShare * 100), count, count == 1 ? "note" : "notes")
     }
+  }
+
+  /// One sound inside a take: a syllable, a tap, a whistled note.
+  struct Note: Sendable, Equatable {
+    var start: Double      // seconds from the start of the take
+    var length: Double     // how long it stayed above a third of its peak
+    var attack: Double     // seconds from its start to its peak
+    var pitch: Float       // Hz, 0 when it had no pitch
+    var glide: Float       // where its pitch ended over where it began
+    var level: Float       // its peak, 0…1 of the take's
+    var brightness: Float  // spectral centroid, Hz
   }
 
   enum Variant: String, CaseIterable, Identifiable, Sendable {
@@ -50,14 +68,14 @@ nonisolated enum SoundDSP {
       switch self {
       case .clean: "Your voice, cleaned and tightened"
       case .tone: "A pure tone that follows your pitch"
-      case .pluck: "One struck note, your attack"
+      case .pluck: "Your notes plucked, with your attack"
       case .blend: "Tone and breath, as voiced as you were"
-      case .chime: "A bell at your pitch, long and bright"
-      case .marimba: "A wooden bar, short and round"
-      case .glass: "Two glass tones that shimmer"
-      case .blip: "A short digital blip"
-      case .pop: "A bubble: a quick fall in pitch"
-      case .click: "A tight click, no pitch"
+      case .chime: "Your notes on a bell, long and bright"
+      case .marimba: "Your notes on a wooden bar, short and round"
+      case .glass: "Your notes on glass, shimmering"
+      case .blip: "A digital blip for each note"
+      case .pop: "A bubble for each note"
+      case .click: "A tight click for each note, no pitch"
       }
     }
     /// What Generate can roll: everything but your own voice.
@@ -147,12 +165,15 @@ nonisolated enum SoundDSP {
     let normalized = env.map { $0 / max(peak, 1e-6) }
     var pitch = [Float](repeating: 0, count: env.count)
     var centroid = [Float](repeating: 0, count: env.count)
-    let window = 1024
+    // A short window follows a pitch that moves; where it finds none, a long
+    // one (two periods of a 70 Hz speaking voice) is tried.
+    let window = 1024, longWindow = 2048
     for i in 0..<env.count where normalized[i] > 0.05 {
       let start = i * hop
       guard start + window <= x.count else { break }
       let frame = Array(x[start..<start + window])
       pitch[i] = yin(frame)
+      if pitch[i] == 0, start + longWindow <= x.count { pitch[i] = yin(Array(x[start..<start + longWindow])) }
       centroid[i] = spectralCentroid(frame)
     }
     // Fill unvoiced gaps inside the sound with the nearest pitch, for the oscillator.
@@ -269,19 +290,33 @@ nonisolated enum SoundDSP {
     case .tone:
       return tone(a, stretch: stretch, pitchFactor: pitchFactor, mix: mix)
     case .pluck:
-      return pluck(a, stretch: stretch, pitchFactor: pitchFactor, mix: mix)
+      return play(a, stretch: stretch, pitchFactor: pitchFactor, register: 220) { n, f in
+        pluck(frequency: f, attack: max(0.001, min(0.03, n.attack * 0.5)), decay: max(0.03, n.length * 0.6) * stretch, timbre: mix.timbre)
+      }
     case .chime:
-      return struck(a, stretch: stretch, pitchFactor: pitchFactor, partials: [(1, 1), (2.76, 0.5), (5.40, 0.25), (8.93, 0.12)], decay: 0.7, attack: 0.002)
+      return play(a, stretch: stretch, pitchFactor: pitchFactor, register: 520) { n, f in
+        struck(frequency: f, partials: [(1, 1), (2.76, 0.5), (5.40, 0.25), (8.93, 0.12)], decay: 0.7 * held(n) * stretch, attack: 0.002, tilt: tilt(n))
+      }
     case .marimba:
-      return struck(a, stretch: stretch, pitchFactor: pitchFactor, partials: [(1, 1), (3.93, 0.35), (9.2, 0.1)], decay: 0.22, attack: 0.003)
+      return play(a, stretch: stretch, pitchFactor: pitchFactor, register: 300) { n, f in
+        struck(frequency: f, partials: [(1, 1), (3.93, 0.35), (9.2, 0.1)], decay: 0.22 * held(n) * stretch, attack: 0.003, tilt: tilt(n))
+      }
     case .glass:
-      return glass(a, stretch: stretch, pitchFactor: pitchFactor)
+      return play(a, stretch: stretch, pitchFactor: pitchFactor, register: 800) { n, f in
+        glass(frequency: f, decay: 0.5 * held(n) * stretch)
+      }
     case .blip:
-      return blip(a, stretch: stretch, pitchFactor: pitchFactor, mix: mix)
+      return play(a, stretch: stretch, pitchFactor: pitchFactor, register: 600) { n, f in
+        blip(frequency: f, length: 0.07 * held(n) * stretch, timbre: mix.timbre)
+      }
     case .pop:
-      return pop(a, stretch: stretch, pitchFactor: pitchFactor)
+      return play(a, stretch: stretch, pitchFactor: pitchFactor, register: 300) { n, f in
+        pop(frequency: f, length: 0.09 * held(n) * stretch, rising: n.glide > 1.06)
+      }
     case .click:
-      return click(a, stretch: stretch)
+      return play(a, stretch: stretch, pitchFactor: 1, register: 0) { n, _ in
+        click(length: 0.018 * stretch, centre: Double(max(1500, min(6000, n.brightness))))
+      }
     case .blend:
       let t = tone(a, stretch: stretch, pitchFactor: pitchFactor, mix: mix)
       let n = air(a, stretch: stretch)
@@ -343,20 +378,107 @@ nonisolated enum SoundDSP {
     return out
   }
 
-  static func pluck(_ a: Analysis, stretch: Double, pitchFactor: Float, mix: Mix) -> [Float] {
-    let f = Double((a.medianPitch > 0 ? a.medianPitch : 660) * pitchFactor)
-    // Decay: how long the take stayed above a third of its peak.
-    let held = Double(a.envelope.filter { $0 > 0.33 }.count * hop) / rate
-    let decay = max(0.03, held * 0.6) * stretch
-    let peakAt = Double((a.envelope.firstIndex(of: a.envelope.max() ?? 1) ?? 0) * hop) / rate
-    let attack = max(0.001, min(0.03, peakAt * 0.5))
+  // MARK: - Notes
+
+  /// The take cut into its notes: a new one wherever the loudness climbs
+  /// again after falling to about half. Speech gives one per syllable, a tap
+  /// or a single "pop" just one.
+  static func notes(_ a: Analysis) -> [Note] {
+    let env = a.envelope
+    guard !env.isEmpty else { return [] }
+    let minGap = Int(0.07 * rate) / hop
+    var onsets: [Int] = []
+    var armed = true, valley: Float = 0, valleyAt = 0, peak: Float = 0
+    for (i, e) in env.enumerated() {
+      if armed {
+        if e < valley { valley = e; valleyAt = i }
+        if e > 0.1, e > valley + 0.12, onsets.last.map({ valleyAt - $0 >= minGap }) ?? true {
+          onsets.append(valleyAt)
+          armed = false; peak = e
+        }
+      } else if e > peak {
+        peak = e
+      } else if e < peak * 0.55 {
+        armed = true; valley = e; valleyAt = i
+      }
+    }
+    if onsets.isEmpty { onsets = [0] }
+
+    var found: [Note] = []
+    for (k, start) in onsets.enumerated() {
+      let end = k + 1 < onsets.count ? onsets[k + 1] : env.count
+      guard end > start else { continue }
+      let segment = env[start..<end]
+      let peak = segment.max() ?? 0
+      let peakAt = segment.firstIndex(of: peak) ?? start
+      var voiced: [Float] = [], weight: Float = 0, bright: Float = 0, heldHops = 0
+      for i in start..<end {
+        if env[i] > peak / 3 { heldHops += 1 }
+        if env[i] > peak * 0.3, i < a.pitch.count, a.pitch[i] > 0 { voiced.append(a.pitch[i]) }
+        if i < a.centroid.count { bright += a.centroid[i] * env[i]; weight += env[i] }
+      }
+      var glide: Float = 1
+      if voiced.count >= 6 {
+        let third = voiced.count / 3
+        let head = voiced.prefix(third).reduce(0, +) / Float(third), tail = voiced.suffix(third).reduce(0, +) / Float(third)
+        glide = tail / head
+      }
+      found.append(Note(
+        start: Double(start * hop) / rate, length: Double(heldHops * hop) / rate, attack: Double((peakAt - start) * hop) / rate,
+        pitch: voiced.isEmpty ? 0 : voiced.sorted()[voiced.count / 2], glide: glide, level: peak,
+        brightness: weight > 0 ? bright / weight : 2500))
+    }
+    // Leave out what was barely there, and keep it to a phrase: the loudest eight.
+    let loudest = found.map(\.level).max() ?? 1
+    var kept = found.filter { $0.level >= loudest * 0.15 }
+    if kept.count > 8 {
+      let floor = kept.map(\.level).sorted(by: >)[7]
+      kept = Array(kept.filter { $0.level >= floor }.prefix(8))
+    }
+    return kept
+  }
+
+  /// The instruments: each note of the take struck once, at its own time,
+  /// pitch and loudness. `register` is the bottom of the octave the take's
+  /// median pitch is moved into (0 for sounds without a pitch); every note
+  /// moves by the same octaves, so the melody you made is the one you hear.
+  private static func play(_ a: Analysis, stretch: Double, pitchFactor: Float, register: Float, voice: (Note, Double) -> [Float]) -> [Float] {
+    let base = a.medianPitch > 0 ? a.medianPitch : 660
+    var octaves: Float = 1
+    if register > 0 {
+      while base * octaves < register { octaves *= 2 }
+      while base * octaves >= register * 2 { octaves /= 2 }
+    }
+    var out: [Float] = []
+    for note in notes(a) {
+      // A note read an octave off (YIN's usual slip) is pulled back beside the others.
+      var pitch = note.pitch > 0 ? note.pitch : base
+      while pitch > base * 1.9 { pitch /= 2 }
+      while pitch < base / 1.9 { pitch *= 2 }
+      let samples = voice(note, Double(pitch * octaves * pitchFactor))
+      let offset = Int(note.start * stretch * rate)
+      let gain = 0.35 + 0.65 * note.level
+      if out.count < offset + samples.count { out += [Float](repeating: 0, count: offset + samples.count - out.count) }
+      for (i, s) in samples.enumerated() { out[offset + i] += s * gain }
+    }
+    return out
+  }
+
+  /// How long a note rings, against a plain 200 ms syllable: held notes ring
+  /// longer, clipped ones shorter.
+  private static func held(_ n: Note) -> Double { max(0.6, min(1.4, n.length / 0.2)) }
+
+  /// How much the upper partials get: more for a bright, hissy note.
+  private static func tilt(_ n: Note) -> Double { Double(max(0.6, min(1.5, n.brightness / 2000))) }
+
+  static func pluck(frequency f: Double, attack: Double, decay: Double, timbre: Double) -> [Float] {
     let count = Int((attack + decay * 5) * rate)
     var out = [Float](repeating: 0, count: count)
     var noiseState: Float = 0
     for i in 0..<count {
       let t = Double(i) / rate
       let env = min(1, t / attack) * exp(-max(0, t - attack) / decay)
-      let body = Double(harmonics(2 * .pi * f * t, timbre: mix.timbre * exp(-t / (decay * 0.5))))
+      let body = Double(harmonics(2 * .pi * f * t, timbre: timbre * exp(-t / (decay * 0.5))))
       // A 3 ms click on the strike.
       let n = Float.random(in: -1...1)
       noiseState += (n - noiseState) * 0.5
@@ -366,32 +488,26 @@ nonisolated enum SoundDSP {
     return out
   }
 
-  /// The pitch the struck presets play: your median, or 660 Hz unpitched.
-  private static func note(_ a: Analysis, _ pitchFactor: Float) -> Double {
-    Double((a.medianPitch > 0 ? a.medianPitch : 660) * pitchFactor)
-  }
-
   /// A struck body: each partial (ratio, amplitude) rings and dies, the
   /// higher ones faster. Chime and Marimba differ only in their partials.
-  static func struck(_ a: Analysis, stretch: Double, pitchFactor: Float, partials: [(Double, Double)], decay: Double, attack: Double) -> [Float] {
-    let f = note(a, pitchFactor), tau = decay * stretch
+  static func struck(frequency f: Double, partials: [(Double, Double)], decay tau: Double, attack: Double, tilt: Double) -> [Float] {
     let count = Int((attack + tau * 5) * rate)
     var out = [Float](repeating: 0, count: count)
-    let total = partials.reduce(0) { $0 + $1.1 }
+    let amps = partials.enumerated().map { $1.1 * pow(tilt, Double($0)) }
+    let total = amps.reduce(0, +)
     for i in 0..<count {
       let t = Double(i) / rate
       let rise = min(1, t / attack)
       var v = 0.0
-      for (k, (ratio, amp)) in partials.enumerated() where f * ratio < rate * 0.45 {
-        v += amp * sin(2 * .pi * f * ratio * t) * exp(-t / (tau / (1 + Double(k) * 0.9)))
+      for (k, (ratio, _)) in partials.enumerated() where f * ratio < rate * 0.45 {
+        v += amps[k] * sin(2 * .pi * f * ratio * t) * exp(-t / (tau / (1 + Double(k) * 0.9)))
       }
       out[i] = Float(v / total * rise * 0.8)
     }
     return out
   }
 
-  static func glass(_ a: Analysis, stretch: Double, pitchFactor: Float) -> [Float] {
-    let f = note(a, pitchFactor) * 2, tau = 0.5 * stretch
+  static func glass(frequency f: Double, decay tau: Double) -> [Float] {
     let count = Int(tau * 5 * rate)
     return (0..<count).map { i in
       let t = Double(i) / rate
@@ -401,8 +517,7 @@ nonisolated enum SoundDSP {
     }
   }
 
-  static func blip(_ a: Analysis, stretch: Double, pitchFactor: Float, mix: Mix) -> [Float] {
-    let f = note(a, pitchFactor), length = 0.07 * stretch
+  static func blip(frequency f: Double, length: Double, timbre: Double) -> [Float] {
     let count = Int((length + 0.01) * rate)
     var phase = 0.0
     return (0..<count).map { i in
@@ -410,27 +525,27 @@ nonisolated enum SoundDSP {
       let drop = t > length * 0.7 ? 0.82 : 1 // the last third steps down
       phase += 2 * .pi * f * drop / rate
       let gate = min(1, t / 0.002) * (t < length ? 1 : max(0, 1 - (t - length) / 0.008))
-      return harmonics(phase, timbre: max(65, mix.timbre)) * Float(gate) * 0.6
+      return harmonics(phase, timbre: max(65, timbre)) * Float(gate) * 0.6
     }
   }
 
-  static func pop(_ a: Analysis, stretch: Double, pitchFactor: Float) -> [Float] {
-    let f = note(a, pitchFactor), length = 0.09 * stretch
+  /// A bubble: the pitch falls from 2.4× to 0.9×, or climbs the same way
+  /// when the note itself went up.
+  static func pop(frequency f: Double, length: Double, rising: Bool) -> [Float] {
     let count = Int(length * 1.6 * rate)
     var phase = 0.0
     return (0..<count).map { i in
       let t = Double(i) / rate
       let k = min(1, t / length)
-      phase += 2 * .pi * f * (2.4 - 1.5 * (1 - pow(1 - k, 3))) / rate // falls from 2.4× to 0.9×
+      let fall = 1 - pow(1 - k, 3)
+      phase += 2 * .pi * f * (rising ? 0.9 + 1.5 * fall : 2.4 - 1.5 * fall) / rate
       let env = min(1, t / 0.0015) * exp(-t / (length * 0.45))
       return Float(sin(phase) * env * 0.9)
     }
   }
 
-  static func click(_ a: Analysis, stretch: Double) -> [Float] {
-    let length = 0.018 * stretch
+  static func click(length: Double, centre: Double) -> [Float] {
     let count = Int(length * 1.5 * rate)
-    let centre = Double(max(1500, min(6000, a.centroid.max() ?? 2500)))
     var bp = Biquad(.bandpass(frequency: centre, q: 1.6))
     return (0..<count).map { i in
       let t = Double(i) / rate
