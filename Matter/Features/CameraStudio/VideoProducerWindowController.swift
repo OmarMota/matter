@@ -128,6 +128,19 @@ final class VideoProducerWindowController: NSWindowController, NSWindowDelegate,
     return nil
   }
 
+  /// The REC page records the voice: the studio's own pages get the microphone without WebKit asking
+  /// «Allow "localhost"…» at every visit. macOS still asks once, for Matter itself.
+  func webView(
+    _ webView: WKWebView,
+    requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+    initiatedByFrame frame: WKFrameInfo,
+    type: WKMediaCaptureType,
+    decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void
+  ) {
+    let studio = URL(string: "\(origin.protocol)://\(origin.host):\(origin.port)/").map(Self.isStudio) ?? false
+    decisionHandler(studio && type == .microphone ? .grant : .prompt)
+  }
+
   func webView(
     _ webView: WKWebView,
     runOpenPanelWith parameters: WKOpenPanelParameters,
