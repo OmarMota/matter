@@ -1414,20 +1414,11 @@ private struct QuickStrokeWidthControl: View {
           .font(.system(size: 10))
           .foregroundColor(.secondary)
 
-        Slider(
-          value: $value.stepped(by: 1, in: AnnotationProperties.controlValueRange),
-          in: AnnotationProperties.controlValueRange,
-          onEditingChanged: onEditingChanged
+        MatterSlider.compact(
+          value: $value, in: AnnotationProperties.controlValueRange, step: 1,
+          format: { _ in displayText }, onEditingChanged: onEditingChanged
         )
-        .frame(width: sliderWidth)
-        .controlSize(.small)
-
-        Text(displayText)
-          .font(Typography.labelSmall)
-          .foregroundColor(SidebarColors.labelSecondary)
-          .lineLimit(1)
-          .monospacedDigit()
-          .frame(width: 28, alignment: .trailing)
+        .frame(width: sliderWidth + 34)
       }
     }
   }
@@ -1445,16 +1436,8 @@ private struct QuickTextFontSizeControl: View {
           .font(.system(size: 10))
           .foregroundColor(.secondary)
 
-        Slider(value: $value.stepped(by: 1, in: 12 ... 72), in: 12 ... 72)
-          .frame(width: sliderWidth)
-          .controlSize(.small)
-
-        Text("\(Int(value))pt")
-          .font(Typography.labelSmall)
-          .foregroundColor(SidebarColors.labelSecondary)
-          .lineLimit(1)
-          .monospacedDigit()
-          .frame(width: 34, alignment: .trailing)
+        MatterSlider.compact(value: $value, in: 12 ... 72, step: 1) { "\(Int($0))pt" }
+          .frame(width: sliderWidth + 40)
       }
     }
   }
@@ -1572,16 +1555,8 @@ private struct QuickWatermarkOpacityControl: View {
           .font(.system(size: 10))
           .foregroundColor(.secondary)
 
-        Slider(value: $value.stepped(by: 0.01, in: 0.05 ... 0.65), in: 0.05 ... 0.65)
-          .frame(width: sliderWidth)
-          .controlSize(.small)
-
-        Text("\(Int((value * 100).rounded()))%")
-          .font(Typography.labelSmall)
-          .foregroundColor(SidebarColors.labelSecondary)
-          .lineLimit(1)
-          .monospacedDigit()
-          .frame(width: 38, alignment: .trailing)
+        MatterSlider.compact(value: $value, in: 0.05 ... 0.65, step: 0.01) { "\(Int(($0 * 100).rounded()))%" }
+          .frame(width: sliderWidth + 44)
       }
     }
   }
@@ -1599,16 +1574,8 @@ private struct QuickSpotlightOpacityControl: View {
           .font(.system(size: 10))
           .foregroundColor(.secondary)
 
-        Slider(value: $value.stepped(by: 0.01, in: 0.1 ... 0.9), in: 0.1 ... 0.9)
-          .frame(width: sliderWidth)
-          .controlSize(.small)
-
-        Text("\(Int((value * 100).rounded()))%")
-          .font(Typography.labelSmall)
-          .foregroundColor(SidebarColors.labelSecondary)
-          .lineLimit(1)
-          .monospacedDigit()
-          .frame(width: 38, alignment: .trailing)
+        MatterSlider.compact(value: $value, in: 0.1 ... 0.9, step: 0.01) { "\(Int(($0 * 100).rounded()))%" }
+          .frame(width: sliderWidth + 44)
       }
     }
   }
@@ -1626,16 +1593,8 @@ private struct QuickWatermarkRotationControl: View {
           .font(.system(size: 10))
           .foregroundColor(.secondary)
 
-        Slider(value: $value.stepped(by: 1, in: -45 ... 45), in: -45 ... 45)
-          .frame(width: sliderWidth)
-          .controlSize(.small)
-
-        Text("\(Int(value.rounded()))deg")
-          .font(Typography.labelSmall)
-          .foregroundColor(SidebarColors.labelSecondary)
-          .lineLimit(1)
-          .monospacedDigit()
-          .frame(width: 44, alignment: .trailing)
+        MatterSlider.compact(value: $value, in: -45 ... 45, step: 1) { "\(Int($0.rounded()))deg" }
+          .frame(width: sliderWidth + 50)
       }
     }
   }
@@ -1653,16 +1612,8 @@ private struct QuickCornerRadiusControl: View {
           .font(.system(size: 10))
           .foregroundColor(.secondary)
 
-        Slider(value: $value.stepped(by: 1, in: 0 ... 60), in: 0 ... 60)
-          .frame(width: sliderWidth)
-          .controlSize(.small)
-
-        Text("\(Int(value))")
-          .font(Typography.labelSmall)
-          .foregroundColor(SidebarColors.labelSecondary)
-          .lineLimit(1)
-          .monospacedDigit()
-          .frame(width: 22, alignment: .trailing)
+        MatterSlider.compact(value: $value, in: 0 ... 60, step: 1) { "\(Int($0))" }
+          .frame(width: sliderWidth + 28)
       }
     }
   }

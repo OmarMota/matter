@@ -92,19 +92,11 @@ struct MockupSlider: View {
     let format: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(label)
-                    .font(.system(size: 10))
-                    .foregroundColor(.secondary)
-                Spacer()
-                Text(String(format: format, value))
-                    .font(.system(size: 10).monospacedDigit())
-                    .foregroundColor(.secondary)
-            }
-            Slider(value: $value, in: range)
-                .controlSize(.small)
-        }
+        MatterSlider(
+            label: label, value: $value, range: range,
+            step: format.contains(".2") ? 0.01 : format.contains(".1") ? 0.5 : 1,
+            format: { String(format: format, $0) }, height: 22, ink: .primary, fontSize: 11
+        )
     }
 }
 

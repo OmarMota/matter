@@ -32,26 +32,16 @@ struct TextStylingSection: View {
   // MARK: - Font Size Slider
 
   private func fontSizeSlider(for annotation: AnnotationItem) -> some View {
-    VStack(alignment: .leading, spacing: 2) {
-      HStack {
-        Text(L10n.Common.size)
-          .font(.system(size: 10))
-          .foregroundColor(.secondary)
-        Spacer()
-        Text("\(Int(annotation.properties.fontSize))pt")
-          .font(.system(size: 10))
-          .foregroundColor(.secondary.opacity(0.7))
-      }
-      Slider(
-        value: Binding(
-          get: { annotation.properties.fontSize },
-          set: { state.updateAnnotationProperties(id: annotation.id, fontSize: $0, recordsUndo: true) }
-        ).stepped(by: 1, in: 12 ... 72),
-        in: 12 ... 72,
-        onEditingChanged: { state.setPropertySliderGestureEditing($0) }
-      )
-      .controlSize(.small)
-    }
+    MatterSlider.compact(
+      L10n.Common.size,
+      value: Binding(
+        get: { annotation.properties.fontSize },
+        set: { state.updateAnnotationProperties(id: annotation.id, fontSize: $0, recordsUndo: true) }
+      ),
+      in: 12 ... 72, step: 1,
+      format: { "\(Int($0))pt" },
+      onEditingChanged: { state.setPropertySliderGestureEditing($0) }
+    )
   }
 
   // MARK: - Background Color Picker

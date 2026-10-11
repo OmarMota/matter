@@ -203,19 +203,11 @@ struct MockupSliderRow: View {
     let format: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(label)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text(String(format: format, value))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-
-            Slider(value: $value, in: range)
-        }
+        MatterSlider(
+            label: label, value: $value, range: range,
+            step: format.contains(".2") ? 0.01 : format.contains(".1") ? 0.5 : 1,
+            format: { String(format: format, $0) }, height: 22, ink: .primary, fontSize: 11
+        )
     }
 }
 

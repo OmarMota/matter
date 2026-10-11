@@ -915,25 +915,18 @@ struct SliderRow: View {
   @State private var isDragging: Bool = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: Spacing.xs) {
-      Text(label)
-        .font(Typography.labelMedium)
-        .foregroundColor(SidebarColors.labelSecondary)
-
-      Slider(
-        value: $localValue,
-        in: range,
-        onEditingChanged: { editing in
-          isDragging = editing
-          onDragging?(editing, localValue)
-          if !editing {
-            // Sync to binding only when drag ends
-            value = localValue
-          }
+    MatterSlider.compact(
+      label, value: $localValue, in: range,
+      format: { range.upperBound - range.lowerBound <= 2 ? String(format: "%.2f", $0) : String(Int($0.rounded())) },
+      onEditingChanged: { editing in
+        isDragging = editing
+        onDragging?(editing, localValue)
+        if !editing {
+          // Sync to binding only when drag ends
+          value = localValue
         }
-      )
-      .controlSize(.small)
-    }
+      }
+    )
     .onAppear { localValue = value }
     .onChange(of: value) { newValue in
       // External changes sync to local (e.g., preset selection)

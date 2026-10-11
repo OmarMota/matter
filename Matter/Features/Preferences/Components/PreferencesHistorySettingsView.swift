@@ -76,21 +76,7 @@ struct HistorySettingsView: View {
           title: L10n.PreferencesHistory.panelSizeTitle,
           description: L10n.PreferencesHistory.panelSizeDescription
         ) {
-          HStack(spacing: 8) {
-            Text(L10n.PreferencesHistory.panelSizeSmall)
-              .font(.caption)
-              .foregroundColor(.secondary)
-            Slider(value: $manager.panelScale.stepped(by: 0.05, in: HistoryFloatingLayout.scaleRange), in: HistoryFloatingLayout.scaleRange)
-              .frame(width: 120)
-            Text(L10n.PreferencesHistory.panelSizeLarge)
-              .font(.caption)
-              .foregroundColor(.secondary)
-            Text("\(Int(manager.panelScale * 100))%")
-              .frame(width: 44, alignment: .trailing)
-              .monospacedDigit()
-              .foregroundColor(.secondary)
-          }
-          .frame(width: 220, alignment: .trailing)
+          MatterSlider.setting($manager.panelScale, in: HistoryFloatingLayout.scaleRange, step: 0.05, width: 220, format: MatterSlider.percent)
         }
 
         SettingRow(
@@ -98,18 +84,10 @@ struct HistorySettingsView: View {
           title: L10n.PreferencesHistory.maxItemsTitle,
           description: L10n.PreferencesHistory.maxItemsDescription
         ) {
-          HStack(spacing: 8) {
-            Text("\(manager.maxDisplayedItems)")
-              .frame(width: 28, alignment: .trailing)
-              .monospacedDigit()
-              .foregroundColor(.secondary)
-            Slider(value: Binding(
-              get: { Double(manager.maxDisplayedItems) },
-              set: { manager.maxDisplayedItems = Int($0) }
-            ).stepped(by: 1, in: 3...20), in: 3...20)
-            .frame(width: 120)
-          }
-          .frame(width: 220, alignment: .trailing)
+          MatterSlider.setting(Binding(
+            get: { Double(manager.maxDisplayedItems) },
+            set: { manager.maxDisplayedItems = Int($0) }
+          ), in: 3...20, width: 220)
         }
       }
 
@@ -119,18 +97,10 @@ struct HistorySettingsView: View {
           title: L10n.PreferencesHistory.retentionDaysTitle,
           description: retentionDaysDescription
         ) {
-          HStack(spacing: 8) {
-            Text(historyRetentionDays == 0 ? "∞" : "\(historyRetentionDays)")
-              .frame(width: 28, alignment: .trailing)
-              .monospacedDigit()
-              .foregroundColor(.secondary)
-            Slider(value: Binding(
-              get: { Double(historyRetentionDays) },
-              set: { historyRetentionDays = Int($0) }
-            ).stepped(by: 1, in: 0...90), in: 0...90)
-            .frame(width: 120)
-          }
-          .frame(width: 220, alignment: .trailing)
+          MatterSlider.setting(Binding(
+            get: { Double(historyRetentionDays) },
+            set: { historyRetentionDays = Int($0) }
+          ), in: 0...90, width: 220) { $0 == 0 ? "∞" : String(Int($0)) }
         }
 
         SettingRow(
@@ -138,18 +108,10 @@ struct HistorySettingsView: View {
           title: L10n.PreferencesHistory.maxCountTitle,
           description: L10n.PreferencesHistory.maxCountDescription
         ) {
-          HStack(spacing: 8) {
-            Text(historyMaxCount == 0 ? "∞" : "\(historyMaxCount)")
-              .frame(width: 36, alignment: .trailing)
-              .monospacedDigit()
-              .foregroundColor(.secondary)
-            Slider(value: Binding(
-              get: { Double(historyMaxCount) },
-              set: { historyMaxCount = Int($0) }
-            ).stepped(by: 50, in: 0...1000), in: 0...1000)
-            .frame(width: 120)
-          }
-          .frame(width: 220, alignment: .trailing)
+          MatterSlider.setting(Binding(
+            get: { Double(historyMaxCount) },
+            set: { historyMaxCount = Int($0) }
+          ), in: 0...1000, step: 50, width: 220) { $0 == 0 ? "∞" : String(Int($0)) }
         }
       }
 

@@ -767,9 +767,9 @@ struct CompactSliderRow: View {
             isTextFieldFocused = false
           }
       }
-      Slider(
-        value: $localValue,
-        in: range,
+      // The field above shows the number; the bar stays bare.
+      MatterSlider.compact(
+        value: $localValue, in: range, height: 18, format: { _ in "" },
         onEditingChanged: { editing in
           isDragging = editing
           if !editing {
@@ -782,7 +782,6 @@ struct CompactSliderRow: View {
           }
         }
       )
-      .controlSize(.small)
     }
     .onAppear { localValue = value }
     .onChange(of: localValue) { newValue in

@@ -34,16 +34,7 @@ struct QuickAccessSettingsView: View {
 
       Section(L10n.PreferencesQuickAccess.appearanceSection) {
         SettingRow(icon: "arrow.up.left.and.arrow.down.right", title: L10n.PreferencesQuickAccess.overlaySizeTitle, description: L10n.PreferencesQuickAccess.overlaySizeDescription) {
-          HStack(spacing: 8) {
-            Text(verbatim: "S")
-              .font(.caption)
-              .foregroundColor(.secondary)
-            Slider(value: $manager.overlayScale.stepped(by: 0.25, in: 0.75...1.5), in: 0.75...1.5)
-              .frame(width: 100)
-            Text(verbatim: "L")
-              .font(.caption)
-              .foregroundColor(.secondary)
-          }
+          MatterSlider.setting($manager.overlayScale, in: 0.75...1.5, step: 0.25, format: MatterSlider.percent)
         }
       }
 
@@ -92,13 +83,7 @@ struct QuickAccessSettingsView: View {
 
             Spacer()
 
-            Slider(value: $manager.autoDismissDelay.stepped(by: 1, in: 3...30), in: 3...30)
-              .frame(width: 120)
-
-            Text("\(Int(manager.autoDismissDelay))s")
-              .frame(width: 35)
-              .monospacedDigit()
-              .foregroundColor(.secondary)
+            MatterSlider.setting($manager.autoDismissDelay, in: 3...30) { "\(Int($0))s" }
           }
           .padding(.vertical, 4)
         }
@@ -122,14 +107,7 @@ struct QuickAccessSettingsView: View {
 
         if manager.twoFingerSwipeToDismissEnabled {
           SettingRow(icon: "gauge.with.dots.needle.33percent", title: L10n.PreferencesQuickAccess.swipeSensitivityTitle, description: L10n.PreferencesQuickAccess.swipeSensitivityDescription) {
-            HStack(spacing: 8) {
-              Slider(value: $manager.swipeSensitivity.stepped(by: 0.25, in: 0.5...3.0), in: 0.5...3.0)
-                .frame(width: 100)
-              Text("\(Int(manager.swipeSensitivity * 100))%")
-                .frame(width: 42)
-                .monospacedDigit()
-                .foregroundColor(.secondary)
-            }
+            MatterSlider.setting($manager.swipeSensitivity, in: 0.5...3.0, step: 0.25, format: MatterSlider.percent)
           }
         }
       }

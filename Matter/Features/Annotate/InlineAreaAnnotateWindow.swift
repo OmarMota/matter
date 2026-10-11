@@ -2864,20 +2864,11 @@ private struct InlineAreaSliderControl: View {
           .font(.system(size: 10, weight: .semibold))
           .foregroundColor(InlineAreaChrome.secondaryText)
 
-        Slider(
-          value: $value.stepped(by: step, in: range),
-          in: range,
-          onEditingChanged: onEditingChanged
+        MatterSlider.compact(
+          value: $value, in: range, step: step,
+          format: { _ in displayText }, onEditingChanged: onEditingChanged
         )
-        .frame(width: 58)
-        .controlSize(.small)
-
-        Text(displayText)
-          .font(.system(size: 10, weight: .medium))
-          .foregroundColor(InlineAreaChrome.secondaryText)
-          .lineLimit(1)
-          .monospacedDigit()
-          .frame(width: 34, alignment: .trailing)
+        .frame(width: 98)
       }
     }
   }
