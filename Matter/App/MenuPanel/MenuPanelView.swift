@@ -103,11 +103,18 @@ struct MenuPanelView: View {
         }
       }
 
-      if !model.content.video.isEmpty {
+      if !model.content.video.isEmpty || model.content.browserStudio != nil {
         SectionLabel(title: L10n.MenuPanel.videoSection)
-        HStack(spacing: 6) {
-          ForEach(model.content.video) { item in
-            PanelTile(model: model, item: item)
+        VStack(spacing: 6) {
+          if !model.content.video.isEmpty {
+            HStack(spacing: 6) {
+              ForEach(model.content.video) { item in
+                PanelTile(model: model, item: item)
+              }
+            }
+          }
+          if let item = model.content.browserStudio {
+            PanelButton(model: model, item: item, keysOnHover: false)
           }
         }
       }
@@ -178,7 +185,7 @@ struct MenuPanelView: View {
   @ViewBuilder
   private var recordSection: some View {
     let recording = model.live.recording
-    if recording.isActive || model.content.recordScreen != nil || model.content.recordApplication != nil {
+    if recording.isActive || model.content.recordScreen != nil || model.content.recordApplication != nil || model.content.recordMeeting != nil {
       SectionLabel(title: L10n.MenuPanel.recordSection)
       if recording.isActive {
         RecordingRow(model: model, recording: recording)
@@ -193,6 +200,9 @@ struct MenuPanelView: View {
           PanelRow(model: model, item: item)
         }
         if let item = model.content.recordApplication {
+          PanelRow(model: model, item: item)
+        }
+        if let item = model.content.recordMeeting {
           PanelRow(model: model, item: item)
         }
       }

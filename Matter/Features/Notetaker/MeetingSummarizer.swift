@@ -14,6 +14,7 @@ enum MeetingSummarizer {
   struct Result {
     var title: String
     var notes: Meeting.Notes
+    var prompt: String?
   }
 
   /// Words per part: about 6–7k tokens, a few seconds of prefill.
@@ -24,11 +25,50 @@ enum MeetingSummarizer {
   static func summarize(
     _ segments: [Meeting.Segment], dictated: [(offset: Double, text: String)] = [], language: String, app: String?
   ) async -> Result? {
+    let languageName = Self.languageName(language)
+    guard let material = await material(segments, dictated: dictated, languageName: languageName) else { return nil }
+    let system = """
+    You write meeting notes from a meeting transcript (or from notes taken on its parts). "Me" is the person \
+    taking notes; "Others" is everyone else on the call — you cannot tell them apart unless they are named. \
+    "Me (dictated note)" lines are notes the person dictated about this meeting. Parts of the transcript may be \
+    in another language; understand them, but write the notes in one language.
+    Write everything in \(languageName). Use only what is in the material; never invent names, dates or numbers.
+    Reply with JSON only, no code fence:
+    {"title": "specific title, at most 8 words",
+     "overview": "3 to 5 sentences: what the meeting was about, what was presented or discussed, how it ended",
+     "decisions": ["each decision taken"],
+     "action_items": [{"owner": "who, if said (Me, a name) or null", "task": "what to do"}],
+     "topics": ["key points worth remembering"]}
+    Use empty arrays when there is nothing for a field.
+    """
+    let user = (app.map { "Meeting app: \($0)\n" } ?? "") + material
+    guard let reply = await DictationAIClient.shared.generateText(system: system, user: user) else { return nil }
+    guard var result = parse(reply) else { return nil }
+    result.prompt = await actionPrompt(title: result.title, notes: result.notes, material: user, languageName: languageName)
+    return result
+  }
+
+  private static func languageName(_ language: String) -> String {
+    Locale(identifier: "en").localizedString(forLanguageCode: language) ?? "Italian"
+  }
+
+  /// The prompt alone, for a meeting that already has its notes.
+  static func prompt(for meeting: Meeting, dictated: [(offset: Double, text: String)] = [], language: String) async -> String? {
+    let languageName = Self.languageName(language)
+    guard let material = await material(meeting.segments, dictated: dictated, languageName: languageName) else { return nil }
+    let notes = meeting.notes ?? Meeting.Notes(overview: "", decisions: [], actionItems: [], topics: [])
+    return await actionPrompt(title: meeting.title, notes: notes, material: material, languageName: languageName)
+  }
+
+  /// The transcript with the dictated notes in place, or — for a long
+  /// meeting — the notes taken on each of its parts.
+  private static func material(
+    _ segments: [Meeting.Segment], dictated: [(offset: Double, text: String)], languageName: String
+  ) async -> String? {
     var timed = segments.map { (start: $0.start, line: "[\(timestamp($0.start))] \($0.speaker == "me" ? "Me" : "Others"): \($0.text)") }
     timed += dictated.map { (start: $0.offset, line: "[\(timestamp(max(0, $0.offset)))] Me (dictated note): \($0.text)") }
     let lines = timed.sorted { $0.start < $1.start }.map(\.line)
     guard !lines.isEmpty else { return nil }
-    let languageName = Locale(identifier: "en").localizedString(forLanguageCode: language) ?? "Italian"
 
     var material = lines.joined(separator: "\n")
     if material.split(whereSeparator: \.isWhitespace).count > partWords {
@@ -60,24 +100,32 @@ enum MeetingSummarizer {
       guard !partNotes.isEmpty else { return nil }
       material = partNotes.joined(separator: "\n\n")
     }
+    return material
+  }
 
+  /// The follow-up as a prompt to paste into an AI assistant: every action
+  /// that came out of the conversation, with what is needed to carry it out.
+  private static func actionPrompt(title: String, notes: Meeting.Notes, material: String, languageName: String) async -> String? {
     let system = """
-    You write meeting notes from a meeting transcript (or from notes taken on its parts). "Me" is the person \
-    taking notes; "Others" is everyone else on the call — you cannot tell them apart unless they are named. \
-    "Me (dictated note)" lines are notes the person dictated about this meeting. Parts of the transcript may be \
-    in another language; understand them, but write the notes in one language.
-    Write everything in \(languageName). Use only what is in the material; never invent names, dates or numbers.
-    Reply with JSON only, no code fence:
-    {"title": "specific title, at most 8 words",
-     "overview": "3 to 5 sentences: what the meeting was about, what was presented or discussed, how it ended",
-     "decisions": ["each decision taken"],
-     "action_items": [{"owner": "who, if said (Me, a name) or null", "task": "what to do"}],
-     "topics": ["key points worth remembering"]}
-    Use empty arrays when there is nothing for a field.
+    You write a prompt that the note taker will paste into an AI assistant to get the work that came out of a \
+    meeting done. You get the meeting notes and the transcript (or notes taken on its parts). "Me" is the note taker.
+    Find every action to carry out: the tasks agreed, the follow-ups promised, what has to be prepared, sent, \
+    checked or decided — also the ones said in passing that the notes missed.
+    Write in \(languageName), addressed to the assistant. First two or three sentences of context: what the \
+    meeting was about and who was involved. Then a numbered list of the actions; for each one what to do, who \
+    owns it, the deadline if one was said, and the details needed to do it (names, numbers, tools, files mentioned). \
+    Close with the open questions to clear up before starting, if there are any.
+    Use only what is in the material; never invent names, dates or numbers. Plain text only: no preamble, no code fence.
     """
-    let user = (app.map { "Meeting app: \($0)\n" } ?? "") + material
-    guard let reply = await DictationAIClient.shared.generateText(system: system, user: user) else { return nil }
-    return parse(reply)
+    var summary = "Meeting: \(title)\n"
+    if !notes.overview.isEmpty { summary += "Overview: \(notes.overview)\n" }
+    if !notes.decisions.isEmpty { summary += "Decisions:\n" + notes.decisions.map { "- \($0)" }.joined(separator: "\n") + "\n" }
+    if !notes.actionItems.isEmpty {
+      summary += "Action items:\n" + notes.actionItems.map { "- \($0.task)\($0.owner.map { " — \($0)" } ?? "")" }.joined(separator: "\n") + "\n"
+    }
+    let reply = await DictationAIClient.shared.generateText(system: system, user: "\(summary)\nTranscript:\n\(material)")
+    let text = reply?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    return text.isEmpty ? nil : text
   }
 
   static func markdown(_ meeting: Meeting) -> String {

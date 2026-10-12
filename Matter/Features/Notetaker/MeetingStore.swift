@@ -43,6 +43,8 @@ struct Meeting: Codable, Identifiable {
   var language: String?
   var segments: [Segment]
   var notes: Notes?
+  /// Everything to do after the meeting, written as a prompt for an AI assistant.
+  var prompt: String?
 
   var duration: Double { (endedAt ?? Date()).timeIntervalSince(startedAt) }
   var wordCount: Int { segments.reduce(0) { $0 + $1.text.split(whereSeparator: \.isWhitespace).count } }

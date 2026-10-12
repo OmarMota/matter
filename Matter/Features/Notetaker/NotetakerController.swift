@@ -138,7 +138,7 @@ final class NotetakerController {
     ))
     hud.model.meetingStartedAt = startedAt
     hud.restingPhase = .meeting
-    AudioRecordingActivity.shared.begin(at: startedAt, title: L10n.MenuPanel.recordingNotes) { [weak self] in
+    AudioRecordingActivity.shared.begin(at: startedAt, title: L10n.MenuPanel.recordingNotes, showsInMenuBar: false) { [weak self] in
       self?.stop()
     }
     if DictationRefiner.isAvailable { DictationRefiner.prewarm() }
@@ -241,12 +241,28 @@ final class NotetakerController {
       store.update(id) {
         $0.title = result.title
         $0.notes = result.notes
+        $0.prompt = result.prompt
         $0.status = .ready
       }
       hud.show(.message("Meeting notes ready"), autoHideAfter: 3)
       MatterSound.notesReady.play()
     } else {
       store.update(id) { $0.status = .ready; $0.error = "The notes couldn't be written — try again from the meeting." }
+    }
+  }
+
+  /// Only the prompt with what to do next; the notes stay as they are.
+  func writePrompt(_ id: String) async {
+    guard let meeting = store.meeting(id), DictationRefiner.isAvailable else { return }
+    let added = DictationController.shared.history.entries(inMeeting: id)
+    guard !meeting.segments.isEmpty || !added.isEmpty else { return }
+    store.update(id) { $0.status = .summarizing; $0.error = nil }
+    let dictated = added.map { (offset: $0.date.timeIntervalSince(meeting.startedAt), text: $0.text) }
+    let language = meeting.language ?? DictationController.shared.languages[0]
+    let prompt = await MeetingSummarizer.prompt(for: meeting, dictated: dictated, language: language)
+    store.update(id) {
+      $0.status = .ready
+      if let prompt { $0.prompt = prompt } else { $0.error = "The prompt couldn't be written — try again from the meeting." }
     }
   }
 

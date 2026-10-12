@@ -27,6 +27,7 @@ enum MenuPanelAction: Hashable {
   case captureApplication
   case recordScreen
   case recordApplication
+  case recordMeeting
   case pauseResumeRecording
   case stopRecording
   case browserStudio
@@ -71,9 +72,13 @@ struct MenuPanelContent: Equatable {
   var moreCaptures: [MenuPanelItem] = []
   var recordScreen: MenuPanelItem?
   var recordApplication: MenuPanelItem?
+  /// Meeting notes: records the call's audio, both sides.
+  var recordMeeting: MenuPanelItem?
   var studios: [MenuPanelItem] = []
   /// Matter's video editor, and Video Producer with its animation library.
   var video: [MenuPanelItem] = []
+  /// Browser Studio, a slim row after the video tiles: the least used of the studios.
+  var browserStudio: MenuPanelItem?
   var library: [MenuPanelItem] = []
   /// Slim rows above the foot when relevant (permission, What's New).
   var extras: [MenuPanelItem] = []
@@ -132,7 +137,7 @@ final class MenuPanelModel: ObservableObject {
   var highlightedDetail: String? {
     guard let highlighted else { return nil }
     let c = content
-    let all = c.captures + c.moreCaptures + [c.recordScreen, c.recordApplication].compactMap { $0 } + c.studios + c.library
+    let all = c.captures + c.moreCaptures + [c.recordScreen, c.recordApplication, c.recordMeeting, c.browserStudio].compactMap { $0 } + c.studios + c.library
     return all.first { $0.action == highlighted }?.detail
   }
 
@@ -200,8 +205,10 @@ final class MenuPanelModel: ObservableObject {
     } else {
       if let item = content.recordScreen { order.append(item.action) }
       if let item = content.recordApplication { order.append(item.action) }
+      if let item = content.recordMeeting { order.append(item.action) }
     }
     order += content.studios.map(\.action)
+    if let item = content.browserStudio { order.append(item.action) }
     order += content.library.map(\.action)
     order += content.extras.map(\.action)
     order += [content.settings.action, content.quit.action]
@@ -210,7 +217,7 @@ final class MenuPanelModel: ObservableObject {
 
   func isEnabled(_ action: MenuPanelAction) -> Bool {
     let all = content.captures + content.moreCaptures + content.studios + content.library + content.extras
-      + [content.recordScreen, content.recordApplication].compactMap { $0 }
+      + [content.recordScreen, content.recordApplication, content.recordMeeting, content.browserStudio].compactMap { $0 }
     return all.first { $0.action == action }?.isEnabled ?? true
   }
 

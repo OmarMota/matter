@@ -410,10 +410,16 @@ final class WallAPI {
       Task { await notetaker.process(id) }
     case "summarize":
       Task { await notetaker.summarize(id) }
+    case "prompt":
+      Task { await notetaker.writePrompt(id) }
     case "copy":
       guard let meeting = notetaker.store.meeting(id) else { return .notFound() }
       let what: String = decode(body, key: "what") ?? "notes"
-      let text = what == "transcript" ? MeetingSummarizer.transcriptText(meeting) : MeetingSummarizer.markdown(meeting)
+      let text = switch what {
+      case "transcript": MeetingSummarizer.transcriptText(meeting)
+      case "prompt": meeting.prompt ?? ""
+      default: MeetingSummarizer.markdown(meeting)
+      }
       NSPasteboard.general.clearContents()
       NSPasteboard.general.setString(text, forType: .string)
     case "rename":

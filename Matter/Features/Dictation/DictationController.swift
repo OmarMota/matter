@@ -108,8 +108,6 @@ final class DictationController {
         }
       }
     }
-    // The widget's record button: meeting notes, as from the call prompt.
-    hud.model.onStartNotes = { NotetakerController.shared.start() }
     hud.model.onStop = { [weak self] in
       self?.hotkeys.endLockedSession()
       self?.finish()

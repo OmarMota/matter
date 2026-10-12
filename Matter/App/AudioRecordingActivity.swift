@@ -18,6 +18,9 @@ final class AudioRecordingActivity: ObservableObject {
     let startedAt: Date
     /// What the menu panel calls it ("Recording notes"); nil for "Recording".
     var title: String?
+    /// False keeps the menu bar item as it is at rest: meeting notes must
+    /// not show in a shared screen. The menu itself still lists the recording.
+    var showsInMenuBar = true
     let stop: () -> Void
   }
 
@@ -30,8 +33,8 @@ final class AudioRecordingActivity: ObservableObject {
 
   private init() {}
 
-  func begin(at startedAt: Date = Date(), title: String? = nil, stop: @escaping () -> Void) {
-    current = Recording(startedAt: startedAt, title: title, stop: stop)
+  func begin(at startedAt: Date = Date(), title: String? = nil, showsInMenuBar: Bool = true, stop: @escaping () -> Void) {
+    current = Recording(startedAt: startedAt, title: title, showsInMenuBar: showsInMenuBar, stop: stop)
     microphoneDecibels = nil
   }
 

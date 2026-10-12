@@ -41,11 +41,11 @@ enum MenuBarItemKind: String, CaseIterable {
   case combineImages
   case editVideo
   case editFile
-  case browserStudio
   case cameraStudio
   case soundStudio
   case videoProducer
   case videoLibrary
+  case browserStudio
   case compressPDF
   case openBase
   case openHistory

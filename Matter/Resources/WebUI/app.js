@@ -493,7 +493,13 @@ function renderDictation() {
     `<button data-tab="${k}" class="${state.voiceTab === k ? "active" : ""}">${l}</button>`).join("")}</div></div>`;
 
   const body = { history: voiceHistoryHTML, meetings: voiceMeetingsHTML, insights: voiceInsightsHTML, voice: voiceProfileHTML, settings: voiceSettingsHTML }[state.voiceTab] || voiceHistoryHTML;
+  // The notes panel scrolls on its own: a re-render of the same meeting
+  // (the poll, opening the transcript) must leave it where the reader was.
+  const panel = host.querySelector(".meeting-detail");
+  const kept = panel && { id: panel.dataset.detail, top: panel.scrollTop, left: panel.scrollLeft };
   host.innerHTML = voiceSetupHTML(d) + tabBar + body(d, stats);
+  const next = host.querySelector(".meeting-detail");
+  if (kept && next && kept.id && next.dataset.detail === kept.id) { next.scrollTop = kept.top; next.scrollLeft = kept.left; }
   wireVoice(host, d);
 }
 
@@ -622,7 +628,7 @@ function voiceMeetingsHTML() {
 
   return `<div class="meetings">
       <div class="meetings-main">${now}${setup}${settings}<div class="meetings-list">${list}</div></div>
-      <aside class="meeting-detail">${meetingDetailHTML()}</aside>
+      <aside class="meeting-detail" data-detail="${escapeAttr(state.meetingID || "")}">${meetingDetailHTML()}</aside>
     </div>`;
 }
 
@@ -652,7 +658,8 @@ function meetingDetailHTML() {
       <div class="meeting-detail-actions">
         ${n ? `<button class="pill" data-meet="copy-notes">${icon("copy")} Notes</button>` : ""}
         ${md.segments?.length ? `<button class="pill" data-meet="copy-transcript">${icon("copy")} Transcript</button>` : ""}
-        ${(md.segments?.length || md.dictated?.length) && !busy ? `<button class="pill" data-meet="summarize">${icon("sparkles")} ${n ? "Rewrite" : "Write notes"}</button>` : ""}
+        ${(md.segments?.length || md.dictated?.length) && !busy ? `<button class="pill" data-meet="summarize">${icon("sparkles")} ${n ? "Rewrite notes" : "Write notes"}</button>` : ""}
+        ${(md.segments?.length || md.dictated?.length) && !busy ? `<button class="pill" data-meet="prompt">${icon("list-checks")} ${md.prompt ? "Rewrite prompt" : "Generate prompt"}</button>` : ""}
         ${md.status === "failed" ? `<button class="pill pill--invert" data-meet="process">Process again</button>` : ""}
         <button class="icon-btn icon-btn--danger" data-meet="delete" title="Delete">${icon("trash-2")}</button>
       </div>
@@ -663,6 +670,9 @@ function meetingDetailHTML() {
     ${section("Decisions", bullets(n?.decisions))}
     ${section("Action items", actions)}
     ${section("Key points", bullets(n?.topics))}
+    ${md.prompt ? `<div class="meeting-section"><div class="meeting-section-head"><span class="eyebrow">Prompt · what to do next</span>
+      <button class="icon-btn" data-meet="copy-prompt" title="Copy the prompt">${icon("copy")}</button></div>
+      <p class="meeting-prompt">${escapeHTML(md.prompt)}</p></div>` : ""}
     ${dictated}
     ${transcript}`;
 }
@@ -708,7 +718,9 @@ function wireMeetings(host) {
       }
       case "transcript": state.transcriptOpen = !state.transcriptOpen; break;
       case "copy-notes": await api.post(`/api/meetings/${id}/copy`, { what: "notes" }); showToast("Notes copied as Markdown"); return;
+      case "copy-prompt": await api.post(`/api/meetings/${id}/copy`, { what: "prompt" }); showToast("Prompt copied"); return;
       case "copy-transcript": await api.post(`/api/meetings/${id}/copy`, { what: "transcript" }); showToast("Transcript copied"); return;
+      case "prompt": await api.post(`/api/meetings/${id}/prompt`); break;
       case "summarize": await api.post(`/api/meetings/${id}/summarize`); break;
       case "process": await api.post(`/api/meetings/${id}/process`); break;
       case "delete":

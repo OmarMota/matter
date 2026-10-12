@@ -830,6 +830,7 @@ nonisolated enum L10n {
     static let delayed = string("menu.panel.help.delayed", defaultValue: "Counts down, then lets you select: time to open a menu or a hover state.", comment: "Menu bar panel: explains the delayed item")
     static let recordScreen = string("menu.panel.help.record-screen", defaultValue: "Record an area you drag, or a whole display: everything visible in it ends up in the video.", comment: "Menu bar panel: explains the record screen item")
     static let recordApp = string("menu.panel.help.record-app", defaultValue: "Click one window and record only that window: anything passing over it is left out.", comment: "Menu bar panel: explains the record app item")
+    static let recordMeeting = string("menu.panel.help.record-meeting", defaultValue: "Record a call's audio, yours and theirs; when you stop, Matter writes the transcript and the notes.", comment: "Menu bar panel: explains the record meeting item")
     static let browserStudio = string("menu.panel.help.browser-studio", defaultValue: "Load a web page in a clean 16:9 frame and record it as a crisp video, without browser chrome.", comment: "Menu bar panel: explains the browser studio item")
     static let cameraStudio = string("menu.panel.help.camera-studio", defaultValue: "Record yourself on camera, reading your script from a teleprompter, with a blurred, colored or image background.", comment: "Menu bar panel: explains the camera studio item")
     static let soundStudio = string("menu.panel.help.sound-studio", defaultValue: "Make a sound with your mouth and get clean variants back, for Matter's UI sounds or your videos.", comment: "Menu bar panel: explains the sound studio item")
@@ -917,6 +918,11 @@ nonisolated enum L10n {
       "menu.panel.record-app",
       defaultValue: "Record an App",
       comment: "Menu bar panel: row that records one application"
+    )
+    static let recordMeeting = string(
+      "menu.panel.record-meeting",
+      defaultValue: "Record Meeting",
+      comment: "Menu bar panel: row that starts recording meeting notes"
     )
     static let recording = string(
       "menu.panel.recording",

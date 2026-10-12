@@ -6,8 +6,7 @@
 //  default, vertically centred) and keeps out of the way:
 //  - at rest it is a slim handle hugging the edge;
 //  - hover the handle and it opens into a short column (a row on the top and
-//    bottom edges): the microphone, the notes recorder, and a label that
-//    names what you are pointing at with its shortcut;
+//    bottom edges): the microphone and a label with its shortcut;
 //  - while listening it is a thin black bar with the voice drawn along it;
 //  - the passing states (transcribing, pasted, cancelled, a problem) show a
 //    small status block with a label, so the state can be read, then it
@@ -43,7 +42,7 @@ final class DictationHUDModel: ObservableObject {
   enum Form: Equatable {
     /// Idle, not pointed at: the slim handle on the edge.
     case handle
-    /// Idle, pointed at: microphone, notes, label.
+    /// Idle, pointed at: microphone, label.
     case launcher
     /// Listening or taking notes: the thin bar; the label on hover.
     case live
@@ -97,8 +96,6 @@ final class DictationHUDModel: ObservableObject {
   var onDismissMeeting: () -> Void = {}
   var onStopMeeting: () -> Void = {}
   var onStartHandsFree: () -> Void = {}
-  /// The record button: start meeting notes. Nil hides the button.
-  var onStartNotes: (() -> Void)?
   var onUndoCancel: () -> Void = {}
   var onClose: () -> Void = {}
   /// The no-field card's Paste: into whatever field has focus now.
@@ -471,9 +468,6 @@ private extension View {
 struct DictationHUDView: View {
   @ObservedObject var model: DictationHUDModel
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var pointed: Launcher = .mic
-
-  private enum Launcher { case mic, notes }
 
   private var vertical: Bool { model.edge.isVertical }
 
@@ -552,22 +546,12 @@ struct DictationHUDView: View {
   // MARK: Launcher
 
   private var launcher: some View {
-    let stack = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
-    return stack {
-      micButton
-      if model.onStartNotes != nil { notesButton }
-    }
-  }
-
-  private var micButton: some View {
-    let on = pointed == .mic
-    return Image(systemName: "mic.fill")
+    Image(systemName: "mic.fill")
       .font(.system(size: 17, weight: .medium))
-      .foregroundStyle(Voice.ink(on ? 1 : 0.8))
+      .foregroundStyle(Voice.ink(1))
       .frame(width: vertical ? 48 : 72, height: vertical ? 72 : 48)
-      .voiceBox(fill: on ? Voice.surfaceRaised : Voice.surface, stroke: Voice.ink(on ? 0.4 : 0.16))
+      .voiceBox(fill: Voice.surfaceRaised, stroke: Voice.ink(0.4))
       .contentShape(Rectangle())
-      .onHover { if $0 { pointed = .mic } }
       .gesture(dragGesture.exclusively(before: TapGesture().onEnded { model.onStartHandsFree() }))
       .help("Click for hands-free dictation · hold ⌃ anywhere · drag to move")
       .accessibilityElement()
@@ -575,31 +559,11 @@ struct DictationHUDView: View {
       .accessibilityAddTraits(.isButton)
   }
 
-  private var notesButton: some View {
-    let on = pointed == .notes
-    return Button { model.onStartNotes?() } label: {
-      Rectangle()
-        .fill(Voice.rec)
-        .frame(width: 12, height: 12)
-        .frame(width: 48, height: 48)
-        .voiceBox(fill: on ? Voice.surfaceRaised : Voice.surface, stroke: Voice.ink(on ? 0.4 : 0.16))
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .onHover { if $0 { pointed = .notes } }
-    .help("Record meeting notes")
-    .accessibilityLabel("Take notes")
-  }
-
-  /// Names what the pointer is on, with its shortcut.
+  /// Names the microphone, with its shortcut.
   private var launcherLabel: some View {
     HStack(spacing: 8) {
-      if pointed == .notes {
-        Text("Take notes").font(Voice.sans(12.5))
-      } else {
-        Text("Dictate").font(Voice.sans(12.5))
-        Keycap("⌃")
-      }
+      Text("Dictate").font(Voice.sans(12.5))
+      Keycap("⌃")
     }
     .labelBox()
   }
@@ -614,8 +578,15 @@ struct DictationHUDView: View {
     let stoppable = model.phase == .meeting || model.locked
     return stack {
       RecMark(pulses: !reduceMotion)
-      Waveform(levels: listening ? model.levels : [], vertical: vertical)
-        .frame(width: vertical ? 14 : 84, height: vertical ? 84 : 14)
+      if listening {
+        Waveform(levels: model.levels, vertical: vertical)
+          .frame(width: vertical ? 14 : 84, height: vertical ? 84 : 14)
+      } else {
+        // Taking notes: how long for, always in sight (read along the bar).
+        ElapsedTime(since: model.meetingStartedAt, ink: 0.9)
+          .rotationEffect(.degrees(vertical ? -90 : 0))
+          .frame(width: vertical ? 14 : 84, height: vertical ? 84 : 14)
+      }
       if stoppable {
         stopButton(listening ? model.onStop : model.onStopMeeting, help: listening ? "Stop dictation" : "Stop and write the notes")
       }
@@ -688,11 +659,7 @@ struct DictationHUDView: View {
       }
       .labelBox()
     case .meeting:
-      HStack(spacing: 8) {
-        Text(title).font(Voice.sans(12.5))
-        ElapsedTime(since: model.meetingStartedAt)
-      }
-      .labelBox()
+      Text(title).font(Voice.sans(12.5)).labelBox()
     case .done(false):
       HStack(spacing: 8) {
         Text(title).font(Voice.sans(12.5))
@@ -880,12 +847,13 @@ private struct Working: View {
 /// m:ss under an hour; past it hours and minutes, no seconds ("1h 42m").
 private struct ElapsedTime: View {
   let since: Date
+  var ink = 0.5
   var body: some View {
     TimelineView(.periodic(from: since, by: 1)) { context in
       let seconds = max(0, Int(context.date.timeIntervalSince(since)))
       Text(Self.format(seconds))
         .font(Voice.mono(10.5))
-        .foregroundStyle(Voice.ink(0.5))
+        .foregroundStyle(Voice.ink(ink))
         .monospacedDigit()
         .fixedSize()
     }

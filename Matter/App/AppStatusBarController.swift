@@ -234,16 +234,22 @@ final class AppStatusBarController: ObservableObject {
     recorder.state == .recording || recorder.state == .paused
   }
 
-  /// Something is being recorded: the screen, or audio such as meeting notes.
+  /// An audio recording that shows in the menu bar (a Camera Studio take).
+  /// Meeting notes don't: the badge would give them away in a shared screen.
+  private var isShowingAudioRecording: Bool {
+    audioActivity.current?.showsInMenuBar == true
+  }
+
+  /// Something is being recorded: the screen, or audio such as a take.
   /// Either one turns the menu bar item into the red REC badge.
   private var isShowingRecording: Bool {
-    isScreenRecording || audioActivity.current != nil
+    isScreenRecording || isShowingAudioRecording
   }
 
   /// The state and time the menu bar shows: the screen recorder's, else the
   /// audio recording's.
   private var displayedRecording: (state: RecordingState, duration: String) {
-    if !isScreenRecording, audioActivity.current != nil {
+    if !isScreenRecording, isShowingAudioRecording {
       return (.recording, audioActivity.formattedDuration)
     }
     return (recorder.state, recorder.formattedDuration)
@@ -315,7 +321,7 @@ final class AppStatusBarController: ObservableObject {
     guard let button = statusItem?.button else { return }
     // While recording, the mark turns into the red REC badge (it is also the stop
     // control when the hover bar is hidden: a click stops, as with ⌘⇧5).
-    // Audio recordings (meeting notes) show the same badge.
+    // Audio recordings show the same badge, except meeting notes.
     animateRecordingMorph(to: isShowingRecording ? 1 : 0)
     button.image = recordingMorph > 0
       ? menuBarIconRenderer.recordingBadge(progress: recordingMorph, paused: recorder.state == .paused)
@@ -476,6 +482,16 @@ final class AppStatusBarController: ObservableObject {
       stopItem.target = self
       stopItem.image = NSImage(systemSymbolName: "stop.fill", accessibilityDescription: nil)
       menu?.addItem(stopItem)
+      menu?.addItem(NSMenuItem.separator())
+    } else {
+      let meetingItem = NSMenuItem(
+        title: L10n.MenuPanel.recordMeeting,
+        action: #selector(recordMeetingAction),
+        keyEquivalent: ""
+      )
+      meetingItem.target = self
+      meetingItem.image = NSImage(systemSymbolName: "mic", accessibilityDescription: nil)
+      menu?.addItem(meetingItem)
       menu?.addItem(NSMenuItem.separator())
     }
 
@@ -975,8 +991,11 @@ final class AppStatusBarController: ObservableObject {
         ),
         isEnabled: canRecord)),
     ]).first
+    // Meeting notes have no classic menu entry to hide them with.
+    content.recordMeeting = MenuPanelItem(
+      action: .recordMeeting, icon: .voice, title: L10n.MenuPanel.recordMeeting, detail: L10n.MenuPanelHelp.recordMeeting,
+      isEnabled: audioActivity.current == nil)
     content.studios = visible([
-      (.browserStudio, MenuPanelItem(action: .browserStudio, icon: .browser, title: L10n.MenuPanel.browserStudio, detail: L10n.MenuPanelHelp.browserStudio)),
       (.cameraStudio, MenuPanelItem(action: .cameraStudio, icon: .camera, title: L10n.MenuPanel.cameraStudio, detail: L10n.MenuPanelHelp.cameraStudio)),
       (.soundStudio, MenuPanelItem(action: .soundStudio, icon: .sound, title: L10n.MenuPanel.soundStudio, detail: L10n.MenuPanelHelp.soundStudio)),
     ])
@@ -985,6 +1004,9 @@ final class AppStatusBarController: ObservableObject {
       (.videoProducer, MenuPanelItem(action: .videoProducer, icon: .producer, title: L10n.MenuPanel.videoProducer, detail: L10n.MenuPanelHelp.videoProducer)),
       (.videoLibrary, MenuPanelItem(action: .videoLibrary, icon: .motion, title: L10n.MenuPanel.videoLibrary, detail: L10n.MenuPanelHelp.videoLibrary)),
     ])
+    content.browserStudio = visible([
+      (.browserStudio, MenuPanelItem(action: .browserStudio, icon: .browser, title: L10n.MenuPanel.browserStudio, detail: L10n.MenuPanelHelp.browserStudio)),
+    ]).first
     // Clipboard history has no classic menu entry, so nothing hides it.
     content.library = visible([
       (.openHistory, MenuPanelItem(action: .history, icon: .history, title: L10n.MenuPanel.history, detail: L10n.MenuPanelHelp.history, keys: keys(.history))),
@@ -1058,6 +1080,7 @@ final class AppStatusBarController: ObservableObject {
     case .captureApplication: captureApplicationAction()
     case .recordScreen: recordScreenAction()
     case .recordApplication: recordApplicationAction()
+    case .recordMeeting: recordMeetingAction()
     case .pauseResumeRecording: togglePauseRecordingAction()
     case .stopRecording:
       if isScreenRecording {
@@ -1176,6 +1199,11 @@ final class AppStatusBarController: ObservableObject {
   @objc private func recordScreenAction() {
     logMenuAction("recordScreen")
     viewModel?.startRecordingFlow()
+  }
+
+  @objc private func recordMeetingAction() {
+    logMenuAction("recordMeeting")
+    NotetakerController.shared.start()
   }
 
   @objc private func recordApplicationAction() {
