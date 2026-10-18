@@ -21,9 +21,8 @@ struct VideoEditorProjectsListView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.xs) {
       HStack {
-        Text(L10n.VideoProject.projectsTitle.uppercased())
-          .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-          .tracking(0.8)
+        Text(L10n.VideoProject.projectsTitle)
+          .font(EditorBrand.label(13))
           .foregroundColor(.secondary)
         Spacer()
         Button {

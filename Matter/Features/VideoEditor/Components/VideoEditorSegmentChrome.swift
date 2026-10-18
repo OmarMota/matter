@@ -45,8 +45,8 @@ struct TimelineSegmentChrome: View {
   private let cornerRadius: CGFloat
 
   var body: some View {
-    // Hard edges, one flat fill, one border (brand/editor.html `.zseg`).
-    let shape = Rectangle()
+    // Rounded as the studio's clips, one flat fill, one border.
+    let shape = Radius.rect(cornerRadius)
 
     shape
       .fill(baseColor)
@@ -70,7 +70,7 @@ struct TimelineSegmentHandleIndicator: View {
   let gripOpacity: Double
 
   var body: some View {
-    Rectangle()
+    Capsule()
       .fill(EditorBrand.ink(gripOpacity * 0.6))
       .frame(width: 2, height: height * 0.5)
   }
@@ -81,7 +81,7 @@ struct TimelineTrackLaneWell: View {
   var body: some View {
     // A row of the timeline: a faint band and a hairline under it.
     Rectangle()
-      .fill(EditorBrand.ink(0.015))
-      .overlay(alignment: .bottom) { Rectangle().fill(EditorBrand.ink(0.06)).frame(height: 1) }
+      .fill(Color.clear)
+      .overlay(alignment: .bottom) { Rectangle().fill(EditorBrand.ink(0.05)).frame(height: 1) }
   }
 }

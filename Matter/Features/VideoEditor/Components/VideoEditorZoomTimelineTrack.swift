@@ -581,7 +581,7 @@ private struct ZoomBlockVisual: View, Equatable {
 
         if blockWidth >= extendedContentThreshold {
           Text("· \(segment.zoomType.displayName.lowercased())")
-            .font(EditorBrand.mono(10))
+            .font(EditorBrand.sans(11))
             .lineLimit(1)
         }
 
@@ -633,10 +633,10 @@ private struct ZoomPlaceholderView: View {
   private let labelThreshold: CGFloat = 92
 
   var body: some View {
-    Rectangle()
+    Radius.controlRect(forHeight: blockHeight)
       .fill(EditorBrand.ink(0.05))
       .overlay(
-        Rectangle()
+        Radius.controlRect(forHeight: blockHeight)
           .strokeBorder(
             EditorBrand.ink(0.4),
             style: StrokeStyle(lineWidth: 1, dash: [4, 3])

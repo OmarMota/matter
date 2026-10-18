@@ -121,8 +121,8 @@ struct VideoEditorSoundLaneView: View {
           content == .music ? L10n.VideoProject.musicLanePlaceholder : L10n.VideoProject.soundsLanePlaceholder,
           systemImage: "plus"
         )
-        .font(EditorBrand.mono(10))
-        .foregroundStyle(EditorBrand.ink(0.25))
+        .font(EditorBrand.sans(12))
+        .foregroundStyle(EditorBrand.faint)
         .labelStyle(.titleOnly)
         .padding(.horizontal, 8)
         .frame(height: height)
@@ -134,11 +134,11 @@ struct VideoEditorSoundLaneView: View {
       if let hover = hoverLocation, marquee == nil, dragGrab == nil, state.project != nil,
          hit(blocks, atX: hover.x) == nil, !state.hasSoundSelection {
         Text("+ " + (content == .music ? L10n.VideoProject.musicCaption : L10n.VideoProject.soundCaption))
-          .font(EditorBrand.mono(9.5))
-          .foregroundStyle(EditorBrand.chalk)
-          .padding(.horizontal, 5)
+          .font(EditorBrand.label(11))
+          .foregroundStyle(EditorBrand.ink94)
+          .padding(.horizontal, 7)
           .frame(height: height - Self.blockInset * 2)
-          .overlay(Rectangle().strokeBorder(EditorBrand.ink(0.45), style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
+          .overlay(Radius.rect(Radius.controlS).strokeBorder(EditorBrand.ink(0.45), style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
           .offset(x: min(hover.x, timelineWidth - 70), y: Self.blockInset)
           .allowsHitTesting(false)
       }
@@ -269,6 +269,13 @@ struct VideoEditorSoundLaneView: View {
 
   // MARK: - Drawing
 
+  /// A block's shape, as the studio's clips: small rounded corners, less on a
+  /// narrow one so a short cue stays a bar.
+  static func rounded(_ rect: CGRect) -> Path {
+    let radius = max(0, min(Radius.controlS, rect.width / 2 - 0.5, rect.height / 2))
+    return Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
+  }
+
   private func draw(_ blocks: [Block], in context: inout GraphicsContext, size: CGSize) {
     for block in blocks {
       let clip = block.clip
@@ -276,11 +283,11 @@ struct VideoEditorSoundLaneView: View {
       let preview = state.soundDragPreview
       let isDragging = preview?.ids.contains(clip.id) == true && !(preview?.duplicate == true && !block.isGhost)
       let rect = block.rect
-      let path = Path(rect)
+      let path = Self.rounded(rect)
       if block.isGhost {
         context.fill(path, with: .color(EditorBrand.selection.opacity(0.18)))
         context.stroke(
-          Path(rect.insetBy(dx: 0.5, dy: 0.5)), with: .color(EditorBrand.selection),
+          Self.rounded(rect.insetBy(dx: 0.5, dy: 0.5)), with: .color(EditorBrand.selection),
           style: StrokeStyle(lineWidth: 1, dash: [3, 2])
         )
         continue
@@ -303,7 +310,7 @@ struct VideoEditorSoundLaneView: View {
 
       let border = isSelected ? EditorBrand.selection : EditorBrand.ink(clip.isMuted ? 0.12 : 0.2)
       context.stroke(
-        Path(rect.insetBy(dx: isSelected ? 0.75 : 0.5, dy: isSelected ? 0.75 : 0.5)),
+        Self.rounded(rect.insetBy(dx: isSelected ? 0.75 : 0.5, dy: isSelected ? 0.75 : 0.5)),
         with: .color(border),
         style: StrokeStyle(lineWidth: isSelected ? 1.5 : 1, dash: clip.isMuted ? [3, 2] : [])
       )
@@ -329,31 +336,31 @@ struct VideoEditorSoundLaneView: View {
         context.draw(label, at: CGPoint(x: rect.maxX + 4, y: max(6, volumeY - 7)), anchor: .leading)
       }
 
-      // The name, in mono capitals at the block's top left, only inside the
-      // block: a short click stays a clean bar.
+      // The name, in bold at the block's top left, only inside the block: a
+      // short click stays a clean bar.
       let ink = isSelected ? EditorBrand.onSelection : EditorBrand.ink(clip.isMuted ? 0.35 : 0.8)
       if rect.width >= Self.labelMinWidth {
-        var label = clip.name.uppercased()
+        var label = clip.name
         if clip.effect?.dspVariant != nil {
-          label += " · " + VideoEditorSoundEffect.title(for: clip.effect?.variant ?? "").uppercased()
+          label += " · " + VideoEditorSoundEffect.title(for: clip.effect?.variant ?? "")
         }
         if state.renderingSoundIDs.contains(clip.id) { label += " …" }
         let text = context.resolve(
-          Text(label).font(EditorBrand.mono(9.5).weight(.medium)).tracking(0.6).foregroundColor(ink)
+          Text(label).font(EditorBrand.label(11)).foregroundColor(ink)
         )
         var clipped = context
         clipped.clip(to: Path(rect.insetBy(dx: 4, dy: 0)))
-        clipped.draw(text, at: CGPoint(x: rect.minX + 6, y: rect.minY + 4), anchor: .topLeading)
+        clipped.draw(text, at: CGPoint(x: rect.minX + 7, y: rect.minY + 3), anchor: .topLeading)
       }
     }
     // The take being recorded onto this track, growing with the playhead.
     if let session = state.recordingSession, session.track == content.trackID, session.playIndex != nil {
       let from = x(for: session.startSequence), to = max(from + 2, x(for: session.current))
       let rect = CGRect(x: from, y: Self.blockInset, width: to - from, height: size.height - Self.blockInset * 2)
-      context.fill(Path(rect), with: .color(EditorBrand.selection.opacity(0.22)))
-      context.stroke(Path(rect.insetBy(dx: 0.5, dy: 0.5)), with: .color(EditorBrand.selection), lineWidth: 1)
+      context.fill(Self.rounded(rect), with: .color(EditorBrand.selection.opacity(0.22)))
+      context.stroke(Self.rounded(rect.insetBy(dx: 0.5, dy: 0.5)), with: .color(EditorBrand.selection), lineWidth: 1)
       if rect.width > 40 {
-        let label = context.resolve(Text("● REC").font(EditorBrand.mono(9.5)).foregroundColor(EditorBrand.selection))
+        let label = context.resolve(Text("● REC").font(EditorBrand.label(11)).foregroundColor(EditorBrand.selection))
         context.draw(label, at: CGPoint(x: rect.minX + 6, y: rect.midY), anchor: .leading)
       }
     }

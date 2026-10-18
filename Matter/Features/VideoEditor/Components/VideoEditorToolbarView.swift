@@ -2,39 +2,12 @@
 //  VideoEditorToolbarView.swift
 //  Matter
 //
-//  Top toolbar for video editor with undo/redo, filename, and save actions
+//  Top toolbar for video editor, as the studio's header: where you are on the
+//  left (sidebar, Finder, info, then the title in bold), the actions on the right
+//  (REC with its orange dot).
 //
 
 import SwiftUI
-
-private enum VideoEditorToolbarSection: Hashable {
-  case left
-  case right
-}
-
-private struct VideoEditorToolbarSectionWidthKey: PreferenceKey {
-  static var defaultValue: [VideoEditorToolbarSection: CGFloat] = [:]
-
-  static func reduce(
-    value: inout [VideoEditorToolbarSection: CGFloat],
-    nextValue: () -> [VideoEditorToolbarSection: CGFloat]
-  ) {
-    value.merge(nextValue(), uniquingKeysWith: { _, next in next })
-  }
-}
-
-private extension View {
-  func measureVideoEditorToolbarWidth(for section: VideoEditorToolbarSection) -> some View {
-    background(
-      GeometryReader { proxy in
-        Color.clear.preference(
-          key: VideoEditorToolbarSectionWidthKey.self,
-          value: [section: proxy.size.width]
-        )
-      }
-    )
-  }
-}
 
 /// Top toolbar for video editor window
 struct VideoEditorToolbarView: View {
@@ -42,30 +15,20 @@ struct VideoEditorToolbarView: View {
 
   @State private var editingFilename: String = ""
   @State private var renameError: String?
-  @State private var leftSectionWidth: CGFloat = 0
-  @State private var rightSectionWidth: CGFloat = 0
   @FocusState private var isFilenameFieldFocused: Bool
 
   var body: some View {
     HStack(spacing: WindowSpacingConfiguration.default.toolbarItemSpacing) {
       leftSection
         .fixedSize(horizontal: true, vertical: false)
-        .measureVideoEditorToolbarWidth(for: .left)
-        .frame(width: reservedSideWidth, alignment: .leading)
       centerSection
-        .frame(maxWidth: .infinity, alignment: .center)
-        .padding(.horizontal, WindowSpacingConfiguration.default.toolbarItemSpacing)
+        .layoutPriority(-1)
+      Spacer(minLength: WindowSpacingConfiguration.default.toolbarItemSpacing)
       rightSection
         .fixedSize(horizontal: true, vertical: false)
-        .measureVideoEditorToolbarWidth(for: .right)
-        .frame(width: reservedSideWidth, alignment: .trailing)
     }
     .windowToolbarPadding()
     .liquidGlassGroup(spacing: Spacing.xs)
-    .onPreferenceChange(VideoEditorToolbarSectionWidthKey.self) { widths in
-      leftSectionWidth = widths[.left] ?? 0
-      rightSectionWidth = widths[.right] ?? 0
-    }
   }
 
   // MARK: - Left Section
@@ -170,10 +133,11 @@ struct VideoEditorToolbarView: View {
           .onExitCommand(perform: cancelRename)
       } else {
         Text(state.displayTitle)
-          .font(.system(size: 13, weight: .medium))
+          .font(EditorBrand.label(14))
+          .foregroundStyle(EditorBrand.ink94)
           .lineLimit(1)
           .truncationMode(.middle)
-          .frame(maxWidth: 320)
+          .padding(.leading, 4)
 
         // A project's video is Matter's own copy: its title is the project's.
         if state.project == nil {
@@ -195,7 +159,6 @@ struct VideoEditorToolbarView: View {
           .truncationMode(.tail)
       }
     }
-    .frame(maxWidth: .infinity, alignment: .center)
     .background {
       if state.isRenamingFile {
         Button(action: cancelRename) {
@@ -230,21 +193,18 @@ struct VideoEditorToolbarView: View {
       }
     } label: {
       HStack(spacing: 8) {
-        Rectangle().fill(EditorBrand.selection).frame(width: 8, height: 8)
+        Circle().fill(EditorBrand.selection).frame(width: 8, height: 8)
           .opacity(state.isRecording ? 0.4 : 1)
         Text(state.isRecording ? L10n.VideoProject.stopShort + " · " + armed : L10n.VideoProject.record + " → " + armed)
       }
     }
-    .buttonStyle(EditorMonoButtonStyle(isOn: state.isRecording || state.isRecordPanelOpen, accent: state.isRecording ? EditorBrand.selection : nil, height: 28))
-    .overlay(Rectangle().strokeBorder(EditorBrand.hairline, lineWidth: 1))
+    .buttonStyle(EditorRowButtonStyle(isOn: state.isRecording || state.isRecordPanelOpen, accent: state.isRecording ? EditorBrand.selection : nil, height: 30))
+    .padding(3)
+    .editorPanel()
     .help(L10n.VideoProject.recordTitle + " (R)")
   }
 
   // MARK: - Helpers
-
-  private var reservedSideWidth: CGFloat {
-    max(leftSectionWidth, rightSectionWidth)
-  }
 
   private var trafficLightsInsetWidth: CGFloat {
     let trafficConfig = TrafficLightConfiguration.default

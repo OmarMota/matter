@@ -112,7 +112,7 @@ struct VideoEditorSoundLibrarySheet: View {
     }
     .padding(8)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .overlay(Rectangle().strokeBorder(EditorBrand.control, lineWidth: 1))
+    .background(EditorBrand.deep, in: Radius.rect(Radius.tile))
   }
 
   // MARK: - Filters
@@ -122,9 +122,10 @@ struct VideoEditorSoundLibrarySheet: View {
       TextField(L10n.VideoProject.searchSounds, text: $query)
         .textFieldStyle(.plain)
         .font(EditorBrand.sans(12.5))
-        .padding(.horizontal, 8)
-        .frame(height: 28)
-        .overlay(Rectangle().strokeBorder(EditorBrand.control, lineWidth: 1))
+        .padding(.horizontal, 10)
+        .frame(height: 30)
+        .background(EditorBrand.deep, in: Radius.controlRect(forHeight: 30))
+        .overlay(Radius.controlRect(forHeight: 30).strokeBorder(EditorBrand.hairline, lineWidth: 1))
       Picker("", selection: $category) {
         ForEach(categories, id: \.self) { Text($0).tag($0) }
       }
@@ -193,23 +194,23 @@ struct VideoEditorSoundLibrarySheet: View {
           .foregroundStyle(EditorBrand.chalk)
           .lineLimit(1)
         Text(([item.category] + (item.detail.isEmpty ? [] : [item.detail])).joined(separator: " · "))
-          .font(EditorBrand.mono(9.5))
-          .foregroundStyle(EditorBrand.ink40)
+          .font(EditorBrand.sans(11))
+          .foregroundStyle(EditorBrand.quiet)
           .lineLimit(1)
       }
       Spacer(minLength: 8)
       if item.usageCount > 0 {
         Text(L10n.VideoProject.usedByClips(item.usageCount))
-          .font(EditorBrand.mono(9.5))
-          .foregroundStyle(EditorBrand.chalk)
-          .padding(.horizontal, 5)
-          .frame(height: 16)
-          .overlay(Rectangle().strokeBorder(EditorBrand.ink(0.35), lineWidth: 1))
+          .font(EditorBrand.sans(11))
+          .foregroundStyle(EditorBrand.ink94)
+          .padding(.horizontal, 7)
+          .frame(height: 18)
+          .background(EditorBrand.ink(0.08), in: Capsule())
       }
       if let duration = item.duration {
         Text(String(format: "%.2f s", duration))
-          .font(EditorBrand.mono(10))
-          .foregroundStyle(EditorBrand.ink50)
+          .font(EditorBrand.mono(11))
+          .foregroundStyle(EditorBrand.quiet)
       }
     }
     .padding(.horizontal, 16)

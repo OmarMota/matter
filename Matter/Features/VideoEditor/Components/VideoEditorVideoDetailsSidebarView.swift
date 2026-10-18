@@ -114,7 +114,6 @@ private struct SidebarSection<Content: View>: View {
       Text(title)
         .font(Typography.labelSmall)
         .foregroundColor(SidebarColors.labelSecondary)
-        .textCase(.uppercase)
       content
     }
   }

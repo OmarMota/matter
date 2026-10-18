@@ -787,10 +787,10 @@ private struct SpeedPlaceholderView: View {
   private let labelThreshold: CGFloat = 92
 
   var body: some View {
-    Rectangle()
+    Radius.controlRect(forHeight: blockHeight)
       .fill(EditorBrand.ink(0.05))
       .overlay(
-        Rectangle()
+        Radius.controlRect(forHeight: blockHeight)
           .strokeBorder(
             EditorBrand.ink(0.4),
             style: StrokeStyle(lineWidth: 1, dash: [4, 3])

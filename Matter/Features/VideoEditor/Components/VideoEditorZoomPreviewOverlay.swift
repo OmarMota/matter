@@ -64,9 +64,9 @@ struct ZoomableVideoPlayerSection: View {
         if isOverSpace {
           Color.black
             .overlay(
-              Text(L10n.VideoEditor.spaceLabel.uppercased())
-                .font(EditorBrand.mono(12))
-                .foregroundStyle(EditorBrand.ink40)
+              Text(L10n.VideoEditor.spaceLabel)
+                .font(EditorBrand.label(13))
+                .foregroundStyle(EditorBrand.quiet)
             )
             .allowsHitTesting(false)
         }
@@ -94,7 +94,6 @@ struct ZoomableVideoPlayerSection: View {
         PictureProgressLine(state: state, playbackState: playbackState, width: compositeSize.width)
           .allowsHitTesting(false)
       }
-      .overlay(Rectangle().strokeBorder(EditorBrand.hairline, lineWidth: 1).allowsHitTesting(false))
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignmentValue)
     }
     .onReceive(playbackState.$currentTime) { time in
@@ -376,7 +375,7 @@ private struct PictureTimeStamp: View {
       .foregroundStyle(EditorBrand.chalk)
       .padding(.horizontal, 8)
       .padding(.vertical, 4)
-      .background(Color.black.opacity(0.7))
+      .background(Color.black.opacity(0.6), in: Capsule())
   }
 }
 

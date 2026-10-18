@@ -57,6 +57,8 @@ struct VideoEditorClipStripView: View, Equatable {
   private static let spaceInset: CGFloat = 8
   /// Height of the name chip above a piece, and its gap to the piece.
   static let chipHeight: CGFloat = 20
+  /// A piece's shape, as the studio's clips: small rounded corners.
+  static let pieceShape = Radius.rect(Radius.controlS)
   static let chipGap: CGFloat = 6
   /// Pointer travel before a press turns from "select" into "reorder".
   private static let reorderThreshold: CGFloat = 6
@@ -186,8 +188,8 @@ struct VideoEditorClipStripView: View, Equatable {
       Spacer()
       ProgressView().scaleEffect(0.6)
       Text(L10n.VideoEditorTimeline.extractingFrames)
-        .font(EditorBrand.mono(10.5))
-        .foregroundStyle(EditorBrand.ink40)
+        .font(EditorBrand.sans(12))
+        .foregroundStyle(EditorBrand.quiet)
       Spacer()
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -208,21 +210,22 @@ struct VideoEditorClipStripView: View, Equatable {
       HatchPattern(spacing: 12, lineWidth: 6)
         .fill(EditorBrand.ink(isSelected ? 0.16 : 0.07))
         .clipped()
-      Rectangle()
+      Self.pieceShape
         .strokeBorder(
           isSelected ? EditorBrand.selection : EditorBrand.ink(0.22),
           style: StrokeStyle(lineWidth: 1, dash: isSelected ? [] : [4, 3])
         )
       if width > 34 {
         Text(String(format: "%.1f s", gap.duration))
-          .font(EditorBrand.mono(10))
-          .foregroundStyle(isSelected ? EditorBrand.selection : EditorBrand.ink50)
+          .font(EditorBrand.mono(11))
+          .foregroundStyle(isSelected ? EditorBrand.selection : EditorBrand.quiet)
           .lineLimit(1)
           .padding(.horizontal, 4)
           .background(EditorBrand.panel)
       }
     }
     .frame(width: width, height: height)
+    .clipShape(Self.pieceShape)
     .contentShape(Rectangle())
     .offset(x: start, y: Self.spaceInset)
     .onTapGesture { location in
@@ -264,20 +267,21 @@ struct VideoEditorClipStripView: View, Equatable {
         .padding(.vertical, 4)
         .padding(.horizontal, showsGrips ? Self.gripWidth : 0)
 
-      Rectangle()
-        .strokeBorder(
-          isSelected ? EditorBrand.selection : EditorBrand.hairline,
-          lineWidth: isSelected ? 2 : 1
-        )
-        .allowsHitTesting(false)
-
       if showsGrips {
         grip(isSelected: isSelected)
         grip(isSelected: isSelected)
           .offset(x: width - Self.gripWidth)
       }
+
+      Self.pieceShape
+        .strokeBorder(
+          isSelected ? EditorBrand.selection : EditorBrand.hairline,
+          lineWidth: isSelected ? 2 : 1
+        )
+        .allowsHitTesting(false)
     }
     .frame(width: width, height: trackHeight)
+    .clipShape(Self.pieceShape)
     // The frames are visual content only. Keep the entire block as one reliable
     // pointer target, including cells whose image has transparent areas.
     .contentShape(Rectangle())
@@ -309,24 +313,23 @@ struct VideoEditorClipStripView: View, Equatable {
   /// The piece's name and length in a chip above it; orange when selected.
   private func nameChip(_ placement: TimelineSequence.Placement, width: CGFloat, isSelected: Bool) -> some View {
     HStack(spacing: 6) {
-      Rectangle()
-        .fill(isSelected ? Color.black : EditorBrand.ink50)
-        .frame(width: 12, height: 12)
+      Image(systemName: "film")
+        .font(.system(size: 10, weight: .semibold))
+        .foregroundStyle(isSelected ? EditorBrand.onSelection : EditorBrand.soft)
       Text(name(of: placement.clip))
-        .font(EditorBrand.sans(11))
-        .foregroundStyle(isSelected ? EditorBrand.onSelection : EditorBrand.ink80)
+        .font(EditorBrand.label(11))
+        .foregroundStyle(isSelected ? EditorBrand.onSelection : EditorBrand.ink94)
         .lineLimit(1)
       Text(EditorBrand.clock(placement.duration))
-        .font(EditorBrand.mono(10))
-        .foregroundStyle(isSelected ? EditorBrand.onSelection.opacity(0.6) : EditorBrand.ink40)
+        .font(EditorBrand.mono(11))
+        .foregroundStyle(isSelected ? EditorBrand.onSelection.opacity(0.6) : EditorBrand.quiet)
         .lineLimit(1)
         .fixedSize()
     }
-    .padding(.leading, 4)
+    .padding(.leading, 6)
     .padding(.trailing, 8)
     .frame(height: Self.chipHeight)
-    .background(isSelected ? EditorBrand.selection : EditorBrand.ink(0.06))
-    .overlay(Rectangle().strokeBorder(isSelected ? Color.clear : EditorBrand.hairline, lineWidth: 1))
+    .background(isSelected ? EditorBrand.selection : EditorBrand.ink(0.08), in: Radius.controlRect(forHeight: Self.chipHeight))
     .fixedSize()
     .frame(maxWidth: max(0, width), alignment: .leading)
     .clipped()
@@ -336,7 +339,7 @@ struct VideoEditorClipStripView: View, Equatable {
   private func grip(isSelected: Bool) -> some View {
     ZStack {
       if isSelected { EditorBrand.selection }
-      Rectangle()
+      Capsule()
         .fill(isSelected ? EditorBrand.onSelection : EditorBrand.ink(0.35))
         .frame(width: 2, height: 22)
     }
@@ -531,11 +534,11 @@ struct VideoEditorClipStripView: View, Equatable {
           .lineLimit(1)
       }
       .foregroundStyle(EditorBrand.chalk)
-      .padding(.horizontal, 6)
+      .padding(.horizontal, 7)
       .padding(.vertical, 3)
       .fixedSize()
-      .background(Color.black)
-      .overlay(Rectangle().strokeBorder(EditorBrand.ink(0.4), lineWidth: 1))
+      .background(EditorBrand.surface, in: Capsule())
+      .overlay(Capsule().strokeBorder(EditorBrand.hairline, lineWidth: 1))
       .offset(x: flips ? contentX - tagWidth - 6 : contentX + 6, y: 0)
     }
     .frame(width: timelineWidth, height: trackHeight, alignment: .topLeading)

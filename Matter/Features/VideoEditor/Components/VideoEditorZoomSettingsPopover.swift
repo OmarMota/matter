@@ -190,8 +190,8 @@ struct ZoomSettingsPopover: View {
       } label: {
         Text(L10n.Common.delete)
       }
-      .buttonStyle(EditorMonoButtonStyle(height: 24))
-      .overlay(Rectangle().strokeBorder(EditorBrand.hairline, lineWidth: 1))
+      .buttonStyle(EditorRowButtonStyle(height: 28))
+      .overlay(Radius.controlRect(forHeight: 28).strokeBorder(EditorBrand.hairline, lineWidth: 1))
     }
   }
 

@@ -49,7 +49,8 @@ struct VideoEditorSoundInspector: View {
           range: VideoEditorDecibels.floor ... 6,
           step: 0.5,
           format: VideoEditorLaneHeaderLabel.full,
-          height: 32
+          height: 40,
+          rounded: true
         )
         if clip.isMusic {
           MatterSlider(
@@ -58,7 +59,8 @@ struct VideoEditorSoundInspector: View {
             range: 0 ... VideoEditorSoundClip.maxFade,
             step: 0.1,
             format: { String(format: "%.1f s", $0) },
-            height: 32
+            height: 40,
+            rounded: true
           )
           MatterSlider(
             label: L10n.VideoProject.fadeOut,
@@ -66,7 +68,8 @@ struct VideoEditorSoundInspector: View {
             range: 0 ... VideoEditorSoundClip.maxFade,
             step: 0.1,
             format: { String(format: "%.1f s", $0) },
-            height: 32
+            height: 40,
+            rounded: true
           )
         }
       }
@@ -100,7 +103,7 @@ struct VideoEditorSoundInspector: View {
           .foregroundStyle(EditorBrand.chalk)
           .lineLimit(1)
         Text(subtitle(clip))
-          .font(EditorBrand.mono(10))
+          .font(EditorBrand.sans(12))
           .foregroundStyle(EditorBrand.ink40)
           .lineLimit(1)
       }
@@ -130,7 +133,7 @@ struct VideoEditorSoundInspector: View {
   private func subtitle(_ clip: VideoEditorSoundClip) -> String {
     let time = state.soundSequenceStart(for: clip).map { EditorBrand.clockTenths($0) } ?? "—"
     let length = String(format: "%.2f s", state.soundDuration(for: clip))
-    return "\(clip.kind.uppercased()) · \(time) · \(length)"
+    return "\(clip.kind.capitalized) · \(time) · \(length)"
   }
 
   // MARK: - Ducking
@@ -160,7 +163,8 @@ struct VideoEditorSoundInspector: View {
           range: VideoEditorDucking.depthRange,
           step: 1,
           format: { String(format: "%.0f dB", $0).replacingOccurrences(of: "-", with: "−") },
-          height: 28
+          height: 40,
+          rounded: true
         )
         duckTime(clip, "attack", L10n.VideoProject.attack, ducking.attack, VideoEditorDucking.attackRange, 0.005) {
           $0.attack = $1
@@ -203,7 +207,8 @@ struct VideoEditorSoundInspector: View {
       range: range,
       step: step,
       format: { "\(Int(($0 * 1000).rounded())) ms" },
-      height: 28
+      height: 40,
+      rounded: true
     )
   }
 
@@ -222,10 +227,9 @@ struct VideoEditorSoundInspector: View {
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .frame(maxWidth: .infinity)
-            .frame(height: 24)
-            .foregroundStyle(isOn ? Color.black : EditorBrand.ink80)
-            .background(isOn ? EditorBrand.chalk : EditorBrand.ink(0.05))
-            .overlay(Rectangle().strokeBorder(EditorBrand.control, lineWidth: isOn ? 0 : 1))
+            .frame(height: 26)
+            .foregroundStyle(isOn ? EditorBrand.chalkInk : EditorBrand.soft)
+            .background(isOn ? EditorBrand.chalk : EditorBrand.ink(0.06), in: Radius.controlRect(forHeight: 26))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -283,7 +287,8 @@ struct VideoEditorSoundInspector: View {
       range: range,
       step: step,
       format: format,
-      height: 28
+      height: 40,
+      rounded: true
     )
   }
 
@@ -299,10 +304,9 @@ struct VideoEditorSoundInspector: View {
           Label(L10n.VideoProject.applyToAll(kind: clip.kind, count: others + 1), systemImage: "square.on.square")
             .font(EditorBrand.sans(12))
             .frame(maxWidth: .infinity)
-            .frame(height: 28)
-            .foregroundStyle(EditorBrand.chalk)
-            .background(EditorBrand.ink(0.06))
-            .overlay(Rectangle().strokeBorder(EditorBrand.control, lineWidth: 1))
+            .frame(height: 30)
+            .foregroundStyle(EditorBrand.ink94)
+            .background(EditorBrand.ink(0.07), in: Radius.controlRect(forHeight: 30))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

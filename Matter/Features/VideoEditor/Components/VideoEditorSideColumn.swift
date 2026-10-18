@@ -2,10 +2,10 @@
 //  VideoEditorSideColumn.swift
 //  Matter
 //
-//  The column beside the picture (studio-timeline mockup): the keys in a
-//  panel that folds to its title, and under it one frosted panel with what is
-//  being worked on — a sound's settings, Record and the Audio Producer, the
-//  selection, or the project when nothing is selected. It replaces the popovers that used to open on the
+//  The column beside the picture, as the studio's side column: one card with
+//  what is being worked on — a sound's settings, Record and the Audio Producer,
+//  the selection, or the project when nothing is selected — and under it the
+//  keys, in a card that folds to its title. It replaces the popovers that used to open on the
 //  timeline, so the timeline never jumps when the selection changes.
 //
 
@@ -15,18 +15,19 @@ import SwiftUI
 struct VideoEditorSideColumn: View {
   @ObservedObject var state: VideoEditorState
 
-  static let width: CGFloat = 320
+  /// The studio's side column is 312 wide.
+  static let width: CGFloat = 312
 
   /// The keys fold away to their title; the choice is kept.
   @AppStorage("videoEditor.keysExpanded") private var keysExpanded = false
 
   var body: some View {
     ScrollView(.vertical) {
-      VStack(spacing: 8) {
-        keys
+      VStack(spacing: VideoEditorMainView.gap) {
         primary
+        keys
       }
-      .padding(.bottom, 8)
+      .padding(.bottom, VideoEditorMainView.gap)
     }
     .scrollIndicators(.never)
     .frame(width: Self.width)
@@ -58,17 +59,21 @@ struct VideoEditorSideColumn: View {
   ) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack {
-        EditorCaption(text: caption)
+        Text(caption)
+          .font(EditorBrand.display(15))
+          .foregroundStyle(EditorBrand.ink94)
+          .lineLimit(1)
         Spacer()
         Button(action: close) {
-          Image(systemName: "xmark").font(.system(size: 10, weight: .semibold))
+          Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
         }
-        .buttonStyle(EditorIconButtonStyle(size: 22, isBordered: false))
+        .buttonStyle(EditorIconButtonStyle(size: 26))
         .help(L10n.VideoProject.close)
         .accessibilityLabel(L10n.VideoProject.close)
       }
-      .padding(.horizontal, 14)
-      .padding(.top, 10)
+      .padding(.leading, 12)
+      .padding(.trailing, 6)
+      .padding(.top, 8)
       content()
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -83,11 +88,11 @@ struct VideoEditorSideColumn: View {
       (state.soundTracks + [state.musicTrack]).first { $0.id == id }?.label
     }
     let primary = sounds[0]
-    return VStack(alignment: .leading, spacing: 10) {
+    return VStack(alignment: .leading, spacing: 8) {
       EditorCaption(text: L10n.VideoProject.selectionCaption)
       Text(sounds.count == 1 ? primary.name : L10n.VideoProject.selectedCount(sounds.count))
-        .font(EditorBrand.sans(16))
-        .foregroundStyle(EditorBrand.chalk)
+        .font(EditorBrand.display(15))
+        .foregroundStyle(EditorBrand.ink94)
         .lineLimit(1)
       EditorFacts(rows: [
         (L10n.VideoProject.factFrom, EditorBrand.clockTenths(from)),
@@ -104,21 +109,22 @@ struct VideoEditorSideColumn: View {
         range: VideoEditorDecibels.floor ... 6,
         step: 0.5,
         format: VideoEditorLaneHeaderLabel.full,
-        height: 30
+        height: 40,
+        rounded: true
       )
     }
-    .padding(14)
+    .padding(12)
     .frame(maxWidth: .infinity, alignment: .leading)
     .editorPanel()
   }
 
   private var nothingSelected: some View {
     let armed = state.recordTargets.first { $0.id == state.recordTarget }?.label ?? "—"
-    return VStack(alignment: .leading, spacing: 10) {
+    return VStack(alignment: .leading, spacing: 8) {
       EditorCaption(text: L10n.VideoProject.noSelectionCaption)
       Text(state.displayTitle)
-        .font(EditorBrand.sans(16))
-        .foregroundStyle(EditorBrand.chalk)
+        .font(EditorBrand.display(15))
+        .foregroundStyle(EditorBrand.ink94)
         .lineLimit(2)
       EditorFacts(rows: [
         (L10n.VideoProject.factLength, EditorBrand.clockTenths(CMTimeGetSeconds(state.timelineDuration))),
@@ -127,7 +133,7 @@ struct VideoEditorSideColumn: View {
         (L10n.VideoProject.factArmed, armed),
       ])
     }
-    .padding(14)
+    .padding(12)
     .frame(maxWidth: .infinity, alignment: .leading)
     .editorPanel()
   }
@@ -153,11 +159,13 @@ struct VideoEditorSideColumn: View {
         keysExpanded.toggle()
       } label: {
         HStack {
-          EditorCaption(text: L10n.VideoProject.keysCaption)
+          Text(L10n.VideoProject.keysCaption)
+            .font(EditorBrand.display(15))
+            .foregroundStyle(EditorBrand.ink94)
           Spacer()
           Image(systemName: keysExpanded ? "chevron.up" : "chevron.down")
-            .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(EditorBrand.ink40)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(EditorBrand.quiet)
         }
         .contentShape(Rectangle())
       }
@@ -171,16 +179,15 @@ struct VideoEditorSideColumn: View {
             GridRow {
               EditorKbd(keys: row.0)
               Text(row.1)
-                .font(EditorBrand.sans(12, weight: .regular))
-                .foregroundStyle(EditorBrand.ink60)
+                .font(EditorBrand.sans(12))
+                .foregroundStyle(EditorBrand.quiet)
                 .lineLimit(1)
             }
           }
         }
       }
     }
-    .padding(.horizontal, 14)
-    .padding(.vertical, keysExpanded ? 14 : 10)
+    .padding(12)
     .frame(maxWidth: .infinity, alignment: .leading)
     .editorPanel()
   }

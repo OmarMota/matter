@@ -2,9 +2,9 @@
 //  VideoEditorBottomBar.swift
 //  Matter
 //
-//  The output bar at the bottom of the editor (brand/editor.html): FORMAT, SIZE and
-//  QUALITY side by side, the size it will be in big mono with the output pixels and
-//  length under it, and the chalk Save slab. Save keeps the Save as Copy / Replace
+//  The output bar at the bottom of the editor, a panel like the others: Format, Size
+//  and Quality side by side, the size it will be in mono with the output pixels and
+//  length under it, and the chalk Save pill. Save keeps the Save as Copy / Replace
 //  choice behind it. Audio disables size and quality. GIF makes an animated GIF of the
 //  edit (Quality is its frame rate) up to `VideoEditorGIFOutput.maximumDuration`; a
 //  GIF capture keeps its own format. Anything unavailable says why on hover.
@@ -76,34 +76,29 @@ struct VideoEditorBottomBar: View {
       Spacer(minLength: 0)
 
       Button(L10n.Common.cancel, action: onCancel)
-        .buttonStyle(.plain)
-        .font(EditorBrand.sans(12.5))
-        .foregroundStyle(EditorBrand.ink60)
-        .padding(.horizontal, 8)
-        .frame(height: 32)
+        .buttonStyle(EditorRowButtonStyle())
 
       Button(action: onConvert) {
         HStack(spacing: 10) {
           Text(primaryActionTitle)
-          KeyCaps(combo: KeyCombo(["⌘", "S"]), size: 9.5, color: .black)
+          KeyCaps(combo: KeyCombo(["⌘", "S"]), size: 9.5, color: EditorBrand.chalkInk)
         }
       }
       .buttonStyle(EditorSlabButtonStyle())
       .keyboardShortcut("s", modifiers: [.command])
       .help(L10n.VideoEditor.saveHint)
     }
-    .padding(.horizontal, 16)
-    .padding(.top, 12)
-    .padding(.bottom, 14)
-    .background(EditorBrand.black)
-    .overlay(alignment: .top) {
-      Rectangle().fill(EditorBrand.hairline).frame(height: 1)
-    }
+    .padding(.horizontal, 12)
+    .padding(.vertical, 10)
+    .editorPanel()
+    .padding(.horizontal, VideoEditorMainView.gutter)
+    .padding(.bottom, VideoEditorMainView.gutter)
   }
 
   private func option<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
     VStack(alignment: .leading, spacing: 6) {
       EditorCaption(text: title)
+        .padding(.leading, 4)
       content()
     }
   }
@@ -257,12 +252,12 @@ struct VideoEditorBottomBar: View {
   private var estimate: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(estimatedSizeText)
-        .font(EditorBrand.mono(16))
-        .foregroundStyle(EditorBrand.chalk)
+        .font(EditorBrand.mono(15).weight(.semibold))
+        .foregroundStyle(EditorBrand.ink94)
         .lineLimit(1)
       Text(specText)
-        .font(EditorBrand.mono(10.5))
-        .foregroundStyle(EditorBrand.ink40)
+        .font(EditorBrand.mono(11))
+        .foregroundStyle(EditorBrand.quiet)
         .lineLimit(1)
     }
     .fixedSize()

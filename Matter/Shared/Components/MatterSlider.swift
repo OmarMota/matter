@@ -5,6 +5,8 @@
 //  The brand slider: a wide bar with hard edges, the label and the value
 //  inside, a glass fill that ends in a line handle, dots on the empty part.
 //  When the handle would cross the label it waits at the left edge.
+//  `rounded` draws it as the Video Editor's and the studio's bar instead (the
+//  Recorder widget's language): rounded, no outline, no dots, a short handle.
 //  Drag anywhere or click to jump; arrows step (Shift ×10); VoiceOver
 //  adjusts it like any slider.
 //
@@ -25,6 +27,8 @@ struct MatterSlider: View {
   var fontSize: CGFloat = 13
   /// True when a drag begins, false when it ends — for callers that group a drag into one undo.
   var onEditingChanged: ((Bool) -> Void)? = nil
+  /// The widget-language bar (Video Editor): rounded corners, no outline, no dots.
+  var rounded = false
 
   @FocusState private var focused: Bool
   @State private var dragging = false
@@ -42,28 +46,36 @@ struct MatterSlider: View {
       // Without a label there is nothing to wait behind: the handle follows the fill from the start.
       let handleX = label.isEmpty ? max(0, min(end - 2, valueStart)) : end - 12 < labelEnd ? 7 : min(end - 12, valueStart)
       ZStack(alignment: .leading) {
-        Rectangle().fill(ink.opacity(focused ? 0.07 : 0.045))
-        HStack(spacing: 0) {
-          ForEach(0..<9, id: \.self) { index in
-            Rectangle().fill(ink.opacity(0.22)).frame(width: 2, height: 2)
-            if index < 8 { Spacer(minLength: 0) }
+        Rectangle().fill(ink.opacity(rounded ? (focused ? 0.08 : 0.06) : (focused ? 0.07 : 0.045)))
+        if !rounded {
+          HStack(spacing: 0) {
+            ForEach(0..<9, id: \.self) { index in
+              Rectangle().fill(ink.opacity(0.22)).frame(width: 2, height: 2)
+              if index < 8 { Spacer(minLength: 0) }
+            }
           }
+          .padding(.leading, labelEnd)
+          .padding(.trailing, 14 + textWidth(format(value)) + 12)
         }
-        .padding(.leading, labelEnd)
-        .padding(.trailing, 14 + textWidth(format(value)) + 12)
-        Rectangle().fill(ink.opacity(0.16)).frame(width: max(0, end))
-        Rectangle().fill(ink.opacity(0.85)).frame(width: 2, height: height * 0.45).offset(x: handleX)
+        Rectangle().fill(ink.opacity(rounded && dragging ? 0.22 : 0.16)).frame(width: max(0, end))
+        if rounded {
+          Capsule().fill(ink.opacity(dragging ? 0.94 : 0.7)).frame(width: 2, height: min(16, height * 0.45)).offset(x: handleX)
+        } else {
+          Rectangle().fill(ink.opacity(0.85)).frame(width: 2, height: height * 0.45).offset(x: handleX)
+        }
         HStack {
-          Text(label).foregroundStyle(ink.opacity(0.6))
+          Text(label).foregroundStyle(ink.opacity(rounded ? 0.7 : 0.6))
           Spacer(minLength: 8)
           Text(format(value)).foregroundStyle(ink).monospacedDigit()
+            .font(rounded ? .system(size: fontSize, design: .monospaced) : .system(size: fontSize))
         }
         .font(.system(size: fontSize))
         .padding(.leading, 16)
         .padding(.trailing, 12)
       }
-      .overlay(Rectangle().strokeBorder(ink.opacity(focused ? 0.28 : 0.07), lineWidth: 1))
-      .contentShape(Rectangle())
+      .clipShape(rounded ? AnyShape(Radius.controlRect(forHeight: height)) : AnyShape(Rectangle()))
+      .overlay(rounded ? nil : Rectangle().strokeBorder(ink.opacity(focused ? 0.28 : 0.07), lineWidth: 1))
+      .contentShape(rounded ? AnyShape(Radius.controlRect(forHeight: height)) : AnyShape(Rectangle()))
       .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
         focused = true
         if !dragging {

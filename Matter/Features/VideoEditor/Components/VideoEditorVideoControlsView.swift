@@ -2,8 +2,8 @@
 //  VideoEditorVideoControlsView.swift
 //  Matter
 //
-//  The transport under the picture, as frosted panels (studio-timeline mockup):
-//  PLAY with the frame and 5 s steps, a progress line to scrub and the time;
+//  The transport under the picture, as the studio's: panels of 34 pt rows.
+//  Play with the frame and 5 s steps, a progress line to scrub and the time;
 //  then history, add and Delete; then the two timeline tools (Select, Cut)
 //  and the safe-area guides. The zoom lives on the timeline's ruler.
 //
@@ -20,8 +20,8 @@ struct VideoControlsView: View {
 
   /// The long jump of the outer transport buttons (and ⇧← / ⇧→).
   static let jumpSeconds: Double = 5
-  /// The row's buttons: compact, so the picture and the timeline get the room.
-  static let buttonSize: CGFloat = 28
+  /// The row's buttons: the panels' 34 pt rows.
+  static let buttonSize: CGFloat = EditorBrand.rowHeight
 
   init(state: VideoEditorState) {
     _state = ObservedObject(wrappedValue: state)
@@ -33,44 +33,32 @@ struct VideoControlsView: View {
     HStack(spacing: 8) {
       transport
         .frame(maxWidth: .infinity)
-        .editorPanel()
+        .editorRowPanel()
 
       history
-        .editorPanel()
+        .editorRowPanel()
 
       if !state.isGIF {
         tools
-          .editorPanel()
+          .editorRowPanel()
       }
     }
-    .frame(height: 44)
-    .padding(.horizontal, 12)
-    .padding(.vertical, 8)
+    .frame(height: EditorBrand.rowHeight + EditorBrand.panelPadding * 2)
+    .padding(.horizontal, VideoEditorMainView.gutter)
+    .padding(.top, VideoEditorMainView.gap)
   }
 
   // MARK: - Playback
 
   private var transport: some View {
-    HStack(spacing: 14) {
+    HStack(spacing: 2) {
       Button {
         state.togglePlayback()
       } label: {
-        HStack(spacing: 10) {
-          Image(systemName: playbackState.isPlaying ? "stop.fill" : "play.fill")
-            .font(.system(size: 11, weight: .bold))
-            .foregroundStyle(playbackState.isPlaying ? EditorBrand.selection : EditorBrand.chalk)
-          Text(playbackState.isPlaying ? L10n.VideoProject.pauseShort : L10n.VideoProject.playShort)
-            .font(EditorBrand.mono(13).weight(.medium))
-            .tracking(1.4)
-            .textCase(.uppercase)
-            .lineLimit(1)
-        }
-        .foregroundStyle(EditorBrand.chalk)
-        .frame(minWidth: 84, alignment: .leading)
-        .frame(maxHeight: .infinity)
-        .contentShape(Rectangle())
+        Image(systemName: playbackState.isPlaying ? "pause.fill" : "play.fill")
+          .font(.system(size: 14, weight: .semibold))
       }
-      .buttonStyle(.plain)
+      .buttonStyle(EditorPlayButtonStyle())
       .help(playbackState.isPlaying ? L10n.VideoEditor.pauseHint : L10n.VideoEditor.playHint)
       .accessibilityLabel(playbackState.isPlaying ? L10n.VideoEditor.pauseHint : L10n.VideoEditor.playHint)
 
@@ -94,9 +82,8 @@ struct VideoControlsView: View {
         playbackState: playbackState,
         duration: CMTimeGetSeconds(state.timelineDuration)
       )
+      .padding(.horizontal, 8)
     }
-    .padding(.leading, 16)
-    .padding(.trailing, 16)
   }
 
   // MARK: - History, delete, add
@@ -126,26 +113,23 @@ struct VideoControlsView: View {
       } label: {
         Text(L10n.Common.delete)
       }
-      .buttonStyle(EditorMonoButtonStyle(height: 44))
+      .buttonStyle(EditorRowButtonStyle())
       .disabled(!state.canDeleteSelection || state.isGIF)
       .help(L10n.VideoEditor.deleteSelectionHint)
     }
-    .padding(.leading, 8)
-    .frame(maxHeight: .infinity)
   }
 
   // MARK: - Tools and guides
 
   private var tools: some View {
-    HStack(spacing: 0) {
+    HStack(spacing: 2) {
       tool(.select, title: L10n.VideoEditor.selectTool, help: L10n.VideoEditor.selectToolHint)
       tool(.cut, title: L10n.VideoEditor.cutTool, help: L10n.VideoEditor.cutToolHint)
-      Rectangle().fill(EditorBrand.hairline).frame(width: 1).padding(.vertical, 8)
+      Rectangle().fill(EditorBrand.hairline).frame(width: 1).padding(.vertical, 7).padding(.horizontal, 3)
       // Title/Action Safe guides (and the layers menu beside it).
       VideoEditorGuidesControl()
-        .padding(.horizontal, 8)
+        .padding(.trailing, 4)
     }
-    .frame(maxHeight: .infinity)
   }
 
   /// Their keys (V, C) are listed in the side column's Keys.
@@ -155,16 +139,16 @@ struct VideoControlsView: View {
     } label: {
       Text(title)
     }
-    .buttonStyle(EditorMonoButtonStyle(isOn: state.timelineTool == tool, height: 44))
+    .buttonStyle(EditorRowButtonStyle(isOn: state.timelineTool == tool))
     .help(help)
   }
 
   private func iconButton(_ systemName: String, help: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: systemName)
-        .font(.system(size: 12, weight: .medium))
+        .font(.system(size: 13, weight: .medium))
     }
-    .buttonStyle(EditorIconButtonStyle(size: Self.buttonSize, isBordered: false))
+    .buttonStyle(EditorIconButtonStyle(size: Self.buttonSize))
     .help(help)
     .accessibilityLabel(help)
   }
@@ -189,24 +173,28 @@ struct VideoControlsView: View {
   }
 }
 
-/// The transport's progress: a hairline to click or drag along, the elapsed
-/// part in chalk, and the time over the length in mono.
+/// The transport's progress, the studio's compact scrubber: a thin rounded track
+/// to click or drag along, the elapsed part and a round knob in chalk, and the
+/// time over the length in mono, the length quieter.
 private struct VideoEditorTransportProgress: View {
   let state: VideoEditorState
   @ObservedObject var playbackState: VideoEditorPlaybackState
   /// Passed in so the length updates once the video has loaded.
   let duration: Double
 
+  private static let knob: CGFloat = 14
+
   var body: some View {
     let duration = max(0.0001, duration)
     let now = CMTimeGetSeconds(playbackState.currentTime)
-    HStack(spacing: 14) {
+    HStack(spacing: 16) {
       GeometryReader { geometry in
         let width = geometry.size.width
+        let x = (width - Self.knob) * CGFloat(max(0, min(now / duration, 1)))
         ZStack(alignment: .leading) {
-          Rectangle().fill(EditorBrand.ink(0.2)).frame(height: 1)
-          Rectangle().fill(EditorBrand.chalk)
-            .frame(width: width * CGFloat(max(0, min(now / duration, 1))), height: 2)
+          Capsule().fill(EditorBrand.ink(0.12)).frame(height: 4)
+          Capsule().fill(EditorBrand.chalk).frame(width: x + Self.knob / 2, height: 4)
+          Circle().fill(EditorBrand.chalk).frame(width: Self.knob, height: Self.knob).offset(x: x)
         }
         .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
@@ -224,11 +212,11 @@ private struct VideoEditorTransportProgress: View {
 
       HStack(spacing: 6) {
         Text(EditorBrand.clockTenths(now))
-          .foregroundStyle(EditorBrand.chalk)
+          .foregroundStyle(EditorBrand.ink94)
         Text("/ " + EditorBrand.clockTenths(duration))
-          .foregroundStyle(EditorBrand.ink40)
+          .foregroundStyle(EditorBrand.quiet)
       }
-      .font(EditorBrand.mono(13))
+      .font(EditorBrand.mono(14))
       .monospacedDigit()
       .lineLimit(1)
       .fixedSize()

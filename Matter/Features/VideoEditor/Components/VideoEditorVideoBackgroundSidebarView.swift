@@ -50,8 +50,8 @@ struct VideoBackgroundSidebarView: View {
     } label: {
       Text(L10n.Common.none)
     }
-    .buttonStyle(EditorMonoButtonStyle(isSolid: state.backgroundStyle == .none, height: 30, fillsWidth: true))
-    .overlay(Rectangle().strokeBorder(EditorBrand.control, lineWidth: 1))
+    .buttonStyle(EditorRowButtonStyle(isSolid: state.backgroundStyle == .none, height: 30, fillsWidth: true))
+    .overlay(Radius.controlRect(forHeight: 30).strokeBorder(EditorBrand.hairline, lineWidth: 1))
   }
 
   // MARK: - Gradient Section
@@ -253,14 +253,14 @@ struct VideoBackgroundSidebarView: View {
         spacing: GridConfig.gap
       ) {
         ForEach(AspectRatioOption.allCases) { option in
-          // The editor's own hard-edged option: chalk when chosen, like Format and Size.
+          // The editor's own option: chalk when chosen, like Format and Size.
           Button {
             applyBackgroundRatio(option)
           } label: {
             Text(option.effectiveDisplayName(orientation: aspectRatioOrientation))
           }
-          .buttonStyle(EditorMonoButtonStyle(isSolid: selectedAspectRatioOption == option, height: 30, fillsWidth: true))
-          .overlay(Rectangle().strokeBorder(EditorBrand.control, lineWidth: 1))
+          .buttonStyle(EditorRowButtonStyle(isSolid: selectedAspectRatioOption == option, height: 30, fillsWidth: true))
+          .overlay(Radius.controlRect(forHeight: 30).strokeBorder(EditorBrand.hairline, lineWidth: 1))
         }
       }
     }

@@ -262,8 +262,9 @@ struct VideoEditorCropBar: View {
       .multilineTextAlignment(.leading)
       .padding(.horizontal, 8)
       .frame(width: 70, height: 30)
+      .background(EditorBrand.deep, in: Radius.controlRect(forHeight: 30))
       .overlay(
-        Rectangle().strokeBorder(focusedField == field ? EditorBrand.chalk : EditorBrand.control, lineWidth: 1)
+        Radius.controlRect(forHeight: 30).strokeBorder(focusedField == field ? EditorBrand.soft : EditorBrand.hairline, lineWidth: 1)
       )
       .focused($focusedField, equals: field)
       .onSubmit { commit(field) }

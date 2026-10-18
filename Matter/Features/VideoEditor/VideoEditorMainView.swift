@@ -2,12 +2,13 @@
 //  VideoEditorMainView.swift
 //  Matter
 //
-//  The editor, rebuilt around the timeline (studio-timeline mockup): a black
-//  room with rectangular frosted panels — the picture inside crop marks, a side
-//  column for the selection, Record and the Audio Producer, the transport, and
-//  the timeline with its tracks — and every output choice in one bar at the
-//  bottom. Mono capitals for labels, orange for the selection. The rail and
-//  sidebars on the left keep the background and zoom settings.
+//  The editor, laid out as Video Producer's studio editor (they are one family):
+//  a dark room with rounded panels 10 pt apart — the picture in its box with the
+//  side column of cards beside it (the selection, Record, the Audio Producer),
+//  the transport, and the timeline with its track heads on the left — and every
+//  output choice in one bar at the bottom. Bold sans labels, mono for times and
+//  values, orange for the selection. The rail and sidebars on the left keep the
+//  background and zoom settings.
 //
 
 import AVFoundation
@@ -23,6 +24,10 @@ struct VideoEditorMainView: View {
   /// The timeline's height, set by the divider above it and kept across windows.
   @AppStorage("videoEditor.studioTimelineHeight") private var timelineHeight: Double = 400
   @State private var dividerDragStart: Double?
+
+  /// The room around the panels and between them: the studio's 16 and 10 pt.
+  static let gutter: CGFloat = 16
+  static let gap: CGFloat = 10
 
   static let minimumTimelineHeight: CGFloat = 110
   static let minimumPreviewHeight: CGFloat = 280
@@ -45,8 +50,6 @@ struct VideoEditorMainView: View {
   var body: some View {
     VStack(spacing: 0) {
       VideoEditorToolbarView(state: state)
-
-      Rectangle().fill(EditorBrand.hairline).frame(height: 1)
 
       if state.isGIF {
         gifContent
@@ -166,15 +169,15 @@ struct VideoEditorMainView: View {
         // equatable-wrapping the container can freeze its initial viewport size.
         VideoTimelineView(state: state, availableHeight: height - 2)
           .frame(height: height - 2, alignment: .top)
-          .clipped()
-          .editorPanel(fill: 0)
-          .padding(.horizontal, 12)
+          .clipShape(Radius.rect(Radius.card))
+          .editorPanel()
+          .padding(.horizontal, Self.gutter)
           .overlay(alignment: .bottom) {
             // The selected sounds' actions, over the bottom of the timeline.
             VideoEditorSoundSelectionToolbar(state: state)
               .padding(.bottom, 12)
           }
-          .padding(.bottom, 12)
+          .padding(.bottom, Self.gap)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -226,8 +229,8 @@ struct VideoEditorMainView: View {
 
       if showsSideColumn {
         VideoEditorSideColumn(state: state)
-          .padding(.top, 12)
-          .padding(.trailing, 12)
+          .padding(.top, Self.gap)
+          .padding(.trailing, Self.gutter)
       }
     }
     .animation(.easeInOut(duration: 0.2), value: state.isLeftSidebarVisible)
@@ -244,19 +247,22 @@ struct VideoEditorMainView: View {
   }
 
   private var videoPlayerColumn: some View {
-    VStack(spacing: 10) {
+    VStack(spacing: Self.gap) {
+      // The picture's box, as the studio's stage: rounded, a hairline, near black.
       ZoomableVideoPlayerSection(state: state)
         .frame(minHeight: 140)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(18)
-        .overlay { EditorCropMarks() }
+        .padding(12)
+        .background(EditorBrand.screen, in: Radius.rect(Radius.card))
+        .overlay(Radius.rect(Radius.card).strokeBorder(EditorBrand.hairline, lineWidth: 1))
 
       if showsCropBar {
         VideoEditorCropBar(state: state)
       }
     }
-    .padding(.horizontal, 12)
-    .padding(.top, 12)
+    .padding(.leading, Self.gutter)
+    .padding(.trailing, showsSideColumn ? Self.gap : Self.gutter)
+    .padding(.top, Self.gap)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
   }
 }

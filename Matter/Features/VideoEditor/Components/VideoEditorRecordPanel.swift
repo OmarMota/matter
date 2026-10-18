@@ -36,7 +36,7 @@ struct VideoEditorRecordPanel: View {
         Spacer()
         if let status = statusText {
           Text(status)
-            .font(EditorBrand.mono(10))
+            .font(EditorBrand.sans(12))
             .foregroundStyle(state.isRecording ? EditorBrand.selection : EditorBrand.ink50)
             .lineLimit(2)
             .multilineTextAlignment(.trailing)
@@ -44,9 +44,9 @@ struct VideoEditorRecordPanel: View {
       }
 
       HStack(spacing: 8) {
-        Text(L10n.VideoProject.recordOnto.uppercased())
-          .font(EditorBrand.mono(9.5))
-          .foregroundStyle(EditorBrand.ink50)
+        Text(L10n.VideoProject.recordOnto)
+          .font(EditorBrand.sans(12))
+          .foregroundStyle(EditorBrand.quiet)
         Picker("", selection: $state.recordTarget) {
           ForEach(state.recordTargets) { track in
             Text(track.label).tag(track.id)
@@ -57,9 +57,9 @@ struct VideoEditorRecordPanel: View {
         Button {
           state.recordTarget = state.addSoundTrack()
         } label: {
-          Text("+").font(EditorBrand.mono(12))
+          Image(systemName: "plus").font(.system(size: 11, weight: .semibold))
         }
-        .buttonStyle(EditorIconButtonStyle(size: 24))
+        .buttonStyle(EditorIconButtonStyle(size: 26))
         .help(L10n.VideoProject.newTrack)
         .disabled(state.isRecording)
       }
@@ -72,11 +72,11 @@ struct VideoEditorRecordPanel: View {
 
       Toggle(L10n.VideoProject.recordCountdown, isOn: $state.recordUsesCountdown)
         .toggleStyle(.checkbox)
-        .font(EditorBrand.sans(11.5, weight: .regular))
+        .font(EditorBrand.sans(13))
         .disabled(state.isRecording)
       Toggle(L10n.VideoProject.recordPlaysSound, isOn: $state.recordPlaysSound)
         .toggleStyle(.checkbox)
-        .font(EditorBrand.sans(11.5, weight: .regular))
+        .font(EditorBrand.sans(13))
         .disabled(state.isRecording)
 
       HStack(spacing: 10) {
@@ -84,22 +84,21 @@ struct VideoEditorRecordPanel: View {
           state.toggleRecording()
         } label: {
           HStack(spacing: 8) {
-            Rectangle()
+            Circle()
               .fill(state.isRecording ? EditorBrand.onSelection : EditorBrand.selection)
               .frame(width: 9, height: 9)
             Text(state.isRecording ? L10n.VideoProject.recordStop : L10n.VideoProject.recordStart)
-              .font(EditorBrand.mono(10.5))
-              .textCase(.uppercase)
+              .font(EditorBrand.label(13))
               .lineLimit(1)
               .minimumScaleFactor(0.8)
             Spacer(minLength: 4)
             EditorKbd(keys: ["R"])
           }
           .padding(.horizontal, 10)
-          .frame(height: 30)
-          .foregroundStyle(state.isRecording ? EditorBrand.onSelection : EditorBrand.chalk)
-          .background(state.isRecording ? EditorBrand.selection : EditorBrand.ink(0.08))
-          .overlay(Rectangle().strokeBorder(state.isRecording ? EditorBrand.selection : EditorBrand.ink(0.25), lineWidth: 1))
+          .frame(height: EditorBrand.rowHeight)
+          .foregroundStyle(state.isRecording ? EditorBrand.onSelection : EditorBrand.ink94)
+          .background(state.isRecording ? EditorBrand.selection : EditorBrand.ink(0.08), in: Radius.controlRect(forHeight: EditorBrand.rowHeight))
+          .contentShape(Radius.controlRect(forHeight: EditorBrand.rowHeight))
         }
         .buttonStyle(.plain)
         .disabled(state.recordingSession?.phase == .processing || state.project == nil)
@@ -107,13 +106,13 @@ struct VideoEditorRecordPanel: View {
         // The input level while the mic is open.
         GeometryReader { geometry in
           ZStack(alignment: .leading) {
-            Rectangle().fill(EditorBrand.ink(0.1))
-            Rectangle()
+            Capsule().fill(EditorBrand.ink(0.1))
+            Capsule()
               .fill(EditorBrand.ink(0.8))
               .frame(width: geometry.size.width * CGFloat(meterFraction))
           }
         }
-        .frame(width: 70, height: 3)
+        .frame(width: 70, height: 4)
       }
 
       HStack(spacing: 6) {
@@ -125,8 +124,8 @@ struct VideoEditorRecordPanel: View {
         Spacer()
       }
       Text(L10n.VideoProject.recordHint)
-        .font(EditorBrand.sans(11, weight: .regular))
-        .foregroundStyle(EditorBrand.ink50)
+        .font(EditorBrand.sans(12))
+        .foregroundStyle(EditorBrand.quiet)
         .fixedSize(horizontal: false, vertical: true)
     }
   }
@@ -211,8 +210,8 @@ struct VideoEditorAudioProducerView: View {
           Button {
             if on { disabled.insert(step) } else { disabled.remove(step) }
           } label: {
-            Text(on ? "ON" : "OFF")
-              .font(EditorBrand.mono(9.5))
+            Text(on ? "On" : "Off")
+              .font(EditorBrand.label(11))
               .foregroundStyle(on ? EditorBrand.on : EditorBrand.ink40)
               .frame(width: 30, alignment: .leading)
           }
@@ -222,7 +221,7 @@ struct VideoEditorAudioProducerView: View {
             .foregroundStyle(on ? EditorBrand.ink80 : EditorBrand.ink40)
           Spacer()
           Text(Self.detail(step, settings, take))
-            .font(EditorBrand.mono(9.5))
+            .font(EditorBrand.mono(11))
             .foregroundStyle(on ? EditorBrand.ink50 : EditorBrand.ink(0.25))
         }
         .padding(.vertical, 5)
@@ -243,12 +242,12 @@ struct VideoEditorAudioProducerView: View {
         disabled = Set(VideoEditorTakeProcessor.Step.allCases)
       }
       .buttonStyle(.plain)
-      .font(EditorBrand.mono(10.5))
-      .foregroundStyle(EditorBrand.ink80)
+      .font(EditorBrand.label(12))
+      .foregroundStyle(EditorBrand.soft)
       Button(L10n.VideoProject.play) { state.auditionSound(id: clip.id) }
         .buttonStyle(.plain)
-        .font(EditorBrand.mono(10.5))
-        .foregroundStyle(EditorBrand.ink80)
+        .font(EditorBrand.label(12))
+        .foregroundStyle(EditorBrand.soft)
       Spacer()
       Button {
         Task { @MainActor in
@@ -261,12 +260,11 @@ struct VideoEditorAudioProducerView: View {
         }
       } label: {
         Text(busy ? L10n.VideoProject.recordStatusProcessing : L10n.VideoProject.producerApply)
-          .font(EditorBrand.mono(10.5))
-          .textCase(.uppercase)
+          .font(EditorBrand.label(12))
           .padding(.horizontal, 12)
-          .frame(height: 26)
-          .foregroundStyle(Color.black)
-          .background(EditorBrand.chalk)
+          .frame(height: 28)
+          .foregroundStyle(EditorBrand.chalkInk)
+          .background(EditorBrand.chalk, in: Radius.controlRect(forHeight: 28))
       }
       .buttonStyle(.plain)
       .disabled(busy || (preset == take.preset && disabled == Set(take.disabled)))
@@ -275,16 +273,16 @@ struct VideoEditorAudioProducerView: View {
 
   private func meter(_ title: String, _ value: String?, _ unit: String, on: Bool = false) -> some View {
     VStack(alignment: .leading, spacing: 3) {
-      Text(title.uppercased()).font(EditorBrand.mono(8.5)).foregroundStyle(EditorBrand.ink50)
+      Text(title).font(EditorBrand.sans(11)).foregroundStyle(EditorBrand.quiet)
       Text((value ?? "—").replacingOccurrences(of: "-", with: "−"))
         .font(EditorBrand.mono(14))
-        .foregroundStyle(on ? EditorBrand.on : EditorBrand.chalk)
+        .foregroundStyle(on ? EditorBrand.on : EditorBrand.ink94)
         .monospacedDigit()
-      Text(unit).font(EditorBrand.mono(8.5)).foregroundStyle(EditorBrand.ink40)
+      Text(unit).font(EditorBrand.mono(11)).foregroundStyle(EditorBrand.quiet)
     }
     .padding(8)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Color.black.opacity(0.45))
+    .background(EditorBrand.deep, in: Radius.rect(Radius.tile))
   }
 
   static func detail(
@@ -317,17 +315,20 @@ struct VideoEditorPresetPicker: View {
         Button {
           selection = preset
         } label: {
-          Text(L10n.VideoProject.presetTitle(preset).uppercased())
-            .font(EditorBrand.mono(9.5))
+          Text(L10n.VideoProject.presetTitle(preset))
+            .font(EditorBrand.label(12))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .frame(maxWidth: .infinity)
-            .frame(height: 24)
-            .foregroundStyle(selection == preset ? Color.black : EditorBrand.ink60)
-            .background(selection == preset ? EditorBrand.chalk : Color.clear)
+            .frame(height: 26)
+            .foregroundStyle(selection == preset ? EditorBrand.chalkInk : EditorBrand.soft)
+            .background(selection == preset ? EditorBrand.chalk : Color.clear, in: Radius.controlRect(forHeight: 26))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
       }
     }
-    .padding(2)
-    .background(Color.black.opacity(0.45))
+    .padding(3)
+    .background(EditorBrand.deep, in: Radius.controlRect(forHeight: 32))
   }
 }

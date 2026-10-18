@@ -153,7 +153,6 @@ struct VideoTimelineView: View {
     HStack(spacing: 0) {
       gutter(laneLayout)
         .frame(width: gutterWidth, height: totalHeight, alignment: .topLeading)
-        .background(Color.black.opacity(0.35))
         .overlay(alignment: .trailing) { Rectangle().fill(EditorBrand.hairline).frame(width: 1) }
 
       GeometryReader { geometry in
@@ -192,7 +191,6 @@ struct VideoTimelineView: View {
       }
     }
     .frame(height: totalHeight)
-    .background(Color.black.opacity(0.45))
   }
 
   // MARK: - Gutter
@@ -211,7 +209,7 @@ struct VideoTimelineView: View {
           } label: {
             Text("+ " + L10n.VideoProject.trackShort)
           }
-          .buttonStyle(EditorMonoButtonStyle(height: 24))
+          .buttonStyle(EditorRowButtonStyle(height: 26))
           .help(L10n.VideoProject.newTrack)
         }
       }
@@ -263,19 +261,19 @@ struct VideoTimelineView: View {
     }
   }
 
-  /// A fixed lane's header: its glyph and its name in mono capitals.
+  /// A fixed lane's header, as the studio's track heads: its glyph and its name in bold.
   private func gutterGlyph(_ systemName: String, title: String, help: String, isOn: Bool = false) -> some View {
     HStack(spacing: 8) {
       Image(systemName: systemName)
-        .font(.system(size: 11, weight: .medium))
-        .frame(width: 14)
-      Text(title.uppercased())
-        .font(EditorBrand.mono(10.5).weight(.medium))
-        .tracking(1)
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(isOn ? EditorBrand.ink94 : EditorBrand.soft)
+        .frame(width: 20)
+      Text(title)
+        .font(EditorBrand.label(13))
+        .foregroundStyle(EditorBrand.ink94)
         .lineLimit(1)
       Spacer(minLength: 0)
     }
-    .foregroundStyle(isOn ? EditorBrand.chalk : EditorBrand.ink60)
     .padding(.leading, 12)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     .contentShape(Rectangle())
@@ -452,7 +450,8 @@ struct VideoTimelineView: View {
 
 // MARK: - Playhead
 
-/// A 1 pt chalk line through every lane with a small chalk head on the ruler.
+/// A 2 pt chalk line through every lane with a small rounded chalk head on the
+/// ruler, as the studio's playhead.
 /// The head is the handle: drag it to scrub (the time is in the transport).
 private struct TimelinePlayheadView: View {
   let state: VideoEditorState
@@ -460,23 +459,24 @@ private struct TimelinePlayheadView: View {
   let timelineWidth: CGFloat
   let totalHeight: CGFloat
 
-  private static let headWidth: CGFloat = 11
-  private static let headHeight: CGFloat = 8
+  private static let headWidth: CGFloat = 10
+  private static let headHeight: CGFloat = 10
 
   var body: some View {
     let x = playheadX
     ZStack(alignment: .topLeading) {
-      Rectangle()
+      Capsule()
         .fill(EditorBrand.chalk)
-        .frame(width: 1, height: totalHeight)
-        .offset(x: x - 0.5)
+        .frame(width: 2, height: totalHeight)
+        .offset(x: x - 1)
         .allowsHitTesting(false)
 
-      PlayheadArrowCap()
+      Radius.rect(Radius.ornament)
         .fill(EditorBrand.chalk)
         .frame(width: Self.headWidth, height: Self.headHeight)
         // A wider, taller grab area than the head itself.
         .padding(.horizontal, 6)
+        .padding(.top, 2)
         .padding(.bottom, 12)
         .contentShape(Rectangle())
         .offset(x: x - Self.headWidth / 2 - 6)
@@ -507,18 +507,6 @@ private struct TimelinePlayheadView: View {
   }
 }
 
-/// Downward-pointing triangle under the time pill; its apex sits on the line.
-private struct PlayheadArrowCap: Shape {
-  func path(in rect: CGRect) -> Path {
-    var path = Path()
-    path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-    path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-    path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
-    path.closeSubpath()
-    return path
-  }
-}
-
 // MARK: - Zoom
 
 /// The timeline's zoom, at the ruler's right end: a slider and Fit. Pinch and
@@ -535,8 +523,8 @@ struct VideoEditorTimelineZoomSlider: View {
   var body: some View {
     HStack(spacing: 6) {
       Image(systemName: "minus.magnifyingglass")
-        .font(.system(size: 10, weight: .medium))
-        .foregroundStyle(EditorBrand.ink40)
+        .font(.system(size: 11, weight: .medium))
+        .foregroundStyle(EditorBrand.quiet)
       EditorSlider(
         value: Binding(
           get: { Double(log(max(1, viewport.zoomLevel))) },
@@ -551,18 +539,16 @@ struct VideoEditorTimelineZoomSlider: View {
       .frame(width: 96)
       .help(L10n.VideoEditorTimeline.zoomIn)
       Image(systemName: "plus.magnifyingglass")
-        .font(.system(size: 10, weight: .medium))
-        .foregroundStyle(EditorBrand.ink40)
+        .font(.system(size: 11, weight: .medium))
+        .foregroundStyle(EditorBrand.quiet)
       Button(L10n.VideoEditorTimeline.fit) { viewport.fit() }
-        .buttonStyle(.plain)
-        .font(EditorBrand.mono(9.5))
-        .tracking(0.8)
-        .textCase(.uppercase)
-        .foregroundStyle(viewport.isFit ? EditorBrand.ink40 : EditorBrand.chalk)
+        .buttonStyle(EditorRowButtonStyle(isOn: !viewport.isFit, height: 22))
+        .disabled(viewport.isFit)
     }
-    .padding(.horizontal, 8)
-    .frame(height: 22)
-    .background(Color.black.opacity(0.7))
-    .overlay(Rectangle().strokeBorder(EditorBrand.hairline, lineWidth: 1))
+    .padding(.leading, 10)
+    .padding(.trailing, 2)
+    .frame(height: 26)
+    .background(EditorBrand.surface, in: Capsule())
+    .overlay(Capsule().strokeBorder(EditorBrand.hairline, lineWidth: 1))
   }
 }

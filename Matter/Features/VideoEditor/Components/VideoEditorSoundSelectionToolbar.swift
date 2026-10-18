@@ -20,12 +20,10 @@ struct VideoEditorSoundSelectionToolbar: View {
       let allMuted = selected.allSatisfy(\.isMuted)
       HStack(spacing: 0) {
         HStack(spacing: 8) {
-          Rectangle().fill(EditorBrand.selection).frame(width: 8, height: 8)
+          Circle().fill(EditorBrand.selection).frame(width: 8, height: 8)
           Text(L10n.VideoProject.selectedShort(selected.count))
-            .font(EditorBrand.mono(11).weight(.medium))
-            .tracking(1.1)
-            .textCase(.uppercase)
-            .foregroundStyle(EditorBrand.chalk)
+            .font(EditorBrand.label(13))
+            .foregroundStyle(EditorBrand.ink94)
             .lineLimit(1)
         }
         .padding(.horizontal, 14)
@@ -61,9 +59,10 @@ struct VideoEditorSoundSelectionToolbar: View {
           state.deleteSelectedSounds()
         }
       }
+      .padding(EditorBrand.panelPadding)
       .fixedSize()
-      .background(Color(red: 0x16 / 255, green: 0x16 / 255, blue: 0x16 / 255).opacity(0.96))
-      .overlay(Rectangle().strokeBorder(EditorBrand.hairline, lineWidth: 1))
+      .background(EditorBrand.surface.opacity(0.97), in: Radius.rect(Radius.card))
+      .overlay(Radius.rect(Radius.card).strokeBorder(EditorBrand.hairline, lineWidth: 1))
       .shadow(color: .black.opacity(0.5), radius: 10, y: 4)
       .environment(\.colorScheme, .dark)
     }
@@ -76,7 +75,7 @@ struct VideoEditorSoundSelectionToolbar: View {
     perform: @escaping () -> Void
   ) -> some View {
     Button(action: perform) { Text(title) }
-      .buttonStyle(EditorMonoButtonStyle(isOn: isOn, height: 36))
+      .buttonStyle(EditorRowButtonStyle(isOn: isOn))
       .help(help ?? title)
   }
 }
