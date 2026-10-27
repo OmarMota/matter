@@ -125,22 +125,6 @@ final class DictationHistoryStore {
     try? data.write(to: url, options: .atomic)
   }
 
-  /// A handful of recent, substantial texts (hand-edited ones first), capped
-  /// so the prompt stays short.
-  func styleSamples(limit: Int = 6, characterBudget: Int = 1400) -> [String] {
-    let candidates = entries.filter { $0.text.count >= 40 }
-    let ordered = candidates.filter(\.edited) + candidates.filter { !$0.edited }
-    var picked: [String] = []
-    var used = 0
-    for entry in ordered where picked.count < limit {
-      let text = String(entry.text.prefix(400))
-      guard used + text.count <= characterBudget else { break }
-      picked.append(text)
-      used += text.count
-    }
-    return picked
-  }
-
   private func save() {
     do {
       try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)

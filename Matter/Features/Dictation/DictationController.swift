@@ -289,7 +289,7 @@ final class DictationController {
       }
       var text = raw
       if refineEnabled, DictationRefiner.isAvailable,
-         let polished = await DictationRefiner.refine(raw, language: spokenLanguage, styleSamples: history.styleSamples()) {
+         let polished = await DictationRefiner.refine(raw, language: spokenLanguage) {
         text = polished
       }
       history.add(DictationEntry(
@@ -355,7 +355,7 @@ final class DictationController {
         let polishStart = Date()
         defer { polishSeconds = Date().timeIntervalSince(polishStart) }
         hud.show(.refining)
-        if let polished = await DictationRefiner.refine(raw, language: spokenLanguage, styleSamples: history.styleSamples()) {
+        if let polished = await DictationRefiner.refine(raw, language: spokenLanguage) {
           text = polished
           refined = polished != raw
         }
