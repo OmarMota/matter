@@ -71,6 +71,21 @@ nonisolated final class StreamingWAVWriter: @unchecked Sendable {
     return Double(dataBytes / 2) / Double(sampleRate)
   }
 
+  /// Samples between two times of a 16 kHz 16-bit mono WAV written by this
+  /// type, also while it is still being written.
+  static func samples(_ url: URL, from start: Double, to end: Double, sampleRate: Int = 16_000) -> [Float] {
+    guard let handle = try? FileHandle(forReadingFrom: url) else { return [] }
+    defer { try? handle.close() }
+    let first = max(0, Int(start * Double(sampleRate)))
+    let count = Int(end * Double(sampleRate)) - first
+    guard count > 0 else { return [] }
+    try? handle.seek(toOffset: UInt64(44 + first * 2))
+    guard let data = try? handle.read(upToCount: count * 2) else { return [] }
+    return data.withUnsafeBytes { raw in
+      raw.bindMemory(to: Int16.self).map { Float(Int16(littleEndian: $0)) / 32_767 }
+    }
+  }
+
   private func patchHeader() {
     let position = handle.offsetInFile
     handle.seek(toFileOffset: 0)

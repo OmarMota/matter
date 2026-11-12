@@ -65,6 +65,17 @@ final class LongTranscriptTests: XCTestCase {
   }
 
   @MainActor
+  func testEchoInFragmentsIsRemoved() {
+    let turns = NotetakerController.turns([
+      others("Nel corso degli ultimi due anni le piccole organizzazioni con pochi avvocati hanno spostato il focus", at: 60),
+      me("nel corso degli anni", at: 60.5),
+      me("le piccole organizzazioni", at: 62),
+      me("con pochi avvocati", at: 63.5),
+    ])
+    XCTAssertEqual(turns.map(\.speaker), ["others"])
+  }
+
+  @MainActor
   func testShortReplyIsKept() {
     let kept = NotetakerController.removingEcho([
       others("Ok, perfetto", at: 10),
@@ -92,5 +103,63 @@ final class ClosingPhraseTests: XCTestCase {
 
   func testGrazieInThePaddingIsInvented() {
     XCTAssertTrue(DictationTranscriber.isInventedClosing("Grazie.", from: 2, to: 3, in: speech + silence))
+  }
+}
+
+final class MeetingPartTests: XCTestCase {
+  private let talk: Float = 0.08
+
+  @MainActor
+  func testPartEndsInTheFirstPause() {
+    var levels = [Float](repeating: talk, count: 600)
+    for i in 200..<210 { levels[i] = 0.002 }
+    let cut = NotetakerController.cutPoint(levels: levels, start: 180, mustCut: false)
+    XCTAssertEqual(cut ?? 0, 180 + 20.3, accuracy: 0.05)
+  }
+
+  @MainActor
+  func testWithoutAPauseThePartWaits() {
+    XCTAssertNil(NotetakerController.cutPoint(levels: [Float](repeating: talk, count: 600), start: 180, mustCut: false))
+  }
+
+  @MainActor
+  func testWithoutAPauseByFiveMinutesTheQuietestMomentEndsIt() {
+    var levels = [Float](repeating: talk, count: 1_200)
+    for i in 700..<706 { levels[i] = 0.04 }
+    let cut = NotetakerController.cutPoint(levels: levels, start: 180, mustCut: true)
+    XCTAssertEqual(cut ?? 0, 180 + 70.3, accuracy: 0.05)
+  }
+
+  @MainActor
+  func testRoomHumCountsAsQuiet() {
+    var levels = [Float](repeating: talk, count: 600)
+    for i in 0..<100 { levels[i] = 0.02 } // the room, louder than digital silence
+    for i in 300..<310 { levels[i] = 0.02 }
+    levels[0..<100].indices.forEach { if $0 % 2 == 0 { levels[$0] = talk } }
+    let cut = NotetakerController.cutPoint(levels: levels, start: 0, mustCut: false)
+    XCTAssertEqual(cut ?? 0, 30.3, accuracy: 0.05)
+  }
+
+  func testReadsAStretchOfAWAVBeingWritten() throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
+    defer { try? FileManager.default.removeItem(at: url) }
+    let writer = try StreamingWAVWriter(url: url)
+    writer.append([Float](repeating: 0, count: 16_000))
+    writer.append([Float](repeating: 0.5, count: 16_000))
+    let stretch = StreamingWAVWriter.samples(url, from: 0.5, to: 1.5)
+    XCTAssertEqual(stretch.count, 16_000)
+    XCTAssertEqual(stretch.first ?? 1, 0, accuracy: 0.001)
+    XCTAssertEqual(stretch.last ?? 0, 0.5, accuracy: 0.001)
+    writer.close()
+  }
+}
+
+final class MeetingNotesReplyTests: XCTestCase {
+  func testReplyWithAnExtraBraceIsRead() {
+    let reply = """
+    {"title": "Brand Aptos", "overview": "Rifacimento.", "decisions": [], "action_items": [], "topics": ["Sito"]}}
+    """
+    XCTAssertEqual(MeetingSummarizer.parse(reply)?.title, "Brand Aptos")
+    XCTAssertEqual(MeetingSummarizer.parse(reply)?.notes.topics, ["Sito"])
   }
 }

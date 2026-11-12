@@ -42,14 +42,35 @@ enum MeetingSummarizer {
     Use empty arrays when there is nothing for a field.
     """
     let user = (app.map { "Meeting app: \($0)\n" } ?? "") + material
-    guard let reply = await DictationAIClient.shared.generateText(system: system, user: user) else { return nil }
-    guard var result = parse(reply) else { return nil }
+    guard let reply = await DictationAIClient.shared.generateText(system: system, user: user) else {
+      DiagnosticLogger.shared.log(.error, .recording, "Meeting notes: the text model gave no reply", context: ["words": "\(material.split(whereSeparator: \.isWhitespace).count)"])
+      return nil
+    }
+    guard var result = parse(reply) else {
+      DiagnosticLogger.shared.log(.error, .recording, "Meeting notes: the reply isn't JSON", context: ["reply": String(reply.prefix(400)), "tail": String(reply.suffix(200))])
+      return nil
+    }
     result.prompt = await actionPrompt(title: result.title, notes: result.notes, material: user, languageName: languageName)
     return result
   }
 
   private static func languageName(_ language: String) -> String {
     Locale(identifier: "en").localizedString(forLanguageCode: language) ?? "Italian"
+  }
+
+  /// A few words that say what one part of the call was about, so the
+  /// topics show while the meeting still runs.
+  static func partTitle(_ segments: [Meeting.Segment], language: String) async -> String? {
+    let system = """
+    You title one part of a meeting transcript. "Me" is the note taker; "Others" is everyone else on the call. \
+    Reply with the title only: at most 6 words, in \(languageName(language)), naming the topic discussed — \
+    no quotes, no final period.
+    """
+    let transcript = segments.map { "\($0.speaker == "me" ? "Me" : "Others"): \($0.text)" }.joined(separator: "\n")
+    guard let reply = await DictationAIClient.shared.generateText(system: system, user: String(transcript.prefix(12_000))) else { return nil }
+    let title = reply.split(whereSeparator: \.isNewline).first.map(String.init)?
+      .trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”«»*#.").union(.whitespaces)) ?? ""
+    return title.isEmpty || title.count > 80 ? nil : title
   }
 
   /// The prompt alone, for a meeting that already has its notes.
@@ -146,9 +167,16 @@ enum MeetingSummarizer {
     return out
   }
 
+  /// Every turn with its time; a meeting in parts gets each part's title
+  /// as a heading.
   static func transcriptText(_ meeting: Meeting) -> String {
-    meeting.segments.map { "[\(timestamp($0.start))] \($0.speaker == "me" ? "Me" : "Others"): \($0.text)" }
-      .joined(separator: "\n")
+    let line = { (s: Meeting.Segment) in "[\(timestamp(s.start))] \(s.speaker == "me" ? "Me" : "Others"): \(s.text)" }
+    guard let parts = meeting.parts, !parts.isEmpty else { return meeting.segments.map(line).joined(separator: "\n") }
+    return parts.enumerated().compactMap { i, part in
+      let turns = meeting.segments.filter { $0.start >= part.start && $0.start < part.end }
+      guard !turns.isEmpty else { return nil }
+      return "## \(part.title ?? "Part \(i + 1)") (\(timestamp(part.start))–\(timestamp(part.end)))\n" + turns.map(line).joined(separator: "\n")
+    }.joined(separator: "\n\n")
   }
 
   static func timestamp(_ seconds: Double) -> String {
@@ -156,11 +184,24 @@ enum MeetingSummarizer {
     return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s % 3600 / 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
   }
 
-  private static func parse(_ reply: String) -> Result? {
-    guard let start = reply.firstIndex(of: "{"), let end = reply.lastIndex(of: "}"), start < end,
-          let data = String(reply[start...end]).data(using: .utf8),
-          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-    else { return nil }
+  /// The JSON object in a reply. The model sometimes closes it with one
+  /// brace too many (`]}}`): each closing brace from the last one back is
+  /// tried as the end.
+  private static func jsonObject(in reply: String) -> [String: Any]? {
+    guard let start = reply.firstIndex(of: "{") else { return nil }
+    var end = reply.endIndex
+    while let close = reply[start..<end].lastIndex(of: "}"), close > start {
+      if let data = String(reply[start...close]).data(using: .utf8),
+         let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+        return json
+      }
+      end = close
+    }
+    return nil
+  }
+
+  static func parse(_ reply: String) -> Result? {
+    guard let json = jsonObject(in: reply) else { return nil }
     func strings(_ key: String) -> [String] {
       (json[key] as? [Any] ?? []).compactMap { ($0 as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     }

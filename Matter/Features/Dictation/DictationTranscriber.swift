@@ -114,14 +114,14 @@ actor DictationTranscriber {
     var language: String
   }
 
-  /// A whole recording with timestamps (meeting notes), in half-minute
+  /// A stretch of a meeting with timestamps from its start, in half-minute
   /// windows cut at pauses. Each window gets its own language: meetings
   /// switch between Italian and English, and one language forced on the
   /// whole call made Whisper translate the other into nonsense. Silent
   /// windows are skipped.
-  func transcribeFile(_ url: URL, languages: [String]) async throws -> [TimedSegment] {
+  func transcribeMeeting(_ samples: [Float], languages: [String]) async throws -> [TimedSegment] {
     guard let whisper else { throw DictationError.modelNotReady }
-    let audio = Self.paddedForEnd(try AudioProcessor.loadAudioAsFloatArray(fromPath: url.path))
+    let audio = Self.paddedForEnd(samples)
     let chunks = try await VADAudioChunker()
       .chunkAll(audioArray: audio, maxChunkLength: WhisperKit.sampleRate * 30, decodeOptions: nil)
       .filter { Self.peak($0.audioSamples) > 0.01 }

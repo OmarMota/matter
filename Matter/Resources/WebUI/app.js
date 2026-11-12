@@ -483,7 +483,7 @@ function renderDictation() {
   // Polling must not wipe a text being edited or a button being pressed.
   if (host.contains(document.activeElement) && document.activeElement !== document.body) return;
   const signature = JSON.stringify([d, state.voiceTab, state.query, [...state.voiceRawOpen], voicePlayingID,
-    state.voiceTab === "meetings" ? [state.meetings, state.meetingID, state.meetingDetail, state.transcriptOpen] : null]);
+    state.voiceTab === "meetings" ? [state.meetings, state.meetingID, state.meetingDetail, state.transcriptOpen, [...openParts]] : null]);
   if (signature === voiceSignature && host.childElementCount) return;
   voiceSignature = signature;
 
@@ -592,6 +592,8 @@ function clock(seconds) {
 }
 
 const MEETING_STATUS = { transcribing: "Transcribing…", summarizing: "Writing notes…", failed: "Needs attention", recording: "Recording" };
+// Parts of the selected meeting's transcript that are open, by start time.
+const openParts = new Set();
 
 function voiceMeetingsHTML() {
   const m = state.meetings;
@@ -599,7 +601,8 @@ function voiceMeetingsHTML() {
   const now = m.recording
     ? `<div class="dict-card meeting-live"><span class="live-dot"></span>
         <div class="dict-setup-text"><div class="dict-setup-title">Taking notes${m.recording.app ? ` · ${escapeHTML(m.recording.app)}` : ""}</div>
-        <div class="dict-setup-note">Recording your microphone and what the Mac plays. Stop when the call ends.</div></div>
+        <div class="dict-setup-note">Recording your microphone and what the Mac plays. Stop when the call ends.</div>
+        ${meetingProgressHTML(m.recording)}</div>
         <span class="meeting-clock" data-since="${escapeAttr(m.recording.startedAt)}">${clock((Date.now() - new Date(m.recording.startedAt)) / 1000)}</span>
         <button class="pill pill--invert" data-meet="stop">${icon("square")} Stop</button></div>`
     : `<div class="dict-card meeting-idle">${icon("calendar")}
@@ -611,7 +614,7 @@ function voiceMeetingsHTML() {
   const settings = `<label class="switch-row meeting-toggle"><span>Offer to take notes when a call starts</span><input type="checkbox" class="switch" data-meet-setting="suggest" ${m.suggest ? "checked" : ""}></label>`;
 
   const groups = [];
-  for (const item of m.meetings) {
+  for (const item of m.recording ? [m.recording, ...m.meetings] : m.meetings) {
     const date = new Date(item.startedAt);
     const label = date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
     if (!groups.length || groups[groups.length - 1].label !== label) groups.push({ label, items: [] });
@@ -621,7 +624,7 @@ function voiceMeetingsHTML() {
     const time = new Date(item.startedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
     const status = MEETING_STATUS[item.status];
     return `<button class="meeting-row ${state.meetingID === item.id ? "active" : ""}" data-meeting="${item.id}">
-      <span class="meeting-icon">${item.status === "transcribing" || item.status === "summarizing" ? icon("loader-circle", "icon-spin") : icon("file-text")}</span>
+      <span class="meeting-icon">${["recording", "transcribing", "summarizing"].includes(item.status) ? icon("loader-circle", "icon-spin") : icon("file-text")}</span>
       <span class="meeting-row-text"><span class="meeting-row-title">${escapeHTML(item.title)}</span>
       <span class="meeting-row-meta">${escapeHTML(time)} · ${duration(item.duration)}${item.app ? ` · ${escapeHTML(item.app)}` : ""}${status ? ` · ${status}` : ""}</span></span></button>`;
   }).join("")}`).join("") || `<div class="dict-empty">Past meeting notes show up here.</div>`;
@@ -632,6 +635,43 @@ function voiceMeetingsHTML() {
     </div>`;
 }
 
+/// How far the transcript of the meeting being recorded has got.
+function meetingProgressHTML(item) {
+  const elapsed = (Date.now() - new Date(item.startedAt)) / 1000;
+  const upTo = item.transcribedUntil || 0;
+  return `<div class="meeting-progress"><span>${upTo ? `Transcribed up to ${clock(upTo)}` : "First part at the next pause after 3 min"}</span>
+    <span class="meeting-progress-bar"><i style="width:${Math.min(100, Math.round(upTo / Math.max(1, elapsed) * 100))}%"></i></span></div>`;
+}
+
+/// The transcript in the parts it was written in, each with its title;
+/// a meeting from before parts existed shows its turns in one list.
+function meetingTranscriptHTML(md) {
+  const turn = sg => `<div class="turn turn--${sg.speaker}"><span class="turn-meta">${sg.speaker === "me" ? "Me" : "Others"} · ${clock(sg.start)}</span><span>${escapeHTML(sg.text)}</span></div>`;
+  if (!md.parts) {
+    return md.segments?.length ? `<div class="meeting-section">
+      <button class="meeting-transcript-toggle" data-meet="transcript"><span class="eyebrow">Transcript · ${md.segments.length} ${md.segments.length === 1 ? "turn" : "turns"}</span>${icon(state.transcriptOpen ? "chevron-left" : "chevron-right")}</button>
+      ${state.transcriptOpen ? `<div class="meeting-transcript">${md.segments.map(turn).join("")}</div>` : ""}
+    </div>` : "";
+  }
+  const upTo = md.parts.length ? md.parts[md.parts.length - 1].end : 0;
+  const parts = md.parts.map((p, i) => {
+    const turns = md.segments.filter(sg => sg.start >= p.start && sg.start < p.end);
+    const open = openParts.has(p.start);
+    return `<div class="part ${open ? "open" : ""}">
+      <button class="part-head" data-part="${p.start}" aria-expanded="${open}"><span class="part-time">${clock(p.start)} – ${clock(p.end)}</span>
+        <span class="part-title ${p.title ? "" : "part-title--plain"}">${escapeHTML(p.title || (turns.length ? `Part ${i + 1}` : `Part ${i + 1} · nothing said`))}</span>${icon("chevron-right")}</button>
+      ${open ? `<div class="part-body meeting-transcript">${turns.map(turn).join("")}</div>` : ""}</div>`;
+  }).join("");
+  const pending = md.status === "recording"
+    ? `<div class="part part--pending"><div class="part-head"><span class="part-time">${clock(upTo)} – now</span><span class="part-title">Listening — written at the next pause</span></div></div>`
+    : md.status === "transcribing"
+    ? `<div class="part part--pending"><div class="part-head"><span class="part-time">${clock(upTo)} – end</span><span class="part-title">Transcribing this part…</span>${icon("loader-circle", "icon-spin")}</div></div>`
+    : "";
+  if (!parts && !pending) return "";
+  return `<div class="meeting-section"><div class="eyebrow">Transcript · ${md.parts.length} ${md.parts.length === 1 ? "part" : "parts"}</div>
+    <div class="meeting-parts">${parts}${pending}</div></div>`;
+}
+
 function meetingDetailHTML() {
   const md = state.meetingDetail;
   if (!state.meetingID || !md) return `<div class="meeting-detail-empty">Select a meeting to read its notes.</div>`;
@@ -639,6 +679,7 @@ function meetingDetailHTML() {
   const ended = md.endedAt ? new Date(md.endedAt) : new Date();
   const n = md.notes;
   const busy = md.status === "transcribing" || md.status === "summarizing";
+  const recording = md.status === "recording";
   const section = (label, body) => body ? `<div class="meeting-section"><div class="eyebrow">${label}</div>${body}</div>` : "";
   const bullets = (items) => items?.length ? `<ul>${items.map(t => `<li>${escapeHTML(t)}</li>`).join("")}</ul>` : "";
   const actions = n?.actionItems?.length ? `<ul class="meeting-actions">${n.actionItems.map(a =>
@@ -646,11 +687,7 @@ function meetingDetailHTML() {
   const dictated = md.dictated?.length ? `<div class="meeting-section"><div class="eyebrow">Dictated notes</div>${md.dictated.map(x =>
       `<div class="meeting-dictated"><span class="turn-meta">${new Date(x.date).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
         <span>${escapeHTML(x.text)}</span><button class="icon-btn" data-unassign="${x.id}" title="Remove from this meeting">${icon("x")}</button></div>`).join("")}</div>` : "";
-  const transcript = md.segments?.length ? `<div class="meeting-section">
-      <button class="meeting-transcript-toggle" data-meet="transcript"><span class="eyebrow">Transcript · ${md.segments.length} ${md.segments.length === 1 ? "turn" : "turns"}</span>${icon(state.transcriptOpen ? "chevron-left" : "chevron-right")}</button>
-      ${state.transcriptOpen ? `<div class="meeting-transcript">${md.segments.map(sg =>
-        `<div class="turn turn--${sg.speaker}"><span class="turn-meta">${sg.speaker === "me" ? "Me" : "Others"} · ${clock(sg.start)}</span><span>${escapeHTML(sg.text)}</span></div>`).join("")}</div>` : ""}
-    </div>` : "";
+  const transcript = meetingTranscriptHTML(md);
 
   return `<div class="meeting-detail-head">
       <div class="meeting-detail-title">${escapeHTML(md.title)}</div>
@@ -658,13 +695,14 @@ function meetingDetailHTML() {
       <div class="meeting-detail-actions">
         ${n ? `<button class="pill" data-meet="copy-notes">${icon("copy")} Notes</button>` : ""}
         ${md.segments?.length ? `<button class="pill" data-meet="copy-transcript">${icon("copy")} Transcript</button>` : ""}
-        ${(md.segments?.length || md.dictated?.length) && !busy ? `<button class="pill" data-meet="summarize">${icon("sparkles")} ${n ? "Rewrite notes" : "Write notes"}</button>` : ""}
-        ${(md.segments?.length || md.dictated?.length) && !busy ? `<button class="pill" data-meet="prompt">${icon("list-checks")} ${md.prompt ? "Rewrite prompt" : "Generate prompt"}</button>` : ""}
+        ${(md.segments?.length || md.dictated?.length) && !busy && !recording ? `<button class="pill" data-meet="summarize">${icon("sparkles")} ${n ? "Rewrite notes" : "Write notes"}</button>` : ""}
+        ${(md.segments?.length || md.dictated?.length) && !busy && !recording ? `<button class="pill" data-meet="prompt">${icon("list-checks")} ${md.prompt ? "Rewrite prompt" : "Generate prompt"}</button>` : ""}
         ${md.status === "failed" ? `<button class="pill pill--invert" data-meet="process">Process again</button>` : ""}
-        <button class="icon-btn icon-btn--danger" data-meet="delete" title="Delete">${icon("trash-2")}</button>
+        ${recording ? "" : `<button class="icon-btn icon-btn--danger" data-meet="delete" title="Delete">${icon("trash-2")}</button>`}
       </div>
     </div>
-    ${busy ? `<div class="meeting-busy"><span class="spinner">${icon("loader-circle")}</span>${MEETING_STATUS[md.status]} This runs on your Mac; a one-hour call takes a few minutes.</div>` : ""}
+    ${busy ? `<div class="meeting-busy"><span class="spinner">${icon("loader-circle")}</span>${md.parts && md.status === "transcribing"
+      ? "Transcribing the last minutes, then writing the notes." : `${MEETING_STATUS[md.status]} This runs on your Mac; a one-hour call takes a few minutes.`}</div>` : ""}
     ${md.error ? `<div class="voice-note meeting-warn">${escapeHTML(md.error)}</div>` : ""}
     ${section("Overview", n?.overview ? `<p>${escapeHTML(n.overview)}</p>` : "")}
     ${section("Decisions", bullets(n?.decisions))}
@@ -682,6 +720,7 @@ function openMeeting(id) {
   try { localStorage.setItem("matter.voiceTab", "meetings"); } catch {}
   state.meetingID = id;
   state.transcriptOpen = false;
+  openParts.clear();
   state.meetingDetail = null;
   voiceSignature = "";
   loadAll();
@@ -696,9 +735,16 @@ function wireMeetings(host) {
   }));
   host.querySelectorAll("[data-meeting]").forEach(b => b.addEventListener("click", async () => {
     b.blur();
+    if (state.meetingID !== b.dataset.meeting) openParts.clear();
     state.meetingID = b.dataset.meeting;
     state.transcriptOpen = false;
     state.meetingDetail = await api.get(`/api/meetings/${state.meetingID}`).catch(() => null);
+    voiceSignature = ""; renderDictation();
+  }));
+  host.querySelectorAll("[data-part]").forEach(b => b.addEventListener("click", () => {
+    b.blur();
+    const start = Number(b.dataset.part);
+    openParts.has(start) ? openParts.delete(start) : openParts.add(start);
     voiceSignature = ""; renderDictation();
   }));
   host.querySelectorAll("[data-meet-setting]").forEach(input => input.addEventListener("change", async () => {
@@ -709,11 +755,15 @@ function wireMeetings(host) {
     b.blur();
     const id = state.meetingID;
     switch (b.dataset.meet) {
-      case "start": state.meetings = await api.post("/api/meetings/start", {}); break;
+      case "start":
+        state.meetings = await api.post("/api/meetings/start", {});
+        // The meeting opens beside the list, its parts filling in as the call runs.
+        if (state.meetings?.recording) { state.meetingID = state.meetings.recording.id; openParts.clear(); }
+        break;
       case "stop": {
         const recordingID = state.meetings?.recording?.id;
         state.meetings = await api.post("/api/meetings/stop");
-        if (recordingID) { state.meetingID = recordingID; state.transcriptOpen = false; }
+        if (recordingID && state.meetingID !== recordingID) { state.meetingID = recordingID; state.transcriptOpen = false; openParts.clear(); }
         break;
       }
       case "transcript": state.transcriptOpen = !state.transcriptOpen; break;

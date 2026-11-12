@@ -21,6 +21,15 @@ struct Meeting: Codable, Identifiable {
     var text: String
   }
 
+  /// A stretch of the call transcribed on its own, cut at a pause: written
+  /// while the meeting still runs, titled by the local model.
+  struct Part: Codable {
+    var start: Double
+    var end: Double
+    var title: String?
+    var language: String?
+  }
+
   struct ActionItem: Codable {
     var owner: String?
     var task: String
@@ -45,6 +54,13 @@ struct Meeting: Codable, Identifiable {
   var notes: Notes?
   /// Everything to do after the meeting, written as a prompt for an AI assistant.
   var prompt: String?
+  /// nil for meetings transcribed whole, before parts existed.
+  var parts: [Part]?
+  /// Seconds each track started after the other, to line them up.
+  var micOffset: Double?
+  var systemOffset: Double?
+
+  var transcribedUntil: Double { parts?.last?.end ?? 0 }
 
   var duration: Double { (endedAt ?? Date()).timeIntervalSince(startedAt) }
   var wordCount: Int { segments.reduce(0) { $0 + $1.text.split(whereSeparator: \.isWhitespace).count } }

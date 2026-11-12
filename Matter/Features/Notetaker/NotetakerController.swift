@@ -4,9 +4,11 @@
 //
 //  Meeting notes, on device. When a call starts the pill offers to take
 //  notes; once started Matter records two tracks — your microphone ("Me")
-//  and what the Mac plays ("Others") — then, when you stop, transcribes both
-//  with Whisper, interleaves them by time and writes the notes with the
-//  local text model. Nothing joins the call and nothing leaves the Mac.
+//  and what the Mac plays ("Others"). While the call runs, every few minutes
+//  at a pause, the new stretch of both tracks is transcribed with Whisper,
+//  interleaved by time and titled; on stop only the last stretch is left,
+//  then the local text model writes the notes. Nothing joins the call and
+//  nothing leaves the Mac.
 //
 
 import AppKit
@@ -25,6 +27,12 @@ final class NotetakerController {
   private var suggestedApp: String?
   private var dismissedUntilQuiet = false
   private var processing: Set<String> = []
+  private var liveParts: Task<Void, Never>?
+
+  /// A part ends at the first pause after 3 minutes; with no pause by 5 it
+  /// is cut at the quietest moment.
+  static let partMinimum: Double = 180
+  static let partMaximum: Double = 300
 
   private(set) var activeMeetingID: String?
   var isRecording: Bool { activeMeetingID != nil }
@@ -134,8 +142,15 @@ final class NotetakerController {
     activeMeetingID = id
     store.upsert(Meeting(
       id: id, title: app.map { "Meeting in \($0)" } ?? "Meeting", app: app, startedAt: startedAt,
-      endedAt: nil, status: .recording, error: nil, language: nil, segments: [], notes: nil
+      endedAt: nil, status: .recording, error: nil, language: nil, segments: [], notes: nil, parts: []
     ))
+    liveParts = Task { [weak self] in
+      while (try? await Task.sleep(for: .seconds(15))) != nil {
+        guard let self else { return }
+        // Its own task: the stop cancels the loop, not a part half-written.
+        await Task { await self.transcribeLivePart(id) }.value
+      }
+    }
     hud.model.meetingStartedAt = startedAt
     hud.restingPhase = .meeting
     AudioRecordingActivity.shared.begin(at: startedAt, title: L10n.MenuPanel.recordingNotes, showsInMenuBar: false) { [weak self] in
@@ -156,6 +171,9 @@ final class NotetakerController {
     let micWriter = self.micWriter, systemWriter = self.systemWriter
     self.micWriter = nil
     self.systemWriter = nil
+    let live = liveParts
+    liveParts = nil
+    live?.cancel()
     dismissedUntilQuiet = true // don't offer again for the call just noted
     hud.restingPhase = .idle
     hud.show(.message("Writing your meeting notes…"), autoHideAfter: 2.5)
@@ -164,14 +182,122 @@ final class NotetakerController {
       await capturer?.stop()
       micWriter?.close()
       systemWriter?.close()
+      let offsets = Self.offsets(mic: micWriter?.firstSampleAt, system: systemWriter?.firstSampleAt)
       store.update(id) {
         $0.endedAt = endedAt
         $0.status = .transcribing
+        $0.micOffset = offsets.mic
+        $0.systemOffset = offsets.system
       }
-      // Each track starts at its own first sample; shift the later one's
-      // timestamps so the two interleave correctly.
-      let offsets = Self.offsets(mic: micWriter?.firstSampleAt, system: systemWriter?.firstSampleAt)
-      await process(id, micOffset: offsets.mic, systemOffset: offsets.system)
+      await live?.value // a part being written finishes first
+      await process(id)
+    }
+  }
+
+  // MARK: - Parts
+
+  /// The next part while the call runs, once there is a pause to end it.
+  private func transcribeLivePart(_ id: String) async {
+    guard activeMeetingID == id, let meeting = store.meeting(id),
+          DictationController.shared.modelState == .ready,
+          let micStart = micWriter?.firstSampleAt, let micWriter
+    else { return }
+    // Each track starts at its own first sample; the later one is shifted
+    // so the two interleave correctly.
+    let offsets = Self.offsets(mic: micStart, system: systemWriter?.firstSampleAt)
+    var available = offsets.mic + micWriter.duration
+    if let systemWriter, systemWriter.firstSampleAt != nil {
+      available = min(available, offsets.system + systemWriter.duration)
+    }
+    let from = meeting.transcribedUntil
+    guard available - from > Self.partMinimum,
+          let to = cut(id, from: from, available: available, offsets: offsets, final: false)
+    else { return }
+    await transcribePart(id, from: from, to: to, offsets: offsets)
+  }
+
+  /// Where the part starting at `from` ends; nil while the pause is still to come.
+  private func cut(_ id: String, from: Double, available: Double, offsets: (mic: Double, system: Double), final: Bool) -> Double? {
+    if final, available - from <= Self.partMaximum { return available }
+    let start = from + Self.partMinimum
+    let end = min(from + Self.partMaximum, available)
+    guard end > start else { return nil }
+    var levels: [Float] = []
+    for (url, offset) in [(MeetingStore.micURL(id), offsets.mic), (MeetingStore.systemURL(id), offsets.system)] {
+      let track = Self.levels(StreamingWAVWriter.samples(url, from: start - offset, to: end - offset))
+      // A track that started late is silent before its first sample.
+      let lead = max(0, Int(((offset - start) * 10).rounded()))
+      let aligned = [Float](repeating: 0, count: min(lead, Int((end - start) * 10))) + track
+      if levels.isEmpty { levels = aligned } else {
+        levels = (0..<max(levels.count, aligned.count)).map {
+          max($0 < levels.count ? levels[$0] : 0, $0 < aligned.count ? aligned[$0] : 0)
+        }
+      }
+    }
+    return Self.cutPoint(levels: levels, start: start, mustCut: final || available - from >= Self.partMaximum)
+  }
+
+  /// RMS of every tenth of a second.
+  private static func levels(_ samples: [Float]) -> [Float] {
+    stride(from: 0, to: samples.count, by: 1_600).map { i in
+      let window = samples[i..<min(i + 1_600, samples.count)]
+      return (window.reduce(0) { $0 + $1 * $1 } / Float(window.count)).squareRoot()
+    }
+  }
+
+  /// `levels`: loudness per tenth of a second from `start`, both tracks
+  /// together. The middle of the first pause — 0.6 s of quiet — or, when
+  /// the part can't wait (`mustCut`), of the quietest 0.6 s.
+  static func cutPoint(levels: [Float], start: Double, mustCut: Bool) -> Double? {
+    let run = 6
+    guard levels.count >= run else { return mustCut ? start + Double(levels.count) / 10 : nil }
+    // Quiet is relative — a room hum sits well above digital silence — but
+    // never as loud as a voice (0.04 and up).
+    let floor = levels.sorted()[levels.count / 20]
+    let quiet = min(0.025, max(0.01, floor * 1.5))
+    var quietest = (index: 0, level: Float.infinity)
+    for i in 0...(levels.count - run) {
+      let loudest = levels[i..<(i + run)].max()!
+      if loudest < quiet { return start + Double(i + run / 2) / 10 }
+      if loudest < quietest.level { quietest = (i, loudest) }
+    }
+    return mustCut ? start + Double(quietest.index + run / 2) / 10 : nil
+  }
+
+  /// Transcribes both tracks between two times of the call, adds the turns
+  /// to the meeting as one part and asks the text model for its title.
+  private func transcribePart(_ id: String, from: Double, to: Double, offsets: (mic: Double, system: Double)) async {
+    let dictation = DictationController.shared
+    let transcriber = dictation.transcriberForNotes
+    let languages = dictation.languages
+    var words: [String: Int] = [:]
+    var found: [Meeting.Segment] = []
+    for (url, speaker, offset) in [(MeetingStore.micURL(id), "me", offsets.mic), (MeetingStore.systemURL(id), "others", offsets.system)] {
+      let start = max(0, from - offset)
+      let samples = StreamingWAVWriter.samples(url, from: start, to: to - offset)
+      guard samples.count > 16_000 else { continue }
+      do {
+        let timed = try await transcriber.transcribeMeeting(samples, languages: languages)
+        found += timed.map {
+          Meeting.Segment(speaker: speaker, start: $0.start + start + offset, end: $0.end + start + offset, text: $0.text)
+        }
+        for t in timed { words[t.language, default: 0] += t.text.split(whereSeparator: \.isWhitespace).count }
+      } catch {
+        DiagnosticLogger.shared.logError(.recording, error, "Notetaker transcription failed")
+      }
+    }
+    let turns = Self.turns(found)
+    let language = words.max { $0.value < $1.value }?.key
+    store.update(id) {
+      $0.segments += turns
+      $0.parts = ($0.parts ?? []) + [Meeting.Part(start: from, end: to, title: nil, language: language)]
+    }
+    guard !turns.isEmpty, DictationRefiner.isAvailable,
+          let title = await MeetingSummarizer.partTitle(turns, language: language ?? languages[0])
+    else { return }
+    store.update(id) {
+      guard let i = $0.parts?.lastIndex(where: { $0.start == from }) else { return }
+      $0.parts?[i].title = title
     }
   }
 
@@ -182,10 +308,11 @@ final class NotetakerController {
     return (mic.timeIntervalSince(origin), system.timeIntervalSince(origin))
   }
 
-  /// Transcribe both tracks, interleave them, write the notes. Also used to
-  /// retry an interrupted or failed meeting.
-  func process(_ id: String, micOffset: Double = 0, systemOffset: Double = 0) async {
-    guard !processing.contains(id) else { return }
+  /// Transcribe what is left of both tracks in parts, then write the
+  /// notes. Also used to retry an interrupted or failed meeting: the parts
+  /// already written stay.
+  func process(_ id: String) async {
+    guard !processing.contains(id), activeMeetingID != id else { return }
     processing.insert(id)
     defer { processing.remove(id) }
 
@@ -194,33 +321,36 @@ final class NotetakerController {
       store.update(id) { $0.status = .failed; $0.error = "The speech model isn't ready — set up dictation first." }
       return
     }
-    store.update(id) { $0.status = .transcribing; $0.error = nil }
-    let transcriber = dictation.transcriberForNotes
-    let micURL = MeetingStore.micURL(id), systemURL = MeetingStore.systemURL(id)
-    let languages = dictation.languages
-    var words: [String: Int] = [:]
-
-    var segments: [Meeting.Segment] = []
-    for (url, speaker, offset) in [(micURL, "me", micOffset), (systemURL, "others", systemOffset)] {
-      guard Self.hasAudio(url) else { continue }
-      do {
-        let timed = try await transcriber.transcribeFile(url, languages: languages)
-        segments += timed.map { Meeting.Segment(speaker: speaker, start: $0.start + offset, end: $0.end + offset, text: $0.text) }
-        for t in timed { words[t.language, default: 0] += t.text.split(whereSeparator: \.isWhitespace).count }
-      } catch {
-        DiagnosticLogger.shared.logError(.recording, error, "Notetaker transcription failed")
-      }
+    store.update(id) {
+      $0.status = .transcribing
+      $0.error = nil
+      // Transcribed whole before parts existed: start over.
+      if $0.parts == nil { $0.segments = []; $0.parts = [] }
     }
-    // The notes are written in the language most of the call was in.
-    let language = words.max { $0.value < $1.value }?.key ?? languages[0]
-    segments = Self.merge(Self.removingEcho(segments).sorted { $0.start < $1.start })
-    guard !segments.isEmpty else {
+    guard let meeting = store.meeting(id) else { return }
+    let offsets = (mic: meeting.micOffset ?? 0, system: meeting.systemOffset ?? 0)
+    let total = max(offsets.mic + Self.fileDuration(MeetingStore.micURL(id)),
+                    offsets.system + Self.fileDuration(MeetingStore.systemURL(id)))
+    var from = meeting.transcribedUntil
+    while total - from > 0.5 {
+      let to = cut(id, from: from, available: total, offsets: offsets, final: true) ?? total
+      await transcribePart(id, from: from, to: to, offsets: offsets)
+      from = to
+    }
+
+    guard let done = store.meeting(id), !done.segments.isEmpty else {
       store.update(id) { $0.status = .failed; $0.error = "No speech was heard in this recording." }
       return
     }
+    // The notes are written in the language most of the call was in.
+    var words: [String: Int] = [:]
+    for part in done.parts ?? [] {
+      guard let language = part.language else { continue }
+      words[language, default: 0] += done.segments.filter { $0.start >= part.start && $0.start < part.end }
+        .reduce(0) { $0 + $1.text.split(whereSeparator: \.isWhitespace).count }
+    }
     store.update(id) {
-      $0.segments = segments
-      $0.language = language
+      $0.language = words.max { $0.value < $1.value }?.key ?? dictation.languages[0]
       $0.status = .summarizing
     }
     await summarize(id)
@@ -287,25 +417,49 @@ final class NotetakerController {
     DictationController.shared.history.detachAll(fromMeeting: id)
   }
 
+  /// Both tracks' lines as the conversation's turns, without the echo.
+  static func turns(_ segments: [Meeting.Segment]) -> [Meeting.Segment] {
+    merge(removingEcho(segments).sorted { $0.start < $1.start })
+  }
+
   /// Without headphones the microphone also hears the call: a "Me" line that
   /// repeats what "Others" said at the same moment is that echo, not you.
   /// Only words that say something count: "che", "per", "questo" are in
   /// every line of a conversation on the same topic, and matching on them
-  /// deleted real replies. A short line ("sì", "ok, perfetto") is kept.
+  /// deleted real replies. A short line ("sì", "ok, perfetto") is kept —
+  /// unless it sits in a run of lines that is mostly echo: the call reaches
+  /// the microphone quietly and Whisper writes it in fragments of a few
+  /// words, each too short to judge alone, often around a real sentence.
   static func removingEcho(_ segments: [Meeting.Segment]) -> [Meeting.Segment] {
     func words(_ text: String) -> [String] {
       text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
         .filter { $0.count > 3 && !commonWords.contains($0) }
     }
     let others = segments.filter { $0.speaker == "others" }
-    return segments.filter { segment in
-      guard segment.speaker == "me" else { return true }
-      let mine = words(segment.text)
-      guard mine.count >= 3 else { return true }
-      let heard = Set(others.filter { $0.end > segment.start - 3 && $0.start < segment.end + 3 }.flatMap { words($0.text) })
-      let shared = mine.filter { heard.contains($0) }.count
-      return Double(shared) / Double(mine.count) < 0.7
+    func repeated(_ mine: [String], from start: Double, to end: Double) -> Double {
+      guard !mine.isEmpty else { return 0 }
+      let heard = Set(others.filter { $0.end > start - 3 && $0.start < end + 3 }.flatMap { words($0.text) })
+      return Double(mine.filter { heard.contains($0) }.count) / Double(mine.count)
     }
+
+    let mine = segments.indices.filter { segments[$0].speaker == "me" }.sorted { segments[$0].start < segments[$1].start }
+    // Runs of "Me" lines with under 2.5 s between them.
+    var runs: [[Int]] = []
+    for i in mine {
+      if let last = runs.last?.last, segments[i].start - segments[last].end < 2.5 { runs[runs.count - 1].append(i) } else { runs.append([i]) }
+    }
+    var echo = Set<Int>()
+    for run in runs {
+      let runWords = run.flatMap { words(segments[$0].text) }
+      let runIsEcho = runWords.count >= 3
+        && repeated(runWords, from: segments[run.first!].start, to: segments[run.last!].end) >= 0.5
+      for i in run {
+        let own = words(segments[i].text)
+        guard repeated(own, from: segments[i].start, to: segments[i].end) >= 0.7 else { continue }
+        if own.count >= 3 || runIsEcho { echo.insert(i) }
+      }
+    }
+    return segments.indices.filter { !echo.contains($0) }.map { segments[$0] }
   }
 
   private static let commonWords: Set<String> = [
@@ -320,7 +474,7 @@ final class NotetakerController {
   ]
 
   /// Consecutive lines by the same speaker read as one turn.
-  private static func merge(_ segments: [Meeting.Segment]) -> [Meeting.Segment] {
+  static func merge(_ segments: [Meeting.Segment]) -> [Meeting.Segment] {
     var out: [Meeting.Segment] = []
     for segment in segments {
       if var last = out.last, last.speaker == segment.speaker, segment.start - last.end < 2.5, last.text.count < 600 {
@@ -334,18 +488,9 @@ final class NotetakerController {
     return out
   }
 
-  /// Under a second of audio, or digital silence (e.g. nothing played).
-  private static func hasAudio(_ url: URL) -> Bool {
-    guard let data = try? Data(contentsOf: url, options: .alwaysMapped), data.count > 44 + 32_000 else { return false }
-    var peak: Int16 = 0
-    data.withUnsafeBytes { raw in
-      let samples = raw.bindMemory(to: Int16.self).dropFirst(22)
-      var i = samples.startIndex
-      while i < samples.endIndex {
-        peak = max(peak, abs(samples[i] == .min ? .max : samples[i]))
-        i += 160 // every 10 ms is plenty to tell silence
-      }
-    }
-    return peak > 300
+  /// Seconds of audio in a track (16 kHz, 16-bit).
+  private static func fileDuration(_ url: URL) -> Double {
+    let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
+    return Double(max(0, size - 44)) / 32_000
   }
 }

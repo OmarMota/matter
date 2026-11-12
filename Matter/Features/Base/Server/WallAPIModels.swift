@@ -368,6 +368,8 @@ struct MeetingsDTO: Encodable {
     var error: String?
     var words: Int
     var overview: String?
+    /// How far into the call the transcript has got, in seconds.
+    var transcribedUntil: Double
   }
 
   var recording: Item?
@@ -380,7 +382,8 @@ struct MeetingsDTO: Encodable {
   init(_ notetaker: NotetakerController) {
     func item(_ m: Meeting) -> Item {
       Item(id: m.id, title: m.title, app: m.app, startedAt: m.startedAt, duration: m.duration,
-           status: m.status.rawValue, error: m.error, words: m.wordCount, overview: m.notes?.overview)
+           status: m.status.rawValue, error: m.error, words: m.wordCount, overview: m.notes?.overview,
+           transcribedUntil: m.transcribedUntil)
     }
     let all = notetaker.store.meetings
     recording = notetaker.activeMeetingID.flatMap { id in all.first { $0.id == id } }.map(item)
