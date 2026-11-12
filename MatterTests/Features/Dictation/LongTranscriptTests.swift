@@ -73,3 +73,24 @@ final class LongTranscriptTests: XCTestCase {
     XCTAssertEqual(kept.count, 2)
   }
 }
+
+final class ClosingPhraseTests: XCTestCase {
+  private let speech = (0..<16_000).map { Float(sin(Double($0) / 8)) * 0.1 }
+  private let silence = [Float](repeating: 0.001, count: 16_000)
+
+  func testGrazieOverSilenceIsInvented() {
+    XCTAssertTrue(DictationTranscriber.isInventedClosing(" Grazie.", from: 1, to: 2, in: speech + silence))
+  }
+
+  func testGrazieSaidForRealIsKept() {
+    XCTAssertFalse(DictationTranscriber.isInventedClosing("Grazie.", from: 0, to: 1, in: speech + silence))
+  }
+
+  func testOtherWordsOverSilenceAreKept() {
+    XCTAssertFalse(DictationTranscriber.isInventedClosing("Va bene.", from: 1, to: 2, in: speech + silence))
+  }
+
+  func testGrazieInThePaddingIsInvented() {
+    XCTAssertTrue(DictationTranscriber.isInventedClosing("Grazie.", from: 2, to: 3, in: speech + silence))
+  }
+}

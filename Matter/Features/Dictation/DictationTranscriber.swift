@@ -101,7 +101,9 @@ actor DictationTranscriber {
       chunkingStrategy: .vad
     )
     let results = try await whisper.transcribe(audioArray: Self.paddedForEnd(samples), decodeOptions: options)
-    let text = results.map(\.text).joined(separator: " ")
+    let text = results.flatMap(\.segments)
+      .filter { !Self.isInventedClosing($0.text, from: Double($0.start), to: Double($0.end), in: samples) }
+      .map(\.text).joined(separator: " ")
     return (Self.clean(text), resolved)
   }
 
@@ -185,10 +187,7 @@ actor DictationTranscriber {
       }
     }
     segments.sort { $0.start < $1.start }
-    // A lone "Grazie" is invented over the silence at the end; said in the
-    // middle of a call it is real.
-    if let last = segments.last, Self.isClosingHallucination(last.text) { segments.removeLast() }
-    return segments
+    return segments.filter { !Self.isInventedClosing($0.text, from: $0.start, to: $0.end, in: audio) }
   }
 
   /// Whisper stops a second before the end of the audio to avoid inventing
@@ -204,11 +203,32 @@ actor DictationTranscriber {
     return peak
   }
 
-  /// A lone "Grazie." / "Thank you." is what Whisper writes over silence at
-  /// the end of a recording far more often than anyone says it alone.
-  private static func isClosingHallucination(_ text: String) -> Bool {
-    let bare = text.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
-    return ["grazie", "grazie a tutti", "grazie mille", "thank you", "thanks", "thank you very much", "ciao"].contains(bare)
+  /// A lone "Grazie." / "Thank you." is what Whisper writes over silence,
+  /// at the end of a dictation and between its parts. Said for real, there
+  /// is a voice under it: invented ones sit on audio below 0.01 RMS, speech
+  /// is above 0.04.
+  static func isInventedClosing(_ text: String, from start: Double, to end: Double, in samples: [Float]) -> Bool {
+    let bare = clean(text).lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
+    guard ["grazie", "grazie a tutti", "grazie mille", "thank you", "thanks", "thank you very much", "ciao"].contains(bare)
+    else { return false }
+    return isQuiet(samples, from: start, to: end)
+  }
+
+  /// No tenth of a second between `start` and `end` loud enough for a voice.
+  static func isQuiet(_ samples: [Float], from start: Double, to end: Double) -> Bool {
+    let rate = Double(WhisperKit.sampleRate)
+    let lower = max(0, min(samples.count, Int(start * rate)))
+    let upper = max(lower, min(samples.count, Int(end * rate)))
+    let window = WhisperKit.sampleRate / 10
+    var i = lower
+    while i < upper {
+      let n = min(window, upper - i)
+      var rms: Float = 0
+      samples.withUnsafeBufferPointer { vDSP_rmsqv($0.baseAddress! + i, 1, &rms, vDSP_Length(n)) }
+      if rms > 0.02 { return false }
+      i += window
+    }
+    return true
   }
 
   /// Whisper's habits on near-silence: subtitle credits and bracketed tags.
