@@ -289,20 +289,35 @@ final class NotetakerController {
 
   /// Without headphones the microphone also hears the call: a "Me" line that
   /// repeats what "Others" said at the same moment is that echo, not you.
-  private static func removingEcho(_ segments: [Meeting.Segment]) -> [Meeting.Segment] {
+  /// Only words that say something count: "che", "per", "questo" are in
+  /// every line of a conversation on the same topic, and matching on them
+  /// deleted real replies. A short line ("sì", "ok, perfetto") is kept.
+  static func removingEcho(_ segments: [Meeting.Segment]) -> [Meeting.Segment] {
     func words(_ text: String) -> [String] {
-      text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 2 }
+      text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        .filter { $0.count > 3 && !commonWords.contains($0) }
     }
     let others = segments.filter { $0.speaker == "others" }
     return segments.filter { segment in
       guard segment.speaker == "me" else { return true }
       let mine = words(segment.text)
-      guard !mine.isEmpty else { return false }
+      guard mine.count >= 3 else { return true }
       let heard = Set(others.filter { $0.end > segment.start - 3 && $0.start < segment.end + 3 }.flatMap { words($0.text) })
       let shared = mine.filter { heard.contains($0) }.count
-      return Double(shared) / Double(mine.count) < 0.6
+      return Double(shared) / Double(mine.count) < 0.7
     }
   }
+
+  private static let commonWords: Set<String> = [
+    "anche", "ancora", "allora", "adesso", "come", "cosa", "così", "dove", "dopo", "essere", "fare", "fatto",
+    "loro", "molto", "nella", "nelle", "negli", "della", "delle", "degli", "dalla", "dalle", "alla", "alle",
+    "agli", "noi", "perché", "però", "poco", "poi", "proprio", "quale", "quando", "quanto", "quella", "quelle",
+    "quello", "quelli", "questa", "queste", "questo", "questi", "sono", "siamo", "stato", "stata", "tutto",
+    "tutti", "tutte", "una", "uno", "vero", "anzi", "cioè", "comunque", "quindi", "magari", "infatti", "ecco",
+    "about", "also", "because", "been", "could", "does", "from", "have", "just", "like", "more", "much",
+    "only", "really", "should", "some", "that", "them", "then", "there", "these", "they", "this", "those",
+    "what", "when", "where", "which", "will", "with", "would", "your", "yeah", "okay",
+  ]
 
   /// Consecutive lines by the same speaker read as one turn.
   private static func merge(_ segments: [Meeting.Segment]) -> [Meeting.Segment] {

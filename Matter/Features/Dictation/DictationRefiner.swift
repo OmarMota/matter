@@ -29,6 +29,59 @@ enum DictationRefiner {
   /// model from answering in English.
   static func refine(_ raw: String, language: String?, timeout: TimeInterval = 25) async -> String? {
     guard isAvailable, raw.count > 3 else { return nil }
+    // A long dictation in one reply ran into the model's output cap and lost
+    // its end. It goes in parts of a few sentences instead; a part that
+    // can't be cleaned keeps what was said.
+    let parts = parts(of: raw)
+    guard parts.count > 1 else { return await refinePart(raw, language: language, timeout: timeout) }
+    var out: [String] = []
+    var cleanedAny = false
+    for part in parts {
+      if let cleaned = await refinePart(part, language: language, timeout: timeout) {
+        out.append(cleaned)
+        cleanedAny = true
+      } else {
+        out.append(part)
+      }
+    }
+    return cleanedAny ? out.joined(separator: " ") : nil
+  }
+
+  static let partLength = 1200
+
+  /// Whole sentences, about `partLength` characters each. A sentence
+  /// longer than that is cut between words.
+  static func parts(of text: String) -> [String] {
+    guard text.count > partLength else { return [text] }
+    var sentences: [String] = []
+    text.enumerateSubstrings(in: text.startIndex..., options: .bySentences) { sentence, _, _, _ in
+      guard let sentence = sentence?.trimmingCharacters(in: .whitespacesAndNewlines), !sentence.isEmpty else { return }
+      if sentence.count <= partLength { sentences.append(sentence); return }
+      var piece: [Substring] = []
+      for word in sentence.split(whereSeparator: \.isWhitespace) {
+        piece.append(word)
+        if piece.joined(separator: " ").count >= partLength {
+          sentences.append(piece.joined(separator: " "))
+          piece = []
+        }
+      }
+      if !piece.isEmpty { sentences.append(piece.joined(separator: " ")) }
+    }
+    var parts: [String] = []
+    var current = ""
+    for sentence in sentences {
+      if !current.isEmpty, current.count + sentence.count + 1 > partLength {
+        parts.append(current)
+        current = sentence
+      } else {
+        current = current.isEmpty ? sentence : current + " " + sentence
+      }
+    }
+    if !current.isEmpty { parts.append(current) }
+    return parts
+  }
+
+  private static func refinePart(_ raw: String, language: String?, timeout: TimeInterval) async -> String? {
     var system = systemPrompt
     switch language {
     case "it": system += "\nThis transcript is in Italian: reply in Italian."

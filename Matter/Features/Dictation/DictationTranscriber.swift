@@ -87,6 +87,9 @@ actor DictationTranscriber {
       let detected = (try? await whisper.detectLangauge(audioArray: samples))?.language
       resolved = Self.resolve(detected, among: languages)
     }
+    // Timestamps on: a fast half-minute that fills Whisper's 224 tokens then
+    // resumes from the last timestamp; without them the rest of the window
+    // was skipped.
     let options = DecodingOptions(
       task: .transcribe,
       language: resolved,
@@ -94,10 +97,10 @@ actor DictationTranscriber {
       usePrefillPrompt: true,
       detectLanguage: false,
       skipSpecialTokens: true,
-      withoutTimestamps: true,
+      withoutTimestamps: false,
       chunkingStrategy: .vad
     )
-    let results = try await whisper.transcribe(audioArray: samples, decodeOptions: options)
+    let results = try await whisper.transcribe(audioArray: Self.paddedForEnd(samples), decodeOptions: options)
     let text = results.map(\.text).joined(separator: " ")
     return (Self.clean(text), resolved)
   }
@@ -116,7 +119,7 @@ actor DictationTranscriber {
   /// windows are skipped.
   func transcribeFile(_ url: URL, languages: [String]) async throws -> [TimedSegment] {
     guard let whisper else { throw DictationError.modelNotReady }
-    let audio = try AudioProcessor.loadAudioAsFloatArray(fromPath: url.path)
+    let audio = Self.paddedForEnd(try AudioProcessor.loadAudioAsFloatArray(fromPath: url.path))
     let chunks = try await VADAudioChunker()
       .chunkAll(audioArray: audio, maxChunkLength: WhisperKit.sampleRate * 30, decodeOptions: nil)
       .filter { Self.peak($0.audioSamples) > 0.01 }
@@ -166,18 +169,33 @@ actor DictationTranscriber {
     for i in all {
       guard case .success(let windows) = results[i] else { continue }
       let offset = Double(chunks[i].seekOffsetIndex) / Double(WhisperKit.sampleRate)
-      for segment in windows.flatMap(\.segments) {
-        // Low-confidence, highly repetitive segments are Whisper inventing
-        // text over noise or silence.
-        guard segment.avgLogprob > -1.2, segment.compressionRatio < 2.6 else { continue }
+      let windowSegments = windows.flatMap(\.segments)
+      // Whisper scores the whole half-minute, not each line, so a low score
+      // used to throw away every sentence in it. Only what looks invented
+      // goes: a repeating loop, or a few words that score low.
+      let windowWords = windowSegments.reduce(0) { $0 + $1.text.split(whereSeparator: \.isWhitespace).count }
+      for segment in windowSegments {
+        guard segment.compressionRatio < 2.6 else { continue }
+        if segment.avgLogprob <= -1.2, windowWords < 6 { continue }
         let text = Self.clean(segment.text)
-        guard !text.isEmpty, !Self.isClosingHallucination(text) else { continue }
+        guard !text.isEmpty else { continue }
         segments.append(TimedSegment(
           start: Double(segment.start) + offset, end: Double(segment.end) + offset, text: text, language: language[i]
         ))
       }
     }
-    return segments.sorted { $0.start < $1.start }
+    segments.sort { $0.start < $1.start }
+    // A lone "Grazie" is invented over the silence at the end; said in the
+    // middle of a call it is real.
+    if let last = segments.last, Self.isClosingHallucination(last.text) { segments.removeLast() }
+    return segments
+  }
+
+  /// Whisper stops a second before the end of the audio to avoid inventing
+  /// text there, which cut off the last word. A second of silence moves
+  /// that margin past the speech.
+  private static func paddedForEnd(_ samples: [Float]) -> [Float] {
+    samples + [Float](repeating: 0, count: WhisperKit.sampleRate)
   }
 
   private static func peak(_ samples: [Float]) -> Float {

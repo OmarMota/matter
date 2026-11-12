@@ -93,7 +93,11 @@ enum MeetingSummarizer {
         "Others" is everyone else on the call. Write concise bullet notes in \(languageName): facts, what was \
         presented, open questions, decisions, tasks and who owns them, names and numbers. Notes only, no preamble.
         """
-        if let notes = await DictationAIClient.shared.generateText(system: system, user: part) {
+        // A part that fails is tried once more: skipped, its decisions and
+        // tasks were missing from the notes.
+        var notes = await DictationAIClient.shared.generateText(system: system, user: part)
+        if notes == nil { notes = await DictationAIClient.shared.generateText(system: system, user: part) }
+        if let notes {
           partNotes.append("Part \(index + 1):\n\(notes)")
         }
       }
