@@ -27,6 +27,12 @@ nonisolated final class DictationAudioRecorder: NSObject, AVCaptureAudioDataOutp
   var onSamples: (([Float]) -> Void)?
   var keepsSamples = true
 
+  /// Called once on the main queue when the microphone delivers real
+  /// sound. Right after opening, the built-in mic hands over a few hundred
+  /// milliseconds of pure zeros: anything said then is lost.
+  var onFirstSound: (@MainActor () -> Void)?
+  private var heardSound = false
+
   private let queue = DispatchQueue(label: "com.omarmootamri.matter.dictation.audio", qos: .userInitiated)
   private var session: AVCaptureSession?
   private let lock = NSLock()
@@ -40,6 +46,7 @@ nonisolated final class DictationAudioRecorder: NSObject, AVCaptureAudioDataOutp
     lock.lock()
     samples.removeAll(keepingCapacity: true)
     peakLevel = 0
+    heardSound = false
     lock.unlock()
 
     guard let device = Self.preferredMicrophone(),
@@ -106,7 +113,10 @@ nonisolated final class DictationAudioRecorder: NSObject, AVCaptureAudioDataOutp
     lock.lock()
     if keepsSamples { samples.append(contentsOf: chunk) }
     peakLevel = max(peakLevel, rms)
+    let firstSound = !heardSound && rms > 0
+    if firstSound { heardSound = true }
     lock.unlock()
+    if firstSound, let onFirstSound { DispatchQueue.main.async { onFirstSound() } }
 
     pendingLevel = max(pendingLevel, level)
     let now = CACurrentMediaTime()

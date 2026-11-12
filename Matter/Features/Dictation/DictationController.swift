@@ -222,6 +222,12 @@ final class DictationController {
       hud.show(.message(DictationError.microphoneDenied.localizedDescription), autoHideAfter: 2.5)
       return false
     }
+    // The pill and the start sound wait for the microphone's first real
+    // sound: shown at once, they said "speak" while the mic still handed
+    // over silence, and the first words were lost.
+    let session = UUID()
+    listeningSession = session
+    recorder.onFirstSound = { [weak self] in self?.announceListening(session) }
     do {
       try recorder.start()
     } catch {
@@ -233,10 +239,19 @@ final class DictationController {
     startedIn = NSWorkspace.shared.frontmostApplication?.processIdentifier
     if refineEnabled { DictationRefiner.prewarm() }
     hud.model.locked = false
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.announceListening(session) }
+    return true
+  }
+
+  private var listeningSession: UUID?
+
+  /// Once per dictation: on the first real sound, or after a second at most.
+  private func announceListening(_ session: UUID) {
+    guard listeningSession == session, isRecording else { return }
+    listeningSession = nil
     hud.show(.listening)
     MatterSound.dictationStart.play()
     DictationDucker.shared.duck()
-    return true
   }
 
   /// An Esc'd dictation: its audio is already on disk; for a few seconds Undo
