@@ -1031,3 +1031,7 @@ button.part-head:hover { background: var(--bg-hover); }
 .tool-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; max-width: 380px; color: var(--text-secondary); font-size: 13.5px; line-height: 1.5; }
 .tool-empty-title { font-size: 17px; font-weight: 500; color: var(--text); }
 .tool-empty-actions { display: flex; gap: 8px; margin-top: 6px; }
+
+/* A tool still recording while you are elsewhere: a dot on its rail item */
+#sidebar [data-tool] { position: relative; }
+#sidebar [data-tool] .busy-dot { position: absolute; top: 7px; left: 23px; width: 7px; height: 7px; border-radius: 50%; background: #ff4d4d; box-shadow: 0 0 0 2px var(--bg); pointer-events: none; }

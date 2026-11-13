@@ -10,11 +10,33 @@
 //
 //  A tool can also be in its own window ("Open in window", the menu bar).
 //  The page then shows where it went; closing that window brings it back.
+//  The studios have one view that moves between the Wall and their window
+//  (Browser Studio's page can't be in two places), see `WallInlineTool`.
 //
 
 import AppKit
 import SwiftUI
 import WebKit
+
+/// A tool whose one view lives either in the Wall or in its own window.
+@MainActor
+protocol WallInlineTool: AnyObject {
+  /// The tool's view: the window's content while that is open, else the Wall's.
+  var content: NSView { get }
+  var window: NSWindow? { get }
+  /// Recording or processing: goes on while you are elsewhere (dot in the rail).
+  var isBusy: Bool { get }
+  /// Busy in a way that needs the tool on screen (Browser Studio films the
+  /// window it is in): the Wall stays on it until it ends.
+  var holdsWall: Bool { get }
+  func shownInWall()
+  func hiddenFromWall()
+}
+
+extension WallInlineTool {
+  var holdsWall: Bool { false }
+  var isInWindow: Bool { window?.isVisible == true }
+}
 
 @MainActor
 final class WallToolHost: NSObject, WKScriptMessageHandler {
@@ -58,18 +80,26 @@ final class WallToolHost: NSObject, WKScriptMessageHandler {
   }
 
   private func show(_ tool: String, in rect: CGRect) {
-    guard let container, let view = view(for: tool) else { return hide() }
-    if let shown, shown != tool { views[shown]?.isHidden = true }
-    if shown != tool { prepare(tool) }
-    if view.superview == nil { container.addSubview(view) }
+    // In its own window the view is that window's: never take it back here.
+    guard let container, !detached.contains(tool), let view = view(for: tool) else { return hide() }
+    if shown != tool {
+      hide()
+      prepare(tool)
+    }
+    if view.superview !== container { container.addSubview(view) }
     view.frame = rect
     view.isHidden = false
     shown = tool
   }
 
   func hide() {
-    if let shown { views[shown]?.isHidden = true }
+    guard let tool = shown else { return }
     shown = nil
+    if let view = views[tool], view.superview === container { view.isHidden = true }
+    if let inline = Self.inlineTool(tool) {
+      if let window = container?.window { CapturableAppWindows.unregister(CGWindowID(window.windowNumber)) }
+      inline.hiddenFromWall()
+    }
   }
 
   /// What a tool does each time it comes into view.
@@ -77,11 +107,32 @@ final class WallToolHost: NSObject, WKScriptMessageHandler {
     #if MATTER_PERSONAL || DEBUG
     if tool == "download-video" { VideoDownloaderWindowController.shared.pasteLinkFromClipboard() }
     #endif
+    if let inline = Self.inlineTool(tool) {
+      // Studio content is meant to be filmed: keep the Wall in Matter's own
+      // recordings while a studio is on it.
+      if let window = container?.window { CapturableAppWindows.register(CGWindowID(window.windowNumber)) }
+      inline.shownInWall()
+    }
   }
+
+  static func inlineTool(_ tool: String) -> WallInlineTool? {
+    switch tool {
+    case "studio": return StudioWindowController.shared
+    case "camera-studio": return CameraStudioWindowController.shared
+    case "sound-studio": return SoundStudioWindowController.shared
+    default: return nil
+    }
+  }
+
+  private static let inlineTools = ["studio", "camera-studio", "sound-studio"]
 
   private func view(for tool: String) -> NSView? {
     if let view = views[tool] { return view }
     let view: NSView
+    if let inline = Self.inlineTool(tool) {
+      views[tool] = inline.content
+      return inline.content
+    }
     switch tool {
     #if MATTER_PERSONAL || DEBUG
     case "download-video": view = NSHostingView(rootView: VideoDownloaderWindowController.shared.inlineView)
@@ -101,10 +152,19 @@ final class WallToolHost: NSObject, WKScriptMessageHandler {
     #if MATTER_PERSONAL || DEBUG
     if VideoDownloaderWindowController.shared.window?.isVisible == true { tools.append("download-video") }
     #endif
-    return tools
+    return tools + Self.inlineTools.filter { Self.inlineTool($0)?.isInWindow == true }
   }
 
-  /// A tool's window opened or closed: the page redraws that tool's stage.
+  /// Tools recording or processing, for the rail's dot.
+  var busy: [String] { Self.inlineTools.filter { Self.inlineTool($0)?.isBusy == true } }
+
+  /// Tools that keep the Wall on them until they finish.
+  var holding: [String] {
+    Self.inlineTools.filter { Self.inlineTool($0).map { $0.holdsWall && !$0.isInWindow } == true }
+  }
+
+  /// A tool's window opened or closed, or a tool started or stopped
+  /// recording: the page redraws that tool's stage and the rail.
   func toolWindowsChanged() {
     webView?.evaluateJavaScript("window.matterToolsChanged && window.matterToolsChanged()")
   }

@@ -213,7 +213,8 @@ final class WallAPI {
       if let v: Bool = decode(request.body, key: "suggest") { NotetakerController.shared.suggestsAutomatically = v }
       return .json(MeetingsDTO(NotetakerController.shared))
     case ("GET", "/api/tools/state"):
-      return .json(["detached": WallToolHost.shared.detached])
+      let host = WallToolHost.shared
+      return .json(["detached": host.detached, "busy": host.busy, "holding": host.holding])
     case ("GET", "/api/about"):
       return .json(await AboutDTO.measure())
     case ("POST", "/api/about/reveal"):
