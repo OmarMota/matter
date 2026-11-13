@@ -255,6 +255,7 @@ async function commitRename(id, name) {
 
 document.querySelectorAll('#sidebar .rail-item[data-scope]').forEach(row => {
   row.addEventListener("click", () => {
+    closeTool();
     state.scope = { kind: row.dataset.scope };
     renderSidebar();
     if (state.scope.kind === "collections" || state.scope.kind === "dictation") loadAll(); else renderGrid();
@@ -382,7 +383,7 @@ railToggle.addEventListener("click", () => {
 });
 
 document.querySelectorAll("#sidebar [data-tool]").forEach(btn => {
-  btn.addEventListener("click", () => api.post(`/api/tools/${btn.dataset.tool}`));
+  btn.addEventListener("click", () => openTool(btn.dataset.tool));
 });
 
 async function createCollection() {
@@ -1131,6 +1132,7 @@ function linkProvider(domain) {
 
 let gridSignature = "";
 function renderGrid() {
+  if (state.scope.kind === "tool") return renderTool();
   const grid = document.getElementById("grid");
   const empty = document.getElementById("emptyState");
   const collectionsView = document.getElementById("collectionsView");
@@ -1533,7 +1535,7 @@ document.getElementById("selCollection").addEventListener("click", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (!overlay.hidden || !modalOverlay.hidden || isTypingTarget(e.target) || state.scope.kind === "collections" || state.scope.kind === "dictation") return;
+  if (!overlay.hidden || !modalOverlay.hidden || isTypingTarget(e.target) || ["collections", "dictation", "tool"].includes(state.scope.kind)) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
     e.preventDefault();
     setSelection(visibleItems().map(i => i.id));

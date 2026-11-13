@@ -1015,3 +1015,19 @@ button.part-head:hover { background: var(--bg-hover); }
 .matter-mark { height: 11px; width: 22px; fill: currentColor; flex: none; display: inline-block; vertical-align: middle; }
 .brand .matter-mark { height: 12px; width: 24px; margin-right: 8px; }
 .storage-pill .matter-mark { margin-right: 6px; }
+
+/* ---------- Tools inside the Wall (tools.js) ---------- */
+.tool-view { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.tool-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--border); min-height: 60px; flex-shrink: 0; }
+.tool-head-icon { width: 32px; height: 32px; border-radius: 9px; background: var(--bg-hover); display: inline-flex; align-items: center; justify-content: center; color: var(--text-secondary); flex-shrink: 0; }
+.tool-head-icon .icon { width: 16px; height: 16px; }
+.tool-head-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tool-head-title { margin: 0; font-size: 15px; font-weight: 500; }
+.tool-head-note { font-size: 12px; color: var(--text-caption); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tool-head .spacer { flex: 1; }
+.tool-stage { flex: 1; position: relative; overflow: hidden; min-height: 0; }
+.tool-stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
+.tool-stage--center { display: flex; align-items: center; justify-content: center; padding: 24px; }
+.tool-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; max-width: 380px; color: var(--text-secondary); font-size: 13.5px; line-height: 1.5; }
+.tool-empty-title { font-size: 17px; font-weight: 500; color: var(--text); }
+.tool-empty-actions { display: flex; gap: 8px; margin-top: 6px; }

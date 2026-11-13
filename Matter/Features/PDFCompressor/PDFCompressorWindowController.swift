@@ -57,6 +57,7 @@ final class PDFCompressorWindowController: NSWindowController, NSWindowDelegate 
     loadPage()
     showWindow(nil)
     window?.makeKeyAndOrderFront(nil)
+    WallToolHost.shared.toolWindowsChanged()
   }
 
   /// A PDF goes to the PDF job (the first one, if several); otherwise the
@@ -76,9 +77,13 @@ final class PDFCompressorWindowController: NSWindowController, NSWindowDelegate 
   }
 
   func windowWillClose(_ notification: Notification) {
-    PDFCompressionJob.shared.reset()
-    ImageCompressionJob.shared.reset()
-    CompressionSession.current = .none
+    // The same job shows in the Wall: open there, the file stays.
+    if WallToolHost.shared.pageTool != "compress-pdf" {
+      PDFCompressionJob.shared.reset()
+      ImageCompressionJob.shared.reset()
+      CompressionSession.current = .none
+    }
     NSApp.revertActivationPolicyToAccessoryIfNeeded()
+    DispatchQueue.main.async { WallToolHost.shared.toolWindowsChanged() }
   }
 }

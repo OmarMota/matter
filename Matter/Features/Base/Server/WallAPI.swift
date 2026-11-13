@@ -65,6 +65,8 @@ final class WallAPI {
       NSWorkspace.shared.open(SandboxFileAccessManager.shared.resolvedExportDirectoryURL())
       return .json(OKDTO())
 
+    case ("GET", "/tools.js"):
+      return serveAsset(named: "tools", ext: "js", contentType: "text/javascript; charset=utf-8")
     case ("GET", "/compress"), ("GET", "/compress.html"):
       return serveAsset(named: "compress", ext: "html", contentType: "text/html; charset=utf-8")
     case ("GET", "/compress.css"):
@@ -210,6 +212,8 @@ final class WallAPI {
     case ("POST", "/api/meetings/settings"):
       if let v: Bool = decode(request.body, key: "suggest") { NotetakerController.shared.suggestsAutomatically = v }
       return .json(MeetingsDTO(NotetakerController.shared))
+    case ("GET", "/api/tools/state"):
+      return .json(["detached": WallToolHost.shared.detached])
     case ("GET", "/api/about"):
       return .json(await AboutDTO.measure())
     case ("POST", "/api/about/reveal"):

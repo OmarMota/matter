@@ -40,11 +40,16 @@ final class BaseWindowController: NSWindowController, NSWindowDelegate, WKNaviga
     // Resources/WebUI is a page reload, not a Swift rebuild.
     if #available(macOS 13.3, *) { webView.isInspectable = true }
 
-    window.contentView = webView
+    // Native tools are laid over the page, where it leaves them room.
+    let container = WallToolHost.Container(frame: webView.frame)
+    container.autoresizesSubviews = true
+    container.addSubview(webView)
+    window.contentView = container
     super.init(window: window)
     window.delegate = self
     self.webView = webView
     webView.navigationDelegate = self
+    WallToolHost.shared.attach(webView, in: container)
   }
 
   @available(*, unavailable)
@@ -96,6 +101,11 @@ final class BaseWindowController: NSWindowController, NSWindowDelegate, WKNaviga
   }
 
   // MARK: - WKNavigationDelegate
+
+  /// A reload starts with no tool on the page.
+  func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+    WallToolHost.shared.hide()
+  }
 
   /// A link-preview card has no local video/site to open in place — its own
   /// JS already routes that through /api/open-external instead of a page
