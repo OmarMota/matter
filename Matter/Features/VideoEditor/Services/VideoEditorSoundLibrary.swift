@@ -64,15 +64,26 @@ nonisolated enum VideoEditorSoundLibrary {
 
   static let soundStudioCategory = "Sound Studio"
 
+  /// Sounds picked for product demos (the recorder's clicks, typing, the
+  /// send): three clicks of one file — buttons, tags and choices, fields
+  /// (played lower) — a continuous typing cut per typed run, a data load.
+  static let demoSounds: [(file: String, name: String, category: String)] = [
+    ("click-button", "Click · button", "Click"),
+    ("click-tag", "Click · tag", "Click"),
+    ("click-field", "Click · field", "Click"),
+    ("typing-keyboard", "Typing", "Key"),
+    ("data-load", "Data load", "Confirm"),
+  ]
+
   /// The job a recorder kind does ("tap" → Click).
   static func job(forKind kind: String) -> String {
     switch kind.lowercased() {
-    case "click", "tap", "press": "Click"
-    case "key", "keys", "type", "typing", "keyboard": "Key"
+    case "click", "tap", "press", "tag", "field", "softclick": "Click"
+    case "key", "keys", "type", "typing", "keyboard", "softkey": "Key"
     case "whoosh", "swoosh", "swipe", "slide", "transition": "Whoosh"
     case "copy", "paste", "copied": "Copy"
     case "delete", "trash", "remove": "Delete"
-    case "chime", "bell", "notify", "notification", "success", "done", "save", "confirm": "Confirm"
+    case "chime", "bell", "notify", "notification", "success", "done", "save", "confirm", "dataload": "Confirm"
     case "error", "fail", "failure": "Error"
     case "pop", "bubble": "Pop"
     case "music": "Music"
@@ -178,6 +189,17 @@ nonisolated enum VideoEditorSoundLibrary {
       add(.init(
         name: sound.event.title, category: job(for: sound.event), source: .soundStudio, url: sound.url,
         duration: nil, isFavorite: false, detail: "Sound Studio · built-in"
+      ))
+    }
+
+    // Demo sounds: the ones chosen for product videos, shipped with Matter.
+    for sound in demoSounds {
+      guard let url = Bundle.main.url(forResource: "Demo-\(sound.file)", withExtension: "wav", subdirectory: "Sounds")
+        ?? Bundle.main.url(forResource: "Demo-\(sound.file)", withExtension: "wav")
+      else { continue }
+      add(.init(
+        name: sound.name, category: sound.category, source: .soundStudio, url: url,
+        duration: VideoEditorSoundRenderer.fileDuration(url), isFavorite: false, detail: "Matter · demo sounds"
       ))
     }
 

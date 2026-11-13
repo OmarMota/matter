@@ -177,10 +177,10 @@ nonisolated struct VideoEditorSoundTrack: Identifiable, Equatable, Hashable {
   static func defaultID(forKind kind: String) -> String {
     switch kind.lowercased() {
     case "voice", "voiceover", "vo", "narration": voiceID
-    case "click", "tap", "press": "clicks"
-    case "key", "keys", "type", "typing", "keyboard": "keys"
+    case "click", "tap", "press", "tag", "field", "softclick": "clicks"
+    case "key", "keys", "type", "typing", "keyboard", "softkey": "keys"
     case "whoosh", "swipe", "swoosh", "slide", "scroll", "riser", "swish": "movement"
-    case "chime", "bell", "notify", "notification", "success", "pop", "bubble": "alerts"
+    case "chime", "bell", "notify", "notification", "success", "pop", "bubble", "dataload": "alerts"
     case "error", "fail", "buzz": "errors"
     default: "sounds"
     }
