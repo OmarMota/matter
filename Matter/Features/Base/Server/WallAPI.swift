@@ -214,7 +214,7 @@ final class WallAPI {
       return .json(MeetingsDTO(NotetakerController.shared))
     case ("GET", "/api/tools/state"):
       let host = WallToolHost.shared
-      return .json(["detached": host.detached, "busy": host.busy, "holding": host.holding])
+      return .json(["detached": host.detached, "busy": host.busy])
     case ("GET", "/api/about"):
       return .json(await AboutDTO.measure())
     case ("POST", "/api/about/reveal"):

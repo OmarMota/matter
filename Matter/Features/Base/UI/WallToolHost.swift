@@ -10,8 +10,8 @@
 //
 //  A tool can also be in its own window ("Open in window", the menu bar).
 //  The page then shows where it went; closing that window brings it back.
-//  The studios have one view that moves between the Wall and their window
-//  (Browser Studio's page can't be in two places), see `WallInlineTool`.
+//  Sound Studio has one view that moves between the Wall and its window,
+//  see `WallInlineTool`.
 //
 
 import AppKit
@@ -26,15 +26,11 @@ protocol WallInlineTool: AnyObject {
   var window: NSWindow? { get }
   /// Recording or processing: goes on while you are elsewhere (dot in the rail).
   var isBusy: Bool { get }
-  /// Busy in a way that needs the tool on screen (Browser Studio films the
-  /// window it is in): the Wall stays on it until it ends.
-  var holdsWall: Bool { get }
   func shownInWall()
   func hiddenFromWall()
 }
 
 extension WallInlineTool {
-  var holdsWall: Bool { false }
   var isInWindow: Bool { window?.isVisible == true }
 }
 
@@ -117,13 +113,12 @@ final class WallToolHost: NSObject, WKScriptMessageHandler {
 
   static func inlineTool(_ tool: String) -> WallInlineTool? {
     switch tool {
-    case "studio": return StudioWindowController.shared
     case "sound-studio": return SoundStudioWindowController.shared
     default: return nil
     }
   }
 
-  private static let inlineTools = ["studio", "sound-studio"]
+  private static let inlineTools = ["sound-studio"]
 
   private func view(for tool: String) -> NSView? {
     if let view = views[tool] { return view }
@@ -156,11 +151,6 @@ final class WallToolHost: NSObject, WKScriptMessageHandler {
 
   /// Tools recording or processing, for the rail's dot.
   var busy: [String] { Self.inlineTools.filter { Self.inlineTool($0)?.isBusy == true } }
-
-  /// Tools that keep the Wall on them until they finish.
-  var holding: [String] {
-    Self.inlineTools.filter { Self.inlineTool($0).map { $0.holdsWall && !$0.isInWindow } == true }
-  }
 
   /// A tool's window opened or closed, or a tool started or stopped
   /// recording: the page redraws that tool's stage and the rail.

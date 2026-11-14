@@ -59,10 +59,16 @@ enum MenuBarItemKind: String, CaseIterable {
       return .capture
     case .recordScreen, .recordApplication:
       return .recording
-    case .openAnnotate, .combineImages, .editVideo, .editFile, .browserStudio, .cameraStudio, .soundStudio, .videoProducer, .videoLibrary, .compressPDF, .openBase, .openHistory, .shortcutList:
+    case .openAnnotate, .combineImages, .editVideo, .editFile, .cameraStudio, .soundStudio, .videoProducer, .videoLibrary, .compressPDF, .openBase, .openHistory, .shortcutList:
       return .tools
+    case .browserStudio:
+      return nil
     }
   }
+
+  /// Taken out of the menus (Browser Studio, 2026-11: unused; videos are
+  /// recorded with scripts). matter://studio still opens it.
+  var isRetired: Bool { self == .browserStudio }
 
   /// Items the user can both hide and reorder within their group.
   var isCustomizable: Bool { group != nil }

@@ -8,13 +8,11 @@
 const INLINE_TOOLS = {
   "compress-pdf": { title: "Compress", icon: "file-archive", note: "Make PDFs and images lighter; Word files become PDF first.", url: "/compress" },
   "download-video": { title: "Download Video", icon: "download", note: "Paste a link from Instagram, Pinterest, LinkedIn or YouTube; the video goes to Downloads.", native: true },
-  "studio": { title: "Browser Studio", icon: "monitor-play", note: "Record a website at a fixed size, with the clicks and keys as sounds.", native: true },
   "sound-studio": { title: "Sound Studio", icon: "circle-dot", note: "Make Matter's sounds with your voice, or roll one.", native: true },
 };
 
 let toolDetached = [];
 let toolBusy = [];
-let toolHolding = [];
 let toolStageObserver = null;
 let toolRendered = null;
 
@@ -22,19 +20,10 @@ function postToolFrame(message) {
   try { window.webkit?.messageHandlers?.matterTool?.postMessage(message); } catch {}
 }
 
-/// Browser Studio films the window it is in: while it records here, the
-/// section can't change. True (and says why) when that is the case.
-function toolHoldsWall() {
-  if (state.scope.kind !== "tool" || !toolHolding.includes(state.scope.id)) return false;
-  showToast(`${INLINE_TOOLS[state.scope.id].title} is filming this window. Stop the recording first.`);
-  return true;
-}
-
 /// Rail buttons: an inline tool becomes the section, any other opens its window.
 function openTool(id) {
   if (!INLINE_TOOLS[id]) { api.post(`/api/tools/${id}`); return; }
   if (state.scope.kind === "tool" && state.scope.id === id) return;
-  if (toolHoldsWall()) return;
   state.scope = { kind: "tool", id };
   toolRendered = null;
   renderSidebar();
@@ -43,10 +32,9 @@ function openTool(id) {
   renderTool();
 }
 
-/// Called when another section is chosen; false when the tool keeps the Wall.
+/// Called when another section is chosen.
 function closeTool() {
-  if (state.scope.kind !== "tool") return true;
-  if (toolHoldsWall()) return false;
+  if (state.scope.kind !== "tool") return;
   toolStageObserver?.disconnect();
   toolStageObserver = null;
   toolRendered = null;
@@ -57,7 +45,6 @@ function closeTool() {
   state.scope = { kind: "none" }; // the caller sets the new section
   markActiveTool();
   refreshToolState().then(markActiveTool);
-  return true;
 }
 
 /// The open tool's rail item is highlighted; one recording elsewhere gets a dot.
@@ -80,7 +67,6 @@ async function refreshToolState() {
   const s = await api.get("/api/tools/state").catch(() => null);
   toolDetached = s?.detached || [];
   toolBusy = s?.busy || [];
-  toolHolding = s?.holding || [];
 }
 
 // The app calls this when a tool's own window opens or closes.
@@ -99,8 +85,7 @@ function renderTool() {
   document.getElementById("zoomPill").hidden = true;
   view.hidden = false;
   const detached = toolDetached.includes(id);
-  const holding = toolHolding.includes(id);
-  const signature = `${id}|${detached}|${holding}`;
+  const signature = `${id}|${detached}`;
   if (toolRendered === signature) return;
   toolRendered = signature;
   toolStageObserver?.disconnect();
@@ -110,7 +95,7 @@ function renderTool() {
       <span class="tool-head-icon" aria-hidden="true">${icon(tool.icon)}</span>
       <div class="tool-head-text"><h1 class="tool-head-title">${tool.title}</h1><div class="tool-head-note">${tool.note}</div></div>
       <div class="spacer"></div>
-      ${detached || holding ? "" : `<button class="pill" data-tool-act="window">${icon("app-window")} Open in window</button>`}
+      ${detached ? "" : `<button class="pill" data-tool-act="window">${icon("app-window")} Open in window</button>`}
     </header>`;
   const stage = detached
     ? `<div class="tool-stage tool-stage--center"><div class="tool-empty">

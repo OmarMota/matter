@@ -51,7 +51,7 @@ final class MenuBarCustomizationStore: ObservableObject {
   }
 
   func isHidden(_ item: MenuBarItemKind) -> Bool {
-    hiddenItems.contains(item)
+    item.isRetired || hiddenItems.contains(item)
   }
 
   // MARK: - Mutations

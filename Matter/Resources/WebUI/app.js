@@ -229,7 +229,7 @@ function renderSidebar() {
     } else {
       const initial = coll.name.trim().charAt(0).toUpperCase() || "?";
       row.innerHTML = `<span class="rail-icon rail-icon--letter">${escapeHTML(initial)}</span><span class="rail-label"><span class="collection-name">${escapeHTML(coll.name)}</span><span class="rail-count">${coll.count}</span></span>`;
-      row.addEventListener("click", () => { if (!closeTool()) return; state.scope = { kind: "collection", id: coll.id }; renderSidebar(); renderGrid(); });
+      row.addEventListener("click", () => { closeTool(); state.scope = { kind: "collection", id: coll.id }; renderSidebar(); renderGrid(); });
       row.addEventListener("contextmenu", (e) => {
         e.preventDefault();
         showContextMenu(e.clientX, e.clientY, [
@@ -255,7 +255,7 @@ async function commitRename(id, name) {
 
 document.querySelectorAll('#sidebar .rail-item[data-scope]').forEach(row => {
   row.addEventListener("click", () => {
-    if (!closeTool()) return;
+    closeTool();
     state.scope = { kind: row.dataset.scope };
     renderSidebar();
     if (state.scope.kind === "collections" || state.scope.kind === "dictation") loadAll(); else renderGrid();
@@ -269,7 +269,7 @@ if (location.hash.startsWith("#dictation")) state.scope = { kind: "dictation" };
 // ---------- Collections (folders, Shelf-style) ----------
 
 function openCollection(id) {
-  if (!closeTool()) return;
+  closeTool();
   state.scope = { kind: "collection", id };
   renderSidebar(); renderGrid();
   document.getElementById("content").scrollTop = 0;
