@@ -7,7 +7,7 @@
 
 const INLINE_TOOLS = {
   "compress-pdf": { title: "Compress", icon: "file-archive", note: "Make PDFs and images lighter; Word files become PDF first.", url: "/compress" },
-  "download-video": { title: "Download Video", icon: "download", note: "Paste a link from Instagram, Pinterest, LinkedIn or YouTube; the video goes to Downloads.", native: true },
+  "download-video": { title: "Download Video", icon: "download", note: "Paste a link from Instagram, Pinterest, LinkedIn or YouTube: the video, or only its sound, goes to Downloads.", native: true },
   "sound-studio": { title: "Sound Studio", icon: "circle-dot", note: "Make Matter's sounds with your voice, or roll one.", native: true },
 };
 
