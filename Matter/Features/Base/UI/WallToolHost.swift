@@ -118,13 +118,12 @@ final class WallToolHost: NSObject, WKScriptMessageHandler {
   static func inlineTool(_ tool: String) -> WallInlineTool? {
     switch tool {
     case "studio": return StudioWindowController.shared
-    case "camera-studio": return CameraStudioWindowController.shared
     case "sound-studio": return SoundStudioWindowController.shared
     default: return nil
     }
   }
 
-  private static let inlineTools = ["studio", "camera-studio", "sound-studio"]
+  private static let inlineTools = ["studio", "sound-studio"]
 
   private func view(for tool: String) -> NSView? {
     if let view = views[tool] { return view }

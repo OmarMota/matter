@@ -9,7 +9,6 @@ const INLINE_TOOLS = {
   "compress-pdf": { title: "Compress", icon: "file-archive", note: "Make PDFs and images lighter; Word files become PDF first.", url: "/compress" },
   "download-video": { title: "Download Video", icon: "download", note: "Paste a link from Instagram, Pinterest, LinkedIn or YouTube; the video goes to Downloads.", native: true },
   "studio": { title: "Browser Studio", icon: "monitor-play", note: "Record a website at a fixed size, with the clicks and keys as sounds.", native: true },
-  "camera-studio": { title: "Camera Studio", icon: "camera", note: "Record yourself with a teleprompter; the takes go to Video Producer.", native: true },
   "sound-studio": { title: "Sound Studio", icon: "circle-dot", note: "Make Matter's sounds with your voice, or roll one.", native: true },
 };
 

@@ -7,31 +7,18 @@
 //  the lens while you read. The panel is left out of screen captures and
 //  can be dragged anywhere.
 //
-//  The Wall's Tools rail shows the same view inside the Wall. The camera is
-//  on while the view is on screen (or a take is recording), off otherwise.
-//
 
 import AppKit
 import Combine
 import SwiftUI
 
 @MainActor
-final class CameraStudioWindowController: NSWindowController, NSWindowDelegate, WallInlineTool {
+final class CameraStudioWindowController: NSWindowController, NSWindowDelegate {
   static let shared = CameraStudioWindowController()
 
   private let state = CameraStudioState()
   private var prompter: NSPanel?
   private var observers: Set<AnyCancellable> = []
-  /// The camera is running (window open or shown in the Wall).
-  private var isActive = false
-  private var inWall = false
-
-  /// One view, in this window or in the Wall.
-  lazy var content: NSView = {
-    let view = NSHostingView(rootView: CameraStudioView(state: state))
-    view.sizingOptions = []
-    return view
-  }()
 
   private init() {
     let window = NSWindow(
@@ -49,22 +36,15 @@ final class CameraStudioWindowController: NSWindowController, NSWindowDelegate, 
     window.center()
     super.init(window: window)
     window.delegate = self
+    window.contentView = NSHostingView(rootView: CameraStudioView(state: state))
 
     // The top bar's Teleprompter button, and Lines/Size setting its height.
     state.$isPrompterVisible.removeDuplicates().dropFirst().sink { [weak self] visible in
-      guard let self, self.isActive else { return }
+      guard let self, self.window?.isVisible == true else { return }
       if visible { self.showPrompter() } else { self.prompter?.orderOut(nil) }
     }.store(in: &observers)
     Publishers.CombineLatest(state.$prompterLines, state.$prompterFontSize).sink { [weak self] lines, size in
       self?.fitPrompter(lines: lines, fontSize: size)
-    }.store(in: &observers)
-    // A take that ends while Camera Studio is out of sight turns the camera off.
-    state.$phase.map { $0 != .idle }.removeDuplicates().dropFirst().sink { [weak self] busy in
-      DispatchQueue.main.async {
-        WallToolHost.shared.toolWindowsChanged()
-        guard let self, !busy, !self.inWall, !self.isInWindow else { return }
-        self.deactivate()
-      }
     }.store(in: &observers)
   }
 
@@ -74,28 +54,12 @@ final class CameraStudioWindowController: NSWindowController, NSWindowDelegate, 
   func show() {
     NSApp.setActivationPolicy(.regular)
     NSApp.activate(ignoringOtherApps: true)
-    content.isHidden = false
-    window?.contentView = content
     showWindow(nil)
     window?.makeKeyAndOrderFront(nil)
     // Studio content is meant to be filmed: keep it in Matter's own recordings.
     if let window { CapturableAppWindows.register(CGWindowID(window.windowNumber)) }
-    activate()
-    WallToolHost.shared.toolWindowsChanged()
-  }
-
-  private func activate() {
     if state.isPrompterVisible { showPrompter() }
-    guard !isActive else { return }
-    isActive = true
     Task { await state.activate() }
-  }
-
-  private func deactivate() {
-    guard isActive else { return }
-    isActive = false
-    state.deactivate()
-    prompter?.orderOut(nil)
   }
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -107,29 +71,10 @@ final class CameraStudioWindowController: NSWindowController, NSWindowDelegate, 
   }
 
   func windowWillClose(_ notification: Notification) {
-    guard (notification.object as? NSWindow) === window else { return }
     if let window { CapturableAppWindows.unregister(CGWindowID(window.windowNumber)) }
-    window?.contentView = NSView()
-    // On the Wall's Camera Studio page the view goes straight back there.
-    if !inWall && WallToolHost.shared.pageTool != "camera-studio" { deactivate() }
+    state.deactivate()
+    prompter?.orderOut(nil)
     NSApp.revertActivationPolicyToAccessoryIfNeeded()
-    DispatchQueue.main.async { WallToolHost.shared.toolWindowsChanged() }
-  }
-
-  // MARK: - In the Wall
-
-  var isBusy: Bool { state.isBusy }
-
-  func shownInWall() {
-    inWall = true
-    activate()
-  }
-
-  /// Out of sight: the camera goes off, unless a take is recording.
-  func hiddenFromWall() {
-    inWall = false
-    guard !isInWindow, !state.isBusy else { return }
-    deactivate()
   }
 
   private func showPrompter() {
