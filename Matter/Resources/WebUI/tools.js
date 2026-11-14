@@ -11,6 +11,14 @@ const INLINE_TOOLS = {
   "sound-studio": { title: "Sound Studio", icon: "circle-dot", note: "Make Matter's sounds with your voice, or roll one.", native: true },
 };
 
+// Rail tools not listed above open their own window: an arrow says so.
+document.querySelectorAll("#sidebar [data-tool]").forEach(b => {
+  if (INLINE_TOOLS[b.dataset.tool]) return;
+  b.querySelector(".rail-label")?.insertAdjacentHTML("beforeend", `<span class="rail-ext" aria-hidden="true">${icon("arrow-up-right")}</span>`);
+  b.title = `${b.querySelector(".rail-label")?.textContent.trim() || b.title} (opens its own window)`;
+  b.setAttribute("aria-description", "opens its own window");
+});
+
 let toolDetached = [];
 let toolBusy = [];
 let toolStageObserver = null;

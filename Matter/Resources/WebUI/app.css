@@ -1035,3 +1035,8 @@ button.part-head:hover { background: var(--bg-hover); }
 /* A tool still recording while you are elsewhere: a dot on its rail item */
 #sidebar [data-tool] { position: relative; }
 #sidebar [data-tool] .busy-dot { position: absolute; top: 7px; left: 23px; width: 7px; height: 7px; border-radius: 50%; background: #ff4d4d; box-shadow: 0 0 0 2px var(--bg); pointer-events: none; }
+
+/* A rail tool that opens its own window: an arrow at the end of the row */
+.rail-ext { display: inline-flex; color: var(--text-tertiary); }
+.rail-ext .icon { width: 13px; height: 13px; }
+.rail-item:hover .rail-ext { color: var(--text-secondary); }
