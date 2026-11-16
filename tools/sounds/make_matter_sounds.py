@@ -13,13 +13,13 @@ pair, and none uses a bell or a reverb tail.
     done, dictation-cancel, notes-start, notes-ready, compress-done, paste
     error            two low buzzes
 
-Output: Matter/Resources/Sounds/Matter-<name>.wav (44.1 kHz, 16-bit mono).
+Output: Matter/Resources/Sounds/Matter-<name>.wav (48 kHz, 16-bit stereo, the same as the recorded ones).
 The sounds in RECORDED are recordings now (48 kHz stereo), kept as they are:
 this script no longer writes them unless they are named on the command line.
 Each one can be replaced by the user's own recording (Sound Studio)."""
 import math, random, struct, sys, wave, os
 
-RATE = 44100
+RATE = 48000
 random.seed(7)
 
 
@@ -133,10 +133,10 @@ def render(name, length, fn, folder):
         peak = max(peak, abs(s))
     gain = 0.89 / peak if peak > 0.89 else 1.0  # keep 1 dB of headroom
     for s in samples:
-        frames += struct.pack("<h", int(max(-1, min(1, s * gain)) * 32767))
+        frames += struct.pack("<h", int(max(-1, min(1, s * gain)) * 32767)) * 2  # same sample left and right
     path = os.path.join(folder, f"Matter-{name}.wav")
     with wave.open(path, "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE); w.writeframes(bytes(frames))
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(RATE); w.writeframes(bytes(frames))
     return path
 
 

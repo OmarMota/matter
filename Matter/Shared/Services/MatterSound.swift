@@ -10,6 +10,7 @@
 //
 
 import AppKit
+import AVFoundation
 
 nonisolated enum MatterSound: String, CaseIterable, Identifiable, Sendable {
   case capture
@@ -106,8 +107,6 @@ nonisolated enum MatterSound: String, CaseIterable, Identifiable, Sendable {
     return Float(min(1, max(0, stored)))
   }
 
-  private static let cache = NSCache<NSString, NSSound>()
-
   /// Plays the event's sound (custom first), unless sounds are off, or
   /// this one is.
   func play(volume: Float = 1) {
@@ -120,16 +119,7 @@ nonisolated enum MatterSound: String, CaseIterable, Identifiable, Sendable {
   func preview(volume: Float = 1) {
     let level = volume * Self.volume
     guard level > 0, let url = hasCustom ? customURL : bundledURL else { return }
-    let stamp = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)?.timeIntervalSince1970 ?? 0
-    let key = "\(url.path)#\(stamp)" as NSString
-    let template = Self.cache.object(forKey: key) ?? {
-      let sound = NSSound(contentsOf: url, byReference: false)
-      if let sound { Self.cache.setObject(sound, forKey: key) }
-      return sound
-    }()
-    guard let sound = template?.copy() as? NSSound else { return }
-    sound.volume = min(1, level)
-    sound.play()
+    MatterSoundPlayer.shared.play(url, volume: min(1, level))
   }
 
   /// Makes `file` this event's sound.
@@ -143,5 +133,127 @@ nonisolated enum MatterSound: String, CaseIterable, Identifiable, Sendable {
   func resetCustom() {
     try? FileManager.default.removeItem(at: customURL)
     try? FileManager.default.removeItem(at: customURL.deletingPathExtension().appendingPathExtension("json"))
+  }
+}
+
+// MARK: - Player
+
+/// Every Matter sound goes through one audio engine, in one format (48 kHz
+/// stereo), instead of an NSSound each. With AirPods and spatial audio,
+/// every new output stream makes macOS redo spatialisation for everything
+/// playing: two sounds at once (a capture: shutter + card) made the music
+/// skip, and Spotify sometimes stopped. The engine stays open a few seconds
+/// after the last sound, so a burst of sounds is one stream.
+private nonisolated final class MatterSoundPlayer: @unchecked Sendable {
+  static let shared = MatterSoundPlayer()
+
+  private static let voices = 4
+  private static let idleStop: TimeInterval = 3
+
+  private let queue = DispatchQueue(label: "com.omarmootamri.matter.sounds", qos: .userInitiated)
+  private let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!
+  private var engine: AVAudioEngine?
+  private var players: [AVAudioPlayerNode] = []
+  private var nextVoice = 0
+  private var buffers: [String: AVAudioPCMBuffer] = [:]
+  private var idleTimer: DispatchWorkItem?
+  private var configObserver: NSObjectProtocol?
+
+  func play(_ url: URL, volume: Float) {
+    queue.async { [self] in
+      guard let buffer = buffer(for: url), let engine = runningEngine() else { return }
+      let player = players[nextVoice]
+      nextVoice = (nextVoice + 1) % players.count
+      player.stop()
+      player.volume = volume
+      player.scheduleBuffer(buffer, at: nil)
+      player.play()
+      scheduleStop(after: Double(buffer.frameLength) / format.sampleRate + Self.idleStop, engine: engine)
+    }
+  }
+
+  /// The file in the shared format, read once (re-read when it changes,
+  /// e.g. a new recording from Sound Studio).
+  private func buffer(for url: URL) -> AVAudioPCMBuffer? {
+    let stamp = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)?.timeIntervalSince1970 ?? 0
+    let key = "\(url.path)#\(stamp)"
+    if let cached = buffers[key] { return cached }
+    guard let file = try? AVAudioFile(forReading: url),
+          let source = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+          (try? file.read(into: source)) != nil else { return nil }
+    let converted: AVAudioPCMBuffer
+    if source.format == format {
+      converted = source
+    } else {
+      guard let converter = AVAudioConverter(from: source.format, to: format) else { return nil }
+      if source.format.channelCount == 1 { converter.channelMap = [0, 0] } // mono in both ears
+      let capacity = AVAudioFrameCount(Double(source.frameLength) * format.sampleRate / source.format.sampleRate) + 1024
+      guard let output = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { return nil }
+      var fed = false
+      var error: NSError?
+      converter.convert(to: output, error: &error) { _, status in
+        if fed { status.pointee = .endOfStream; return nil }
+        fed = true
+        status.pointee = .haveData
+        return source
+      }
+      guard error == nil, output.frameLength > 0 else { return nil }
+      converted = output
+    }
+    buffers = buffers.filter { !$0.key.hasPrefix("\(url.path)#") }
+    buffers[key] = converted
+    return converted
+  }
+
+  private func runningEngine() -> AVAudioEngine? {
+    if let engine, engine.isRunning { return engine }
+    let engine = self.engine ?? makeEngine()
+    do {
+      engine.prepare()
+      try engine.start()
+      return engine
+    } catch {
+      teardown()
+      return nil
+    }
+  }
+
+  private func makeEngine() -> AVAudioEngine {
+    let engine = AVAudioEngine()
+    players = (0..<Self.voices).map { _ in
+      let player = AVAudioPlayerNode()
+      engine.attach(player)
+      engine.connect(player, to: engine.mainMixerNode, format: format)
+      return player
+    }
+    nextVoice = 0
+    // Output device changed (headphones in or out): rebuild on the next sound.
+    configObserver = NotificationCenter.default.addObserver(
+      forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+    ) { [weak self] _ in self?.queue.async { self?.teardown() } }
+    self.engine = engine
+    return engine
+  }
+
+  private func scheduleStop(after delay: TimeInterval, engine: AVAudioEngine) {
+    idleTimer?.cancel()
+    let stop = DispatchWorkItem { [weak self, weak engine] in
+      // Thrown away, not just stopped: the next sound opens on whatever
+      // output is current then.
+      guard let self, let engine, self.engine === engine else { return }
+      self.teardown()
+    }
+    idleTimer = stop
+    queue.asyncAfter(deadline: .now() + delay, execute: stop)
+  }
+
+  private func teardown() {
+    idleTimer?.cancel()
+    idleTimer = nil
+    if let configObserver { NotificationCenter.default.removeObserver(configObserver) }
+    configObserver = nil
+    engine?.stop()
+    engine = nil
+    players = []
   }
 }
