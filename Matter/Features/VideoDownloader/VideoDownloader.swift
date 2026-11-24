@@ -233,6 +233,9 @@ final class VideoDownloadModel: ObservableObject {
   /// Dia's cookies for this download (DiaCookies.swift), deleted when it ends.
   private var cookiesFile: URL?
   private var lastLines: [String] = []
+  /// A YouTube download tried without the login, to try again with it if
+  /// YouTube asks to sign in.
+  private var loginRetry: URL?
 
   static let destination = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
 
@@ -297,11 +300,15 @@ final class VideoDownloadModel: ObservableObject {
           try launch(binary, link: linkedIn.file.absoluteString, name: Self.fileName(linkedIn.title ?? "LinkedIn video", id: linkedIn.id), login: false)
           return
         }
-        if cookies == .dia {
-          phase = .working("Reading the login from Dia…")
-          cookiesFile = try await Task.detached { try DiaCookies.export(for: link) }.value
+        // YouTube serves signed-in visitors through clients yt-dlp can't
+        // read without a JavaScript runtime, so a login makes public videos
+        // fail: try without it first.
+        if cookies != .none, Self.isYouTube(url) {
+          loginRetry = binary
+          try launch(binary, link: link, login: false)
+          return
         }
-        try launch(binary, link: link)
+        try await launchWithLogin(binary, link: link)
       } catch {
         removeCookiesFile()
         phase = .failed(error.localizedDescription)
@@ -309,7 +316,21 @@ final class VideoDownloadModel: ObservableObject {
     }
   }
 
+  private func launchWithLogin(_ binary: URL, link: String) async throws {
+    if cookies == .dia {
+      phase = .working("Reading the login from Dia…")
+      cookiesFile = try await Task.detached { try DiaCookies.export(for: link) }.value
+    }
+    try launch(binary, link: link)
+  }
+
+  private static func isYouTube(_ url: URL) -> Bool {
+    let host = url.host?.lowercased() ?? ""
+    return host == "youtu.be" || host == "youtube.com" || host.hasSuffix(".youtube.com")
+  }
+
   func cancel() {
+    loginRetry = nil
     process?.terminate()
   }
 
@@ -394,6 +415,8 @@ final class VideoDownloadModel: ObservableObject {
   private func finish(status: Int32, reason: Process.TerminationReason) {
     process = nil
     removeCookiesFile()
+    let retry = loginRetry
+    loginRetry = nil
     defer { pendingFile = nil }
     if reason == .uncaughtSignal {
       phase = .idle
@@ -404,6 +427,21 @@ final class VideoDownloadModel: ObservableObject {
       history.add(link: runningLink, title: title, file: file, format: runningFormat)
       phase = .done(file)
       link = ""
+      return
+    }
+    let error = (lastLines.last { $0.hasPrefix("ERROR:") } ?? "").lowercased()
+    if let retry, error.contains("sign in") || error.contains("login") || error.contains("cookies") {
+      let link = runningLink
+      lastLines = []
+      progress = nil
+      Task {
+        do {
+          try await launchWithLogin(retry, link: link)
+        } catch {
+          removeCookiesFile()
+          phase = .failed(error.localizedDescription)
+        }
+      }
       return
     }
     phase = .failed(Self.explain(lastLines, cookies: cookies))
