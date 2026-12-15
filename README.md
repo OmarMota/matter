@@ -34,6 +34,63 @@ all run locally (WhisperKit, Apple Vision, MLX): no account, no subscription, no
 - **Compress** PDFs, Word documents and images down to the size you need.
 - **Clipboard history** on `⌥V` and a searchable **History** of every capture.
 
+## Install
+
+1. [Download **Matter.dmg**](https://github.com/OmarMota/matter/releases/latest/download/Matter.dmg), open it and drag
+   **Matter** into **Applications**.
+2. Open Matter. This build isn't notarized by Apple yet, so macOS says it can't verify the developer:
+   click **Done**, then go to **System Settings → Privacy & Security**, scroll down and click
+   **Open Anyway** next to Matter. Open it again and the setup guide starts.
+
+To update, download the new DMG and replace the app: your library, dictations, meetings and settings
+live outside it, in `~/Library/Application Support/Matter`.
+
+## Getting started
+
+### 1. The setup guide
+
+The first time Matter opens, a short guide walks you through everything it needs. After a welcome page
+that says what Matter is:
+
+![Setup: choose what Matter installs](docs/screenshots/setup-packages.png)
+
+**Choose what Matter installs.** Matter downloads nothing by itself. Each package says what it does
+and what it weighs; tick only what you'll use. They download once, then work offline.
+
+| Package | What it gives you | Size |
+|---|---|---|
+| **Voice** | Dictation with `Ctrl` in any app, meeting transcripts (Whisper large-v3 turbo) | ~650 MB |
+| **Writing polish** | Cleans up each dictation in your style, writes meeting notes (Qwen3 4B). Needs Voice | ~2.3 GB |
+| **Image understanding** | Titles, tags and searchable text for everything in the Wall (Qwen3-VL 4B) | ~3.1 GB |
+
+Without any package, screenshots, recordings, the editors and Compress all work; the Wall still reads
+the text in your images.
+
+![Setup: permissions, a first dictation, ready](docs/screenshots/setup-steps.png)
+
+Then, left to right:
+
+- **Permissions.** macOS asks for each one separately: **Screen Recording** (screenshots and
+  recordings), **Accessibility** (hearing `Ctrl`, pasting dictation, shortcuts), **Microphone** and,
+  optionally, **Camera**. Click **Allow**, switch Matter on in the pane that opens and come back: the
+  page updates by itself. After Screen Recording, Matter offers to restart, as macOS requires.
+- **Try it.** Your first dictation, right there: click in the box, hold `Ctrl`, say a sentence, let go.
+- **All set.** The three things to remember: `Ctrl` to dictate, `⌘V` to paste anything into the
+  Wall, and the menu bar icon for every capture and tool.
+
+You can reopen the guide any time from the Wall's **···** menu → **Setup**, to add or remove a package.
+
+### 2. Your first five minutes
+
+| To… | Do this |
+|---|---|
+| **Take a screenshot** | Press `⇧⌘4` and drag over the screen. A card appears in the corner: click it to annotate, drag it into any app, or let it go: it's saved in the Wall. |
+| **Record the screen** | Click the Matter icon in the menu bar → **Record Screen** (or `⇧⌘5`), drag the area or pick a display, wait for the countdown. To stop, click the time on the Matter widget or the red stop button in the menu bar. The video lands in a card: click it to open the editor. |
+| **Dictate** | Click in any text field (Mail, Notes, Slack…), hold `Ctrl`, talk, let go. The text is typed where the cursor is. Double-tap `Ctrl` to talk hands-free, `Esc` to cancel. |
+| **Take meeting notes** | Join a call (Meet, Zoom…): Matter offers to take notes. Or open the Wall → **Voice → Meetings → Start notes**. Notes and transcript are ready when the call ends. |
+| **Find something again** | Open the Wall from the menu bar or the Dock and type in **Search**: it also finds the words *inside* your screenshots. |
+| **Point at anything** | In the menu bar panel, hover any item to read what it does before you click. |
+
 ---
 
 ## The Wall
@@ -174,21 +231,6 @@ Needs `brew install ghostscript qpdf`.
 item into the app you were in, which keeps the focus.
 
 ---
-
-## Install
-
-1. [Download **Matter.dmg**](https://github.com/OmarMota/matter/releases/latest/download/Matter.dmg), open it and drag
-   **Matter** into **Applications**.
-2. Open Matter. This build isn't notarized by Apple yet, so macOS says it can't verify the developer:
-   click **Done**, then go to **System Settings → Privacy & Security**, scroll down and click
-   **Open Anyway** next to Matter.
-3. The setup guide asks for **Screen Recording**, **Accessibility**, **Microphone** and (optional)
-   **Camera**, then lets you pick the on-device packages: Voice (632 MB) for dictation and meetings,
-   Writing polish (2.1 GB) and Image understanding (2.9 GB). All optional; after the download they work
-   offline.
-
-To update, download the new DMG and replace the app: your library, dictations, meetings and settings
-live outside it, in `~/Library/Application Support/Matter`.
 
 ## Keyboard shortcuts
 
