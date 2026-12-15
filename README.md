@@ -1,89 +1,219 @@
-# Matter
+# Matter: capture, dictate and create on your Mac, all local
 
-A **private, local-first creative workstation for macOS** — capture or save anything,
-understand it on-device, keep it organised, and turn it into polished social content
-without leaving the app.
+**Screenshots, screen recordings, dictation, meeting notes and video editing usually live in five
+different apps, half of them in the cloud. Matter is one app for all of it, and nothing leaves your Mac.**
 
-> Capture everything. Understand it locally. Keep it organised. Create from it.
+Matter sits in the menu bar. Everything you capture, record or save lands in one visual library, the
+**Wall**, where an on-device model reads it, names it and tags it so you can find it again. From there
+you edit it, cut it into a video or compress it to send. Transcription, OCR, tagging and text polishing
+all run locally (WhisperKit, Apple Vision, MLX): no account, no subscription, no server.
 
-Matter is a personal tool, not a product. Everything is local by default: no cloud
-backend, no accounts, no subscriptions, no remote inference.
+<p align="center">
+  <a href="https://github.com/OmarMota/matter/releases/latest/download/Matter.dmg"><img alt="Download Matter for Mac" src="https://img.shields.io/badge/Download%20for%20Mac-Matter.dmg-ffffff?style=for-the-badge&logo=apple&logoColor=000000&labelColor=ffffff&color=ff5a1f"></a>
+</p>
+<p align="center"><sub>Version 2.1.0-beta.4 · macOS 14 or later · Apple silicon (M1 and later)</sub></p>
 
-## Status
+![Matter preview](docs/preview.gif)
 
-Early. This repo is a fork of [Snapzy](https://github.com/duongductrong/Snapzy)
-(BSD-3-Clause) — see `NOTICE` — reshaped around a personal
-`Capture → Understand → Organise → Edit → Export` workflow.
+## Features
 
-Done so far:
+- **A visual library, not a folder.** Every screenshot, recording and saved file in one masonry wall,
+  searchable by the text inside images, with titles, summaries and tags written on-device.
+- **Collections that suggest themselves** from what the model saw: add one to keep it, or dismiss it.
+- **Dictation in any app.** Hold `Ctrl`, talk, let go: the text is transcribed, polished in your
+  language and pasted where the cursor is.
+- **Meeting notes** for Meet, Zoom and the others: both sides recorded, transcribed in parts while the
+  call runs, notes written at the end.
+- **Every kind of screenshot**: area, window, fullscreen, scrolling, a single UI element, just the
+  subject, or only the text in it.
+- **Screen recording** of an area, a display or one app, controlled from the Matter widget on the
+  screen edge.
+- **A video editor** for recordings: cut, speed, zooms on details, background, export to MP4, MOV or GIF.
+- **An image editor** with arrows, shapes, text, blur, numbered steps and mockups.
+- **Studios**: Camera Studio (teleprompter), Sound Studio (UI sounds from your voice), Video Producer.
+- **Compress** PDFs, Word documents and images down to the size you need.
+- **Clipboard history** on `⌥V` and a searchable **History** of every capture.
 
-- Forked Snapzy, renamed to Matter, removed cloud upload, Sparkle auto-update,
-  remote crash reporting, and release/distribution tooling.
-- Restored the SQLite/GRDB persistence layer under `Matter/Services/Persistence/`.
-- Built the **Base** module (`Matter/Features/Base/`): Asset model, the
-  three-tier system / AI / user metadata split, the Base SQLite schema, the
-  library store, deterministic import pipeline, and real thumbnails.
-- **Deleted the cloud-upload feature end to end** — config sync, per-window
-  upload buttons, Quick Access action, menu / deep-link / shortcut entries.
-- **The Base is a Pinterest-style visual library**: a masonry gallery with a
-  sidebar of Collections (create / rename / delete, file assets in), All /
-  Favorites, kind + source + text filters, and a detail sheet with ← →
-  navigation. Save into it by Import, drag-drop, ⌘V, **Save URL…** (downloads
-  a page's Open Graph image + keeps its provenance), History → "Send to Base",
-  or automatically as you capture (toggle in the ⋯ menu).
-- **No Snapzy onboarding**; rebranded to Matter (new app + menu-bar icon,
-  rewritten About, the Sparkle-era update UI removed).
-- **On-device AI annotation works end to end, out of process.** Apple Vision
-  OCR runs in-app on every imported image; the semantic pass (title / summary /
-  tags via MLX + Qwen3-VL-4B-Instruct-MLX-4bit) runs entirely inside
-  `CreativeAIAnnotationService.xpc` — the app binary links neither MLX nor the
-  model (§19). OCR and the VLM are independent jobs so the fast one isn't
-  blocked by the ~20s model load. Without a model, annotation is OCR-only.
-  See `docs/MATTER_AI_WORKER.md`.
-- **App + test target build green** (`xcodebuild` Debug/arm64, macOS 14+). The
-  **V1 loop — Capture → Base → AI annotation → Browse → Detail — is done**,
-  with tests covering import → probe → dedup → metadata-merge → OCR → VLM
-  contract/merge → live MLX inference → capture bridge → clipboard → delete.
+---
 
-- **In sync with upstream Snapzy v2.1.0-beta.1** (Liquid Glass, Delayed
-  Capture, camera overlay, curve arrows, history pin/keyboard nav, …).
-  `scripts/sync-upstream-snapzy.sh` refreshes the `upstream-renamed` branch
-  for the next merge.
-- **Edit any file, not just captures**: Finder → Open With → Matter (or the
-  menu bar's *Edit a File…*) sends videos to the video editor (trim, cut,
-  speed, zoom, export), images to the editor, PDFs to the compressor. The
-  Base's *Edit a Copy* does the same on a copy in `<export folder>/Matter Edits`.
-- **Compress PDF…**: six levels (lossless qpdf → greyscale 72 dpi Ghostscript)
-  computed in parallel with real sizes and previews; needs
-  `brew install ghostscript qpdf`.
-- Purple square icon, so a running Matter is never mistaken for Snapzy.
+## The Wall
 
-Next:
+The main window. The rail on the left switches between the library, Voice and the tools.
 
-1. Editor / composition work (§12–16).
-2. Tidy-up: unreferenced L10n cloud strings, the `AppUpdater` shim + "Check for
-   Updates" UI, the pre-existing Swift-6 warnings in `Features/History`.
+### Base
 
-## Design
+![The Base: a masonry wall of every screenshot, recording and saved file](docs/screenshots/base.png)
 
-- **`Workstation/Personal_Creative_Workstation_Project_Prompt_v2.md`** — the product brief.
-- **`docs/MATTER_ARCHITECTURE.md`** — the V1 foundation proposal: Asset model,
-  schema, filesystem layout, metadata ownership, service layer, import pipeline,
-  and the Snapzy → Matter reuse/refactor/replace map.
-- `docs/` also carries Snapzy's original architecture notes (renamed), still broadly accurate.
+- Filter by **All / Images / Videos / Doc**, or search: the search also reads the text *inside*
+  screenshots (Apple Vision OCR).
+- The on-device model gives every item a title, a summary and tags. The **AI READY** pill shows its
+  state; without a model, Matter still runs OCR.
+- Save into it by drag and drop, `⌘V`, **Import**, **Save URL…** (keeps the page's image and where it
+  came from) or automatically as you capture.
+- **Favorites**, **Unorganized**, a detail view you flip through with `←` `→`, and **Edit a Copy** to
+  open any item in the right editor without touching the original.
 
-## Build
+### Collections
 
-Xcode 26+, Apple Silicon. Open `Matter.xcodeproj`, scheme `Matter`.
+![Collections: your own and the ones suggested from tags](docs/screenshots/collections.png)
 
-From the command line:
+Your collections on top, then the ones **suggested from tags**: groups the on-device model found on its
+own (Interface, Dark mode, Typography…). **Add** keeps one, **Dismiss** hides it.
 
-```sh
-xcodebuild -scheme Matter -configuration Debug \
-  -destination 'platform=macOS,arch=arm64' \
-  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
-```
+### Voice: meetings
 
-## Credit
+![Meetings: notes for every call, transcribed in parts while it runs](docs/screenshots/meetings.png)
 
-Built on the substantial native-macOS infrastructure of **Snapzy** by Trong Duong Duc.
+- When a call starts (camera or mic busy with a meeting on screen), Matter offers to take notes. Or
+  press **Start notes** yourself.
+- Both sides are recorded. Every 3–5 minutes, at a natural pause, the part is transcribed and given a
+  topic, so a long call is readable while it is still going.
+- At the end you get the notes, the parts and the full transcript, with your lines and the others'
+  kept apart.
+
+### Voice: insights
+
+![Voice insights: speed, words dictated, where you dictate, streak](docs/screenshots/voice-insights.png)
+
+How fast you speak compared with typing, how many words the local AI fixed, the minutes saved, the apps
+you dictate in and a daily streak. **Your voice** adds a profile and a coach built from your own
+dictations: filler words, sentence length and one concrete thing to work on.
+
+---
+
+## Capture
+
+From the menu bar panel or a shortcut. Every capture lands in a floating **Quick Access** card: click it
+to edit, drag it into another app, or copy and save it. The **History** (`⇧⌘H`) keeps all of them.
+
+| | |
+|---|---|
+| **Capture Area** | Drag over any part of the screen |
+| **Capture with Markup** | An area, straight into the image editor |
+| **Fullscreen** | The whole display under the pointer |
+| **Text from the screen** | Select an area and copy the text in it, also from images and videos |
+| **Active window** | The window in front, right away, with no selection |
+| **An app** | Click a window: that window, edges and shadow included |
+| **Scrolling** | Scroll a page while Matter stitches it into one long screenshot |
+| **Subject** | Keep only the subject: the background is cut away |
+| **Smart element** | Hover a button, panel or card and click: just that element |
+| **Delayed** | A countdown first, to open a menu or a hover state |
+
+Screenshots get a descriptive file name from the on-device model, so they're findable outside Matter too.
+
+### Image editor
+
+![The image editor: arrows, shapes, text, blur, steps, mockups](docs/screenshots/annotate.png)
+
+Crop, rotate, rectangles and circles, straight and curved arrows, lines, text, highlighter, blur and
+**Censor** for anything private, numbered steps, and a **Mockup** mode.
+**Drag to app** sends the result straight into another app.
+
+## Record
+
+- **Record Screen** (`⇧⌘5`): an area you drag, or a whole display.
+- **Record an App**: click one window and only that window is recorded; anything passing over it is
+  left out.
+- **Record Meeting**: the call's audio, yours and theirs, then transcript and notes.
+- **The Matter widget**: a slim tab on a screen edge, drawn in dots. Point at it and it opens with
+  **Record** and **Dictate**. While recording it shows a countdown, then a red heart that beats with
+  your voice and the time: click the time to stop. Drag it to any edge; it follows you to the screen
+  you're working on, never takes focus, and stays out of screenshots and recordings.
+- While the screen records, the menu bar icon turns into a **stop button**.
+- Draw on screen while recording, add the camera as an overlay, pause with `⇧⌘Space`.
+- Matter records from the Mac's own microphone by default, so AirPods don't drop into call mode and the
+  music in them stays clean.
+
+### Video editor
+
+![The video editor: timeline, zooms, speed and export](docs/screenshots/video-editor.png)
+
+Open a recording, or any video (Finder → Open With → Matter, or `⇧⌘E`):
+
+- **Select** and **Cut** on the timeline, undo and redo.
+- **Zooms** on details and **Speed** changes, each on its own track.
+- A background behind the recording.
+- Export to **MP4, MOV, GIF** or audio only, at the original size, 720p, 1080p, 4K or a custom one, with
+  the final file size shown before you convert.
+
+## Studios
+
+### Sound Studio
+
+![Sound Studio: make a sound with your mouth, get clean variants](docs/screenshots/sound-studio.png)
+
+Every sound Matter plays (capture, copied, recording starts…) is listed on the left. Make one with your
+mouth (up to 4 seconds, silence cut for you), or **roll** one, and pick a preset: Clean, Tone, Pluck,
+Chime, Marimba, Glass… Tune it with pitch, length, brightness, body, space, punch and level, then
+**Use for "Capture"**, **Save WAV…** or send it to Video Producer.
+
+### Camera Studio and Video Producer
+
+- **Camera Studio**: record yourself on camera reading your script from a teleprompter (size, lines and
+  speed adjustable, mirrored preview), with a blurred, coloured or image background.
+- **Video Producer**: a companion web app where Camera Studio takes are edited, with a library of
+  animations previewed on hover.
+
+## Tools
+
+### Compress
+
+![Compress: drop a PDF, a Word document or images](docs/screenshots/compress.png)
+
+- **PDF**: six levels, from lossless to greyscale 72 dpi, computed in parallel with the real size and a
+  preview of each. Write a **Target ≤ MB** and Matter picks the best level that fits.
+- **Word**: `.docx` and `.doc` become a PDF first, also from Finder → Services → *Convert to PDF with
+  Matter*.
+- **Images**: resized and re-encoded for the web.
+
+Needs `brew install ghostscript qpdf`.
+
+### Clipboard history
+
+`⌥V` opens the last things you copied next to the pointer. Arrows and `Return` (or a click) paste the
+item into the app you were in, which keeps the focus.
+
+---
+
+## Install
+
+1. [Download **Matter.dmg**](https://github.com/OmarMota/matter/releases/latest/download/Matter.dmg), open it and drag
+   **Matter** into **Applications**.
+2. Open Matter. This build isn't notarized by Apple yet, so macOS says it can't verify the developer:
+   click **Done**, then go to **System Settings → Privacy & Security**, scroll down and click
+   **Open Anyway** next to Matter.
+3. The setup guide asks for **Screen Recording**, **Accessibility**, **Microphone** and (optional)
+   **Camera**, then lets you pick the on-device packages: Voice (632 MB) for dictation and meetings,
+   Writing polish (2.1 GB) and Image understanding (2.9 GB). All optional; after the download they work
+   offline.
+
+To update, download the new DMG and replace the app: your library, dictations, meetings and settings
+live outside it, in `~/Library/Application Support/Matter`.
+
+## Keyboard shortcuts
+
+All of them can be changed in **Settings → Shortcuts**; `⇧⌘K` shows the list.
+
+| Key | Action |
+|---|---|
+| `Ctrl` (hold) | Dictate while held, release to paste · double-tap for hands-free, `Esc` cancels |
+| `⇧⌘4` | Capture Area · `⌃⇧⌘4` repeat the last area |
+| `⇧⌘7` | Capture with Markup |
+| `⇧⌘3` | Fullscreen |
+| `⇧⌘9` | Active window |
+| `⇧⌘6` | Scrolling capture |
+| `⇧⌘2` | Text from the screen |
+| `⌥⇧4` | Smart element |
+| `⇧⌘1` | Subject (cut out the background) |
+| `⇧⌘5` | Record the screen · `⇧⌘Space` pause / resume |
+| `⇧⌘A` | Image editor |
+| `⇧⌘E` | Video editor |
+| `⇧⌘H` | History |
+| `⌥V` | Clipboard history |
+| `⇧⌘K` | Show all shortcuts |
+
+## Docs
+
+- `docs/MATTER_ARCHITECTURE.md`: the library's asset model, schema and services.
+- `docs/MATTER_AI_WORKER.md`: the out-of-process AI worker (MLX + Qwen3-VL).
+- `docs/`: capture, recording, image editor, video editor, shortcuts and more.
