@@ -2,8 +2,8 @@
 //  KeyCaps.swift
 //  Matter
 //
-//  Keyboard shortcuts as keycaps (brand/keys.js): one small square cap per
-//  key, tinted from the text colour so they read on black, chalk and red.
+//  Keyboard shortcuts as keycaps, drawn like shadcn's Kbd: one small soft
+//  chip per key, tinted from the text colour so they read on black, chalk and red.
 //  Modifier symbols sit side by side (⇧ ⌘ 4); a modifier spelled as a word
 //  joins the next key with a plus (fn + F).
 //
@@ -82,13 +82,15 @@ struct KeyCaps: View {
     .accessibilityLabel(combo.accessibilityLabel)
   }
 
+  /// shadcn's Kbd: a muted chip with soft corners, no border.
   private func cap(_ key: String) -> some View {
-    Text(verbatim: key)
+    let side = size * 1.75
+    return Text(verbatim: key)
       .font(.system(size: size, weight: .medium))
       .foregroundStyle(color)
       .lineLimit(1)
-      .padding(.horizontal, size * 0.45)
-      .frame(minWidth: size * 1.75, minHeight: size * 1.75, maxHeight: size * 1.75)
-      .background(color.opacity(0.16))
+      .padding(.horizontal, size * 0.35)
+      .frame(minWidth: side, minHeight: side, maxHeight: side)
+      .background(RoundedRectangle(cornerRadius: side * 0.26, style: .continuous).fill(color.opacity(0.18)))
   }
 }

@@ -141,7 +141,7 @@ final class RecordingCoordinator: ObservableObject {
   /// Whether the floating recording controls bar should be shown during recording.
   /// Shared source of truth with `AppStatusBarController` via `RecordingToolbarPreferences`.
   private var isHoverBarVisiblePreference: Bool {
-    RecordingToolbarPreferences.hoverBarVisible()
+    RecordingToolbarPreferences.floatingBarVisible()
   }
 
   // MARK: - Public API

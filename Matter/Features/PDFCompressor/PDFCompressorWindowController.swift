@@ -2,12 +2,14 @@
 //  PDFCompressorWindowController.swift
 //  Matter
 //
-//  The Compress window: a PDF, or one or more images. Like the Wall, its
+//  The Compress window: a PDF, a Word document (made into a PDF first), or
+//  one or more images. Like the Wall, its
 //  content is a local web page (Resources/WebUI/compress.*) served by
 //  WallAPI, so it shares the Wall's look exactly; the page talks to
 //  PDFCompressionJob (/api/pdf/*) or ImageCompressionJob (/api/img/*),
 //  whichever was loaded last. Opened from the Wall, the menu bar, Finder
-//  "Open With → Matter" on a PDF, or the "Compress with Matter" service.
+//  "Open With → Matter" on a PDF, or the "Compress with Matter" and
+//  "Convert to PDF with Matter" services.
 //
 
 import AppKit
@@ -60,11 +62,11 @@ final class PDFCompressorWindowController: NSWindowController, NSWindowDelegate 
     WallToolHost.shared.toolWindowsChanged()
   }
 
-  /// A PDF goes to the PDF job (the first one, if several); otherwise the
-  /// images go to the image job together.
+  /// A PDF or Word document goes to the PDF job (the first one, if several);
+  /// otherwise the images go to the image job together.
   @discardableResult
   static func load(_ urls: [URL]) -> String? {
-    if let pdf = urls.first(where: { $0.pathExtension.lowercased() == "pdf" }) {
+    if let pdf = urls.first(where: { $0.pathExtension.lowercased() == "pdf" || WordDocumentConverter.canConvert($0) }) {
       return PDFCompressionJob.shared.load(pdf)
     }
     return ImageCompressionJob.shared.load(urls.filter(CompressionSession.isImage))

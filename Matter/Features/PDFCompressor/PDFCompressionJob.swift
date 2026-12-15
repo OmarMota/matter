@@ -6,7 +6,9 @@
 //  one result per preset (filled in as the parallel compressions finish),
 //  page previews rendered on demand, and saving a chosen result. Outputs
 //  live in a per-job temp folder that is removed when the job is replaced
-//  or the window closes.
+//  or the window closes. A Word document is first converted to a PDF in
+//  that folder (WordDocumentConverter); the PDF then stands in as the
+//  original and can be saved as it is.
 //
 
 import AppKit
@@ -23,10 +25,20 @@ final class PDFCompressionJob {
     case failed(String)
   }
 
+  /// The Word document the PDF comes from.
+  struct Conversion {
+    enum State { case converting, done, failed(String) }
+    let source: URL
+    let size: Int64
+    var state: State = .converting
+    var substitutions: [(from: String, to: String)] = []
+  }
+
   private(set) var sourceURL: URL?
   private(set) var originalSize: Int64 = 0
   private(set) var pageCount = 0
   private(set) var results: [String: Status] = [:]
+  private(set) var conversion: Conversion?
   private var workDirectory: URL?
   private var task: Task<Void, Never>?
   private var previewCache: [String: Data] = [:]
@@ -35,19 +47,61 @@ final class PDFCompressionJob {
 
   @discardableResult
   func load(_ url: URL) -> String? {
+    if WordDocumentConverter.canConvert(url) {
+      convert(url)
+      return nil
+    }
     guard let document = PDFDocument(url: url) else { return "\(url.lastPathComponent) is not a readable PDF." }
     reset()
     ImageCompressionJob.shared.reset()
     CompressionSession.current = .pdf
-    sourceURL = url
-    originalSize = Self.fileSize(url)
-    pageCount = document.pageCount
+    compress(url, pages: document.pageCount)
+    return nil
+  }
 
+  /// Word → PDF off the main actor, then the PDF is compressed like any other.
+  private func convert(_ url: URL) {
+    reset()
+    ImageCompressionJob.shared.reset()
+    CompressionSession.current = .pdf
+    conversion = Conversion(source: url, size: Self.fileSize(url))
+    let output = makeWorkDirectory()
+      .appendingPathComponent(url.deletingPathExtension().lastPathComponent + ".pdf")
+    task = Task { [weak self] in
+      let result = await Task.detached(priority: .userInitiated) {
+        Result { try WordDocumentConverter.convert(url, to: output) }
+      }.value
+      guard let self, !Task.isCancelled else { return }
+      switch result {
+      case .success(let converted):
+        guard let document = PDFDocument(url: converted.url), document.pageCount > 0 else {
+          self.conversion?.state = .failed("The converted PDF is empty.")
+          return
+        }
+        self.conversion?.state = .done
+        self.conversion?.substitutions = converted.substitutions
+        self.compress(converted.url, pages: document.pageCount)
+      case .failure(let error):
+        self.conversion?.state = .failed(error.localizedDescription)
+      }
+    }
+  }
+
+  private func makeWorkDirectory() -> URL {
+    if let workDirectory { return workDirectory }
     let directory = FileManager.default.temporaryDirectory
       .appendingPathComponent("MatterPDFCompressor", isDirectory: true)
       .appendingPathComponent(UUID().uuidString, isDirectory: true)
     try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     workDirectory = directory
+    return directory
+  }
+
+  private func compress(_ url: URL, pages: Int) {
+    sourceURL = url
+    originalSize = Self.fileSize(url)
+    pageCount = pages
+    let directory = makeWorkDirectory()
 
     let presets = PDFCompressionPreset.all
     results = Dictionary(uniqueKeysWithValues: presets.map { ($0.id, Status.running) })
@@ -77,7 +131,6 @@ final class PDFCompressionJob {
         }
       }
     }
-    return nil
   }
 
   /// A file dropped onto the page arrives as bytes; keep it next to the outputs.
@@ -97,6 +150,7 @@ final class PDFCompressionJob {
     workDirectory = nil
     results = [:]
     previewCache = [:]
+    conversion = nil
     sourceURL = nil
     originalSize = 0
     pageCount = 0
@@ -149,16 +203,31 @@ final class PDFCompressionJob {
   // MARK: - Saving
 
   /// Asks where to save the chosen result, defaulting next to the original.
+  /// "original" saves the PDF converted from Word, as it is.
   func save(presetID: String) -> URL? {
-    guard case .done(_, let output) = results[presetID], let sourceURL else { return nil }
+    guard let sourceURL else { return nil }
+    let output: URL
+    if presetID == "original", conversion != nil {
+      output = sourceURL
+    } else if case .done(_, let result) = results[presetID] {
+      output = result
+    } else {
+      return nil
+    }
+    let original = conversion?.source ?? sourceURL
     let panel = NSSavePanel()
     panel.allowedContentTypes = [.pdf]
     panel.canCreateDirectories = true
-    if !sourceURL.path.hasPrefix(FileManager.default.temporaryDirectory.path) {
-      panel.directoryURL = sourceURL.deletingLastPathComponent()
+    if !original.path.hasPrefix(FileManager.default.temporaryDirectory.path) {
+      panel.directoryURL = original.deletingLastPathComponent()
     }
-    let suffix = PDFCompressionPreset.all.first { $0.id == presetID }?.fileSuffix ?? "compressed"
-    panel.nameFieldStringValue = sourceURL.deletingPathExtension().lastPathComponent + "-\(suffix).pdf"
+    let name = original.deletingPathExtension().lastPathComponent
+    if presetID == "original" {
+      panel.nameFieldStringValue = name + ".pdf"
+    } else {
+      let suffix = PDFCompressionPreset.all.first { $0.id == presetID }?.fileSuffix ?? "compressed"
+      panel.nameFieldStringValue = name + "-\(suffix).pdf"
+    }
     NSApp.activate(ignoringOtherApps: true)
     guard panel.runModal() == .OK, let destination = panel.url else { return nil }
     do {
@@ -186,6 +255,7 @@ final class PDFCompressionJob {
       targetBytes: targetMB.map { Int64($0 * 1_048_576) }
     )
     return PDFCompressionStateDTO(
+      source: conversion.map(PDFCompressionStateDTO.Source.init),
       file: sourceURL.map { .init(name: $0.lastPathComponent, size: originalSize, pages: pageCount) },
       running: running,
       cards: running ? [] : outcome.cards.map { card in
@@ -217,6 +287,26 @@ final class PDFCompressionJob {
 }
 
 struct PDFCompressionStateDTO: Encodable {
+  /// The Word document behind the PDF, while it's converted and after.
+  struct Source: Encodable {
+    struct Substitution: Encodable { let from: String; let to: String }
+    let name: String
+    let size: Int64
+    let state: String
+    let error: String?
+    let substitutions: [Substitution]
+
+    init(_ conversion: PDFCompressionJob.Conversion) {
+      name = conversion.source.lastPathComponent
+      size = conversion.size
+      switch conversion.state {
+      case .converting: state = "converting"; error = nil
+      case .done: state = "done"; error = nil
+      case .failed(let message): state = "failed"; error = message
+      }
+      substitutions = conversion.substitutions.map { Substitution(from: $0.from, to: $0.to) }
+    }
+  }
   struct File: Encodable { let name: String; let size: Int64; let pages: Int }
   struct Card: Encodable {
     let intent: String
@@ -235,6 +325,7 @@ struct PDFCompressionStateDTO: Encodable {
     var error: String?
   }
 
+  let source: Source?
   let file: File?
   let running: Bool
   let cards: [Card]

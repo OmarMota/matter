@@ -88,9 +88,7 @@ nonisolated final class DictationAudioRecorder: NSObject, AVCaptureAudioDataOutp
   /// The Mac's built-in microphone, else whatever the system uses (a Mac mini
   /// has none built in).
   private static func preferredMicrophone() -> AVCaptureDevice? {
-    let builtIn = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone], mediaType: .audio, position: .unspecified)
-      .devices.first { $0.transportType == Int32(bitPattern: kAudioDeviceTransportTypeBuiltIn) && $0.isConnected }
-    return builtIn ?? AVCaptureDevice.default(for: .audio)
+    RecordingMicrophoneDeviceProvider.systemDefaultDevice()
   }
 
   func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {

@@ -39,15 +39,15 @@ final class MenuBarIconRenderer {
   }
 
   /// The Matter mark, drawn as a vector template image so it stays crisp and
-  /// takes the menu bar's own colour. At 11 pt tall it uses the small cut.
+  /// takes the menu bar's own colour. At 12 pt tall it uses the open small cut.
   private func makeBundledStatusImage() -> NSImage? {
     let canvas = NSSize(width: 26, height: 18)
     let image = NSImage(size: canvas, flipped: false) { _ in
       guard let context = NSGraphicsContext.current?.cgContext else { return false }
       let mark = CGRect(x: 1, y: 3, width: 24, height: 12)
-      // The identity mark, tooth included, with the joint opened up so the
-      // M reads at 12 pt.
-      context.addPath(MatterMark.path(in: mark, pixelHeight: MatterMark.smallCutPixels, jointScale: 1.7))
+      // The identity mark, tooth included, in the open small cut (a wider
+      // joint, a deeper slot) so the V and the tooth read at 12 pt.
+      context.addPath(MatterMark.path(in: mark, pixelHeight: mark.height, jointScale: 1.4))
       context.setFillColor(NSColor.black.cgColor)
       context.fillPath()
       return true
@@ -72,7 +72,7 @@ final class MenuBarIconRenderer {
       let grow = ramp(0.2, 0.7)
       let width = 24 + 4 * grow
       let rect = CGRect(x: (canvas.width - width) / 2, y: 3, width: width, height: 12)
-      context.addPath(MatterMark.path(in: rect, pixelHeight: MatterMark.smallCutPixels, cuts: 1 - ramp(0.1, 0.65), jointScale: 1.7))
+      context.addPath(MatterMark.path(in: rect, pixelHeight: rect.height, cuts: 1 - ramp(0.1, 0.65), jointScale: 1.4))
       context.setFillColor(NSColor(red: 1, green: 0.271, blue: 0.227, alpha: 1).cgColor)
       context.fillPath()
 
@@ -98,6 +98,32 @@ final class MenuBarIconRenderer {
     }
     image.isTemplate = false
     image.accessibilityDescription = paused ? "Recording paused" : "Recording"
+    return image
+  }
+
+  /// While the screen records, the mark becomes a stop button: a white square
+  /// on a red disc, the badge's red, so it reads on a light or a dark menu
+  /// bar. It is narrower than the REC badge: on a Mac with a notch the menu
+  /// bar has little room, and macOS's own recording indicator takes some.
+  /// `progress` 0…1 grows it in.
+  func stopButton(progress: CGFloat) -> NSImage {
+    let p = max(0, min(1, progress))
+    let canvas = NSSize(width: 20, height: 18)
+    let image = NSImage(size: canvas, flipped: false) { _ in
+      guard let context = NSGraphicsContext.current?.cgContext else { return false }
+      let disc = 15 * (0.6 + 0.4 * p)
+      let discRect = CGRect(x: (canvas.width - disc) / 2, y: (canvas.height - disc) / 2, width: disc, height: disc)
+      context.setFillColor(NSColor(red: 1, green: 0.271, blue: 0.227, alpha: p).cgColor)
+      context.fillEllipse(in: discRect)
+      let side = disc * 0.4
+      let square = CGRect(x: discRect.midX - side / 2, y: discRect.midY - side / 2, width: side, height: side)
+      context.addPath(CGPath(roundedRect: square, cornerWidth: 1.2, cornerHeight: 1.2, transform: nil))
+      context.setFillColor(NSColor.white.withAlphaComponent(p).cgColor)
+      context.fillPath()
+      return true
+    }
+    image.isTemplate = false
+    image.accessibilityDescription = "Stop recording"
     return image
   }
 

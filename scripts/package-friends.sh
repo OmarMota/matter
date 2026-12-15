@@ -10,6 +10,9 @@
 #
 # Swift's optimizer currently hangs on this target (SILPerformanceInliner),
 # so the Swift code is built at -Onone, as in install-matter.sh.
+#
+# Personal tools (MATTER_PERSONAL, e.g. Download Video) are left out: the
+# build doesn't set the flag, and the binary is checked for them below.
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DD=$(mktemp -d)/dd
@@ -35,6 +38,10 @@ xcodebuild -project "$ROOT/Matter.xcodeproj" -scheme Matter -configuration Relea
 
 APP="$DD/Build/Products/Release/Matter.app"
 codesign --verify --deep --strict "$APP"
+if grep -rqa -e "yt-dlp" -e "VideoDownloader" "$APP"; then
+  echo "error: the build contains Download Video, a personal tool — not packaging it" >&2
+  exit 1
+fi
 VERSION=$(defaults read "$APP/Contents/Info" CFBundleShortVersionString)
 
 mkdir -p "$STAGE" "$ROOT/dist"

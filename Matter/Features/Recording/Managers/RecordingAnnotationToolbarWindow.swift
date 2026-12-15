@@ -78,7 +78,8 @@ private class PopoverArrowView: NSView {
 // MARK: - Popover Toolbar Window
 
 @MainActor
-final class RecordingAnnotationToolbarWindow: NSWindow {
+/// Non-activating, like the recording bar: using it must not bring Matter forward.
+final class RecordingAnnotationToolbarWindow: NSPanel {
 
   private let annotationState: RecordingAnnotationState
   private var hostingView: NSHostingView<AnyView>?
@@ -100,7 +101,7 @@ final class RecordingAnnotationToolbarWindow: NSWindow {
 
     super.init(
       contentRect: .zero,
-      styleMask: [.borderless],
+      styleMask: [.borderless, .nonactivatingPanel],
       backing: .buffered,
       defer: false
     )
@@ -117,6 +118,7 @@ final class RecordingAnnotationToolbarWindow: NSWindow {
   // MARK: - Configuration
 
   private func configureWindow() {
+    hidesOnDeactivate = false
     isOpaque = false
     backgroundColor = .clear
     level = .popUpMenu

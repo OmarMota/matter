@@ -2,11 +2,12 @@
 //  MenuPanelView.swift
 //  Matter
 //
-//  The menu bar panel (the "Final" tab of brand/menu-panel.html): the mark
-//  and what Matter keeps, the captures as rows with Capture Area first and
-//  biggest, Record (a red row with the mic while recording), Studios as
-//  tiles, Library as buttons, Settings and Quit at the foot. Black and
-//  chalk, hard edges, icons drawn in dots.
+//  The menu bar panel, in the dot language of the Matter widget: the mark
+//  and what Matter keeps, Capture Area as the one big row (the other
+//  captures under More captures), Record (one block with the beating record
+//  disc and the mic in dots while recording), Studios and Video as tiles,
+//  Library as buttons, Settings and Quit at the foot. The widget's grey,
+//  soft corners, 5×5 dot icons, keys as shadcn's Kbd.
 //
 
 import CoreText
@@ -14,18 +15,19 @@ import SwiftUI
 
 // MARK: - Tokens
 
-/// brand/brand.css: one chalk ink at a few opacities, hairlines, rec red.
+/// One chalk ink at a few opacities on the widget's grey, rec red.
 enum MenuPanelStyle {
   static let chalk = Color(red: 0xF4 / 255, green: 0xF8 / 255, blue: 0xE9 / 255)
   static let rec = Color(red: 0xFF / 255, green: 0x45 / 255, blue: 0x3A / 255)
-  static let background = Color(red: 8 / 255, green: 8 / 255, blue: 9 / 255).opacity(0.92)
+  static let background = Color(red: 34 / 255, green: 34 / 255, blue: 36 / 255).opacity(0.96)
+  static let corner: CGFloat = 16
 
   static func ink(_ opacity: Double) -> Color { chalk.opacity(opacity) }
 
   static let width: CGFloat = 372
   static let padding: CGFloat = 10
-  static let rowHeight: CGFloat = 44
-  static let subRowHeight: CGFloat = 36
+  static let rowHeight: CGFloat = 40
+  static let subRowHeight: CGFloat = 34
 
   static func mono(_ size: CGFloat) -> Font { .system(size: size, design: .monospaced) }
 
@@ -114,7 +116,7 @@ struct MenuPanelView: View {
             }
           }
           if let item = model.content.browserStudio {
-            PanelButton(model: model, item: item, keysOnHover: false)
+            PanelButton(model: model, item: item, keysOnHover: false, centered: true)
           }
         }
       }
@@ -123,7 +125,7 @@ struct MenuPanelView: View {
         SectionLabel(title: L10n.MenuPanel.librarySection)
         HStack(spacing: 6) {
           ForEach(model.content.library) { item in
-            PanelButton(model: model, item: item, keysOnHover: true)
+            PanelButton(model: model, item: item, keysOnHover: true, centered: true)
           }
         }
       }
@@ -142,8 +144,9 @@ struct MenuPanelView: View {
     }
     .padding(S.padding)
     .frame(width: S.width)
-    .background(S.background)
-    .overlay(Rectangle().strokeBorder(S.ink(0.12), lineWidth: 1))
+    .background(RoundedRectangle(cornerRadius: S.corner, style: .continuous).fill(S.background))
+    .overlay(RoundedRectangle(cornerRadius: S.corner, style: .continuous).strokeBorder(S.ink(0.10), lineWidth: 1))
+    .clipShape(RoundedRectangle(cornerRadius: S.corner, style: .continuous))
     .foregroundStyle(S.chalk)
     .environment(\.colorScheme, .dark)
   }
@@ -157,7 +160,7 @@ struct MenuPanelView: View {
       HStack(spacing: 10) {
         MatterMarkShape()
           .fill(S.chalk)
-          .frame(width: 30, height: 15)
+          .frame(width: 36, height: 18)
         Text(verbatim: "MATTER")
           .font(S.wordmark(size: 15))
           .tracking(0.3)
@@ -171,7 +174,7 @@ struct MenuPanelView: View {
             .lineLimit(1)
         }
       }
-      .padding(EdgeInsets(top: 4, leading: 4, bottom: 10, trailing: 4))
+      .padding(EdgeInsets(top: 4, leading: 6, bottom: 10, trailing: 6))
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -188,16 +191,10 @@ struct MenuPanelView: View {
     if recording.isActive || model.content.recordScreen != nil || model.content.recordApplication != nil || model.content.recordMeeting != nil {
       SectionLabel(title: L10n.MenuPanel.recordSection)
       if recording.isActive {
-        RecordingRow(model: model, recording: recording)
-        MicRow(
-          levels: model.micHistory,
-          decibels: recording.isPaused ? nil : model.live.microphoneDecibels,
-          isMicOn: model.live.microphoneDecibels != nil
-        )
-        .padding(.top, 4)
+        RecordingBlock(model: model, recording: recording)
       } else {
         if let item = model.content.recordScreen {
-          PanelRow(model: model, item: item)
+          PanelRow(model: model, item: item, recordDisc: true)
         }
         if let item = model.content.recordApplication {
           PanelRow(model: model, item: item)
@@ -220,7 +217,8 @@ struct MenuPanelView: View {
       .foregroundStyle(S.ink(detail == nil ? 0.3 : 0.7))
       .lineLimit(2, reservesSpace: true)
       .frame(maxWidth: .infinity, alignment: .topLeading)
-      .padding(EdgeInsets(top: 12, leading: 4, bottom: 0, trailing: 4))
+      .padding(EdgeInsets(top: 12, leading: 6, bottom: 0, trailing: 6))
+      .animation(.easeOut(duration: 0.16), value: detail)
       .accessibilityHidden(true)
   }
 
@@ -248,8 +246,8 @@ private struct SectionLabel: View {
     Text(title.uppercased())
       .font(MenuPanelStyle.mono(10))
       .tracking(1)
-      .foregroundStyle(MenuPanelStyle.ink(0.4))
-      .padding(EdgeInsets(top: 12, leading: 4, bottom: 6, trailing: 4))
+      .foregroundStyle(MenuPanelStyle.ink(0.35))
+      .padding(EdgeInsets(top: 14, leading: 8, bottom: 6, trailing: 8))
       .accessibilityAddTraits(.isHeader)
   }
 }
@@ -276,7 +274,16 @@ private extension View {
   }
 }
 
-/// A 44 pt list row: dot icon, label, keycaps (or a chevron) at the end.
+/// Keys in the panel: shadcn's Kbd, muted chips.
+private struct PanelKeys: View {
+  let combo: KeyCombo
+  var body: some View {
+    KeyCaps(combo: combo, size: 11.5, color: MenuPanelStyle.ink(0.62))
+  }
+}
+
+/// A list row: dot icon, label, keys (or a chevron) at the end. Capture Area,
+/// the primary row, is taller and set on a light fill.
 private struct PanelRow: View {
   enum Trailing: Equatable {
     case keys
@@ -288,6 +295,8 @@ private struct PanelRow: View {
   var height: CGFloat = MenuPanelStyle.rowHeight
   var isPrimary = false
   var trailing: Trailing = .keys
+  /// Record Screen: the record disc that becomes the recording block's.
+  var recordDisc = false
 
   private typealias S = MenuPanelStyle
 
@@ -295,41 +304,46 @@ private struct PanelRow: View {
     let highlighted = model.highlighted == item.action && item.isEnabled
     Button { model.perform(item.action) } label: {
       HStack(spacing: 12) {
-        DotIcon(name: item.icon, size: 18, lit: highlighted)
-          .foregroundStyle(isPrimary ? Color.black : S.chalk)
+        if recordDisc {
+          DotMatrixView(engine: model.recordEngine, motion: .disc, ink: .rec, size: 20)
+        } else {
+          PanelGlyphView(glyph: PanelGlyph.of(item), size: isPrimary ? 22 : 20, lit: highlighted)
+        }
         Text(item.title)
-          .font(.system(size: 13, weight: isPrimary ? .semibold : .medium))
-          .foregroundStyle(isPrimary ? Color.black : S.ink(0.8))
+          .font(.system(size: isPrimary ? 14.5 : 13.5, weight: isPrimary ? .semibold : .medium))
+          .foregroundStyle(S.ink(isPrimary ? 1 : 0.9))
           .lineLimit(1)
         Spacer(minLength: 8)
         switch trailing {
         case .keys:
-          if !item.keys.isEmpty {
-            KeyCaps(combo: item.keys, size: 11, color: isPrimary ? Color.black.opacity(0.5) : S.ink(0.4))
-          }
+          if !item.keys.isEmpty { PanelKeys(combo: item.keys) }
         case .chevron(let open):
-          Text(verbatim: "›")
-            .font(.system(size: 16))
-            .foregroundStyle(S.ink(0.4))
+          Image(systemName: "chevron.right")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(S.ink(0.45))
             .rotationEffect(.degrees(open ? 90 : 0))
+            .animation(.easeOut(duration: 0.2), value: open)
         }
       }
-      .padding(.horizontal, 10)
-      .frame(height: height)
-      .background(isPrimary ? S.chalk : (highlighted ? S.ink(0.08) : Color.clear))
-      .overlay(Rectangle().strokeBorder(highlighted ? S.ink(0.08) : Color.clear, lineWidth: 1))
+      .padding(.horizontal, 8)
+      .frame(height: isPrimary ? 48 : height)
+      .background(
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+          .fill(isPrimary ? S.ink(highlighted ? 0.11 : 0.06) : (highlighted ? S.ink(0.07) : Color.clear))
+      )
       .contentShape(Rectangle())
     }
     .buttonStyle(PanelPressStyle())
     .disabled(!item.isEnabled)
     .opacity(item.isEnabled ? 1 : 0.35)
+    .padding(.bottom, isPrimary ? 2 : 0)
     .panelHover(model, item.action)
     .accessibilityLabel(item.title)
     .accessibilityHint(item.detail ?? "")
   }
 }
 
-/// A Studios tile: icon at the top, label at the bottom, 70 pt tall.
+/// A Studios or Video tile: the icon over the label, centred, 78 pt tall.
 private struct PanelTile: View {
   @ObservedObject var model: MenuPanelModel
   let item: MenuPanelItem
@@ -339,19 +353,15 @@ private struct PanelTile: View {
   var body: some View {
     let highlighted = model.highlighted == item.action
     Button { model.perform(item.action) } label: {
-      VStack(alignment: .leading, spacing: 0) {
-        DotIcon(name: item.icon, size: 20, lit: highlighted)
-          .foregroundStyle(S.chalk)
-        Spacer(minLength: 6)
+      VStack(spacing: 9) {
+        PanelGlyphView(glyph: PanelGlyph.of(item), size: 24, lit: highlighted)
         Text(item.title)
-          .font(.system(size: 12, weight: .medium))
-          .foregroundStyle(S.ink(0.8))
+          .font(.system(size: 12.5, weight: .medium))
+          .foregroundStyle(S.ink(0.9))
           .lineLimit(1)
       }
-      .padding(10)
-      .frame(maxWidth: .infinity, minHeight: 70, maxHeight: 70, alignment: .topLeading)
-      .background(highlighted ? S.ink(0.1) : S.ink(0.045))
-      .overlay(Rectangle().strokeBorder(S.ink(0.08), lineWidth: 1))
+      .frame(maxWidth: .infinity, minHeight: 78, maxHeight: 78)
+      .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(S.ink(highlighted ? 0.10 : 0.05)))
       .contentShape(Rectangle())
     }
     .buttonStyle(PanelPressStyle())
@@ -361,40 +371,55 @@ private struct PanelTile: View {
   }
 }
 
-/// A 38 pt button. In Library the shortcut shows on hover in place of the
-/// label; in the foot it is always at the end.
+/// A 38 pt button. In Library the name fades out and the keys fade in, in
+/// the same spot; in the foot the keys are always at the end.
 private struct PanelButton: View {
   @ObservedObject var model: MenuPanelModel
   let item: MenuPanelItem
   let keysOnHover: Bool
+  var centered = false
 
   private typealias S = MenuPanelStyle
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     let highlighted = model.highlighted == item.action
-    let showsKeysInstead = keysOnHover && highlighted && !item.keys.isEmpty
+    let swapped = keysOnHover && highlighted && !item.keys.isEmpty
     Button { model.perform(item.action) } label: {
       HStack(spacing: 8) {
-        DotIcon(name: item.icon, size: 14, lit: highlighted)
-          .foregroundStyle(S.chalk)
-        if showsKeysInstead {
-          KeyCaps(combo: item.keys, size: 9.5, color: S.ink(0.5))
+        if centered { Spacer(minLength: 0) }
+        PanelGlyphView(glyph: PanelGlyph.of(item), size: 16, lit: highlighted)
+        if keysOnHover {
+          ZStack {
+            Text(item.title)
+              .font(.system(size: 12.5, weight: .medium))
+              .foregroundStyle(S.ink(0.9))
+              .lineLimit(1)
+              .opacity(swapped ? 0 : 1)
+              .offset(y: swapped ? -2 : 0)
+            if !item.keys.isEmpty {
+              PanelKeys(combo: item.keys)
+                .opacity(swapped ? 1 : 0)
+                .offset(y: swapped ? 0 : 2)
+                .accessibilityHidden(true)
+            }
+          }
+          .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: swapped)
         } else {
           Text(item.title)
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(S.ink(0.8))
+            .font(.system(size: 12.5, weight: .medium))
+            .foregroundStyle(S.ink(0.9))
             .lineLimit(1)
+          if !centered {
+            Spacer(minLength: 0)
+            if !item.keys.isEmpty { PanelKeys(combo: item.keys) }
+          }
         }
-        Spacer(minLength: 0)
-        if !keysOnHover, !item.keys.isEmpty {
-          KeyCaps(combo: item.keys, size: 9.5, color: S.ink(0.5))
-        }
+        if centered { Spacer(minLength: 0) }
       }
       .padding(.horizontal, 10)
       .frame(maxWidth: .infinity, minHeight: 38, maxHeight: 38)
-      .background(highlighted ? S.ink(0.1) : S.ink(0.045))
-      .overlay(Rectangle().strokeBorder(S.ink(0.08), lineWidth: 1))
-      .clipped()
+      .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(S.ink(highlighted ? 0.10 : 0.05)))
       .contentShape(Rectangle())
     }
     .buttonStyle(PanelPressStyle())
@@ -406,42 +431,54 @@ private struct PanelButton: View {
 
 // MARK: - Recording
 
-/// Record Screen while recording: a red row with a pulsing dot, the state,
-/// the time, and Pause/Resume and Stop at the end (Stop only for audio).
-private struct RecordingRow: View {
+/// While recording, the Record rows become one block: the record disc (the
+/// same dot matrix as Record Screen's, now beating with the mic), the state,
+/// the time, Pause/Resume and Stop; under it the mic as a strip of dots.
+private struct RecordingBlock: View {
   @ObservedObject var model: MenuPanelModel
   let recording: MenuPanelRecording
 
   private typealias S = MenuPanelStyle
 
   var body: some View {
-    HStack(spacing: 12) {
-      PulsingDot(isPaused: recording.isPaused)
-        .padding(.horizontal, 5)
-      Text(title)
-        .font(.system(size: 13, weight: .medium))
-        .foregroundStyle(.white)
-        .lineLimit(1)
-      Text(elapsed)
-        .font(S.mono(12))
-        .foregroundStyle(Color.white.opacity(0.85))
-        .padding(.leading, 4)
-      Spacer(minLength: 8)
-      HStack(spacing: 4) {
+    VStack(spacing: 6) {
+      HStack(spacing: 12) {
+        DotMatrixView(
+          engine: model.recordEngine,
+          motion: recording.isPaused ? .paused : .heart,
+          ink: recording.isPaused ? .quiet : .rec,
+          size: 22
+        )
+        Text(title)
+          .font(.system(size: 14, weight: .semibold))
+          .foregroundStyle(S.ink(1))
+          .lineLimit(1)
+        Text(elapsed)
+          .font(.system(size: 14, weight: .semibold, design: .monospaced))
+          .foregroundStyle(S.ink(0.5))
+          .contentTransition(.numericText())
+        Spacer(minLength: 8)
         if case .screen(let paused, _) = recording {
-          squareButton(
-            action: .pauseResumeRecording,
-            glyph: paused ? .play : .pause,
-            label: paused ? L10n.MenuPanel.resume : L10n.MenuPanel.pause,
-            isStop: false
-          )
+          pill(.pauseResumeRecording, paused ? L10n.MenuPanel.resume : L10n.MenuPanel.pause, isStop: false)
         }
-        squareButton(action: .stopRecording, glyph: .stop, label: L10n.MenuPanel.stop, isStop: true)
+        pill(.stopRecording, "Stop", isStop: true)
+          .help(L10n.MenuPanel.stop)
       }
+      .padding(.leading, 8)
+      .padding(.trailing, 6)
+      .frame(height: 40)
+
+      DotMicStrip(
+        levels: model.micHistory,
+        decibels: recording.isPaused ? nil : model.live.microphoneDecibels,
+        isMicOn: model.live.microphoneDecibels != nil
+      )
+      .padding(.horizontal, 8)
+      .padding(.bottom, 4)
     }
-    .padding(.horizontal, 10)
-    .frame(height: S.rowHeight)
-    .background(S.rec)
+    .padding(6)
+    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(S.rec.opacity(recording.isPaused ? 0.06 : 0.11)))
+    .animation(.easeOut(duration: 0.3), value: recording.isPaused)
     .accessibilityElement(children: .contain)
     .accessibilityLabel("\(title) \(elapsed)")
   }
@@ -461,75 +498,29 @@ private struct RecordingRow: View {
     }
   }
 
-  private func squareButton(action: MenuPanelAction, glyph: Glyph, label: String, isStop: Bool) -> some View {
+  private func pill(_ action: MenuPanelAction, _ label: String, isStop: Bool) -> some View {
     let highlighted = model.highlighted == action
-    let fill: Color = isStop
-      ? Color.white.opacity(highlighted ? 0.85 : 1)
-      : Color.white.opacity(highlighted ? 0.3 : 0.18)
     return Button { model.perform(action) } label: {
-      glyph.shape
-        .fill(isStop ? S.rec : Color.white)
-        .frame(width: 12, height: 12)
-        .frame(width: 30, height: 30)
-        .background(fill)
-        .contentShape(Rectangle())
+      Text(label)
+        .font(.system(size: 12.5, weight: .semibold))
+        .foregroundStyle(isStop ? Color.white : S.ink(1))
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, 12)
+        .frame(height: 28)
+        .background(Capsule().fill(isStop ? S.rec.opacity(highlighted ? 0.85 : 1) : S.ink(highlighted ? 0.16 : 0.10)))
+        .contentShape(Capsule())
     }
     .buttonStyle(PanelPressStyle())
     .panelHover(model, action)
-    .help(label)
-    .accessibilityLabel(label)
-  }
-
-  enum Glyph {
-    case pause, play, stop
-
-    /// The design's 12 × 12 glyphs.
-    var shape: Path {
-      var path = Path()
-      switch self {
-      case .pause:
-        path.addRect(CGRect(x: 2, y: 1, width: 3, height: 10))
-        path.addRect(CGRect(x: 7, y: 1, width: 3, height: 10))
-      case .play:
-        path.move(to: CGPoint(x: 2, y: 1))
-        path.addLine(to: CGPoint(x: 11, y: 6))
-        path.addLine(to: CGPoint(x: 2, y: 11))
-        path.closeSubpath()
-      case .stop:
-        path.addRect(CGRect(x: 1.5, y: 1.5, width: 9, height: 9))
-      }
-      return path
-    }
+    .accessibilityLabel(isStop ? L10n.MenuPanel.stop : label)
   }
 }
 
-private struct PulsingDot: View {
-  let isPaused: Bool
-  @State private var isDimmed = false
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-  var body: some View {
-    Circle()
-      .fill(Color.white)
-      .frame(width: 8, height: 8)
-      .opacity(isPaused ? 0.5 : (isDimmed ? 0.25 : 1))
-      .onAppear { startPulse() }
-      .onChange(of: isPaused) { _, _ in startPulse() }
-  }
-
-  private func startPulse() {
-    isDimmed = false
-    guard !isPaused, !reduceMotion else { return }
-    withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) {
-      isDimmed = true
-    }
-  }
-}
-
-/// The microphone while recording: a scrolling waveform (newest bars
-/// brightest) and the level in dB; flat and "—" while paused or when the
-/// mic isn't being recorded.
-private struct MicRow: View {
+/// The microphone while recording, in dots: one column per moment, lit
+/// outward from the middle as loud as it was, newest on the right; dim
+/// while paused or when the mic isn't recorded. The level in dB at the end.
+private struct DotMicStrip: View {
   let levels: [Float]
   let decibels: Float?
   let isMicOn: Bool
@@ -538,40 +529,42 @@ private struct MicRow: View {
 
   var body: some View {
     HStack(spacing: 10) {
-      Text(isMicOn ? L10n.MenuPanel.mic : L10n.MenuPanel.micOff)
-        .font(.system(size: 12, weight: .medium))
-        .foregroundStyle(S.ink(0.6))
-        .lineLimit(1)
       Canvas { context, size in
-        let bars = max(1, Int(size.width / 3))
-        let recent = Array(levels.suffix(bars))
-        let offset = bars - recent.count
-        for (index, level) in recent.enumerated() {
-          let i = index + offset
-          let height = max(1, CGFloat(level) * size.height)
-          let rect = CGRect(x: CGFloat(i) * 3, y: (size.height - height) / 2, width: 2, height: height)
-          let color = i > bars - 4 ? S.chalk : S.ink(0.25 + 0.55 * Double(i) / Double(bars))
-          context.fill(Path(rect), with: .color(color))
+        let pitch: CGFloat = 6
+        let columns = max(1, Int(size.width / pitch))
+        let recent = Array(levels.suffix(columns))
+        let offset = columns - recent.count
+        let rowPitch = size.height / 5
+        let radius = min(pitch, rowPitch) * 0.32
+        for i in 0..<columns {
+          let level = i >= offset ? CGFloat(recent[i - offset]) : 0
+          let lit = Int((level * 2.5).rounded())
+          for r in 0..<5 {
+            let distance = abs(r - 2)
+            let on = isMicOn && level > 0.04 && distance <= lit
+            let color = on ? S.chalk.opacity(0.95 - Double(distance) * 0.18) : S.ink(0.10)
+            let rect = CGRect(
+              x: (CGFloat(i) + 0.5) * pitch - radius, y: (CGFloat(r) + 0.5) * rowPitch - radius,
+              width: radius * 2, height: radius * 2
+            )
+            context.fill(Path(ellipseIn: rect), with: .color(color))
+          }
         }
       }
-      .frame(height: 26)
+      .frame(height: 22)
       .frame(maxWidth: .infinity)
       .accessibilityHidden(true)
       Text(decibelText)
         .font(S.mono(11))
         .foregroundStyle(S.ink(0.5))
-        .frame(width: 44, alignment: .trailing)
+        .frame(width: 48, alignment: .trailing)
     }
-    .padding(.horizontal, 10)
-    .frame(height: 40)
-    .background(S.ink(0.03))
-    .overlay(Rectangle().strokeBorder(S.ink(0.08), lineWidth: 1))
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(isMicOn ? "\(L10n.MenuPanel.mic) \(decibelText)" : L10n.MenuPanel.micOff)
   }
 
   private var decibelText: String {
-    guard isMicOn, let decibels else { return "—" }
+    guard isMicOn, let decibels else { return isMicOn ? "—" : L10n.MenuPanel.micOff }
     let rounded = Int(max(-99, decibels).rounded())
     return "\(rounded) dB".replacingOccurrences(of: "-", with: "\u{2212}")
   }
@@ -584,7 +577,8 @@ private struct MicRow: View {
 struct MatterMarkShape: Shape {
   func path(in rect: CGRect) -> Path {
     var flip = CGAffineTransform(translationX: 0, y: rect.minY + rect.maxY).scaledBy(x: 1, y: -1)
-    let markPath = MatterMark.path(in: rect, pixelHeight: rect.height * 2, jointScale: 1.7)
+    // The open small cut, tooth included, joint a touch wider so it reads.
+    let markPath = MatterMark.path(in: rect, pixelHeight: rect.height, jointScale: 1.2)
     guard let flipped = markPath.copy(using: &flip) else { return Path(markPath) }
     return Path(flipped)
   }

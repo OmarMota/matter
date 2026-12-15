@@ -5,7 +5,7 @@
 //  Delivers a finished dictation. It is pasted with a synthesized ⌘V when a
 //  text field has focus in the app you started dictating in. Then whatever
 //  you had copied before (a link, an image) goes back on the clipboard, so
-//  dictating never costs you your copy (the dictation stays in ⌥⌘V history).
+//  dictating never costs you your copy (the dictation stays in ⌥V history).
 //  Only when there is no field, or you moved to another app meanwhile, is
 //  nothing pasted: the text stays on the clipboard and the widget shows it,
 //  with Paste to drop it into whatever field you click next.

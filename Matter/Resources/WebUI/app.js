@@ -387,6 +387,21 @@ document.querySelectorAll("#sidebar [data-tool]").forEach(btn => {
   btn.addEventListener("click", () => openTool(btn.dataset.tool));
 });
 
+// Tools only some builds have, listed by the app; they go above Compress.
+api.get("/api/extra-tools").then(tools => {
+  const rail = document.getElementById("utilityRail");
+  for (const t of tools) {
+    const btn = document.createElement("button");
+    btn.className = "rail-item";
+    btn.title = t.title;
+    btn.innerHTML = `<span class="rail-icon">${icon(t.icon)}</span><span class="rail-label"></span>`;
+    btn.querySelector(".rail-label").textContent = t.label;
+    btn.dataset.tool = t.tool;
+    btn.addEventListener("click", () => openTool(t.tool));
+    rail.insertBefore(btn, rail.firstChild);
+  }
+}).catch(() => {});
+
 async function createCollection() {
   const name = await showPrompt("New Collection", "Name this collection", "New Collection");
   if (name === null) return null;
@@ -1643,9 +1658,26 @@ document.addEventListener("keydown", (e) => {
 
 const dropOverlay = document.getElementById("dropOverlay");
 let dragDepth = 0;
-window.addEventListener("dragenter", (e) => { e.preventDefault(); dragDepth++; dropOverlay.hidden = false; });
+const isFileDrag = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+const hideDropOverlay = () => { dragDepth = 0; dropOverlay.hidden = true; };
+// Only files dragged in from outside light the frame up.
+window.addEventListener("dragenter", (e) => {
+  if (!isFileDrag(e)) return;
+  e.preventDefault(); dragDepth++; dropOverlay.hidden = false;
+});
 window.addEventListener("dragover", (e) => e.preventDefault());
-window.addEventListener("dragleave", () => { dragDepth = Math.max(0, dragDepth - 1); if (dragDepth === 0) dropOverlay.hidden = true; });
+window.addEventListener("dragleave", (e) => {
+  // Out of the window (no element to go to): it is over, whatever the count says.
+  if (!e.relatedTarget) return hideDropOverlay();
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) dropOverlay.hidden = true;
+});
+// A drag that ended outside the window or was cancelled never sends its last
+// dragleave; the pointer moving again (no drag runs then) clears the frame.
+window.addEventListener("dragend", hideDropOverlay);
+window.addEventListener("mousemove", () => { if (!dropOverlay.hidden) hideDropOverlay(); });
+window.addEventListener("mousedown", () => { if (!dropOverlay.hidden) hideDropOverlay(); });
+window.addEventListener("blur", hideDropOverlay);
 window.addEventListener("drop", async (e) => {
   e.preventDefault();
   dragDepth = 0; dropOverlay.hidden = true;

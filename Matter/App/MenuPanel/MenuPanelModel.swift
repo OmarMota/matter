@@ -39,6 +39,9 @@ enum MenuPanelAction: Hashable {
   case history
   case clipboard
   case compress
+  #if MATTER_PERSONAL || DEBUG
+  case downloadVideo
+  #endif
   case grantPermission
   case whatsNew
   case settings
@@ -132,6 +135,15 @@ final class MenuPanelModel: ObservableObject {
   @Published var anchor: UnitPoint = .topTrailing
 
   static let micHistoryLength = 120
+
+  /// The record disc: one dot matrix from Record Screen to the recording
+  /// block and back, so it morphs instead of being swapped. It beats with
+  /// the microphone.
+  let recordEngine = DotMatrixEngine()
+
+  init() {
+    recordEngine.level = { [weak self] in Double(self?.micHistory.last ?? 0) }
+  }
 
   /// The hovered item's one-line explanation.
   var highlightedDetail: String? {

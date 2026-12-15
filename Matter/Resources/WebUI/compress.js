@@ -1,6 +1,8 @@
 // Matter — Compress page. A PDF (polls /api/pdf/state and renders the
 // advisor's cards, see PDFCompressionAdvisor.swift) or images (polls
 // /api/img/state: three web levels, JPEG or AVIF), whichever was loaded last.
+// A Word document arrives as a PDF job with a `source`: converting, then the
+// converted PDF takes the Original card's place and can be saved as it is.
 
 const ui = {
   mode: "none",
@@ -71,7 +73,7 @@ async function refresh() {
 }
 
 function schedule() {
-  const busy = !ui.state || ui.state.running || ui.mode === "none";
+  const busy = !ui.state || ui.state.running || ui.state.source?.state === "converting" || ui.mode === "none";
   setTimeout(async () => { await refresh(); schedule(); }, busy ? 500 : 1500);
 }
 
@@ -86,6 +88,7 @@ function render() {
   if (images) { renderImages(ui.state); return; }
 
   const s = ui.state;
+  if (s.source && !s.file) { renderConversion(s.source); return; }
   const hasFile = !!s.file;
   $("emptyState").hidden = hasFile;
   $("results").hidden = !hasFile;
@@ -96,8 +99,10 @@ function render() {
   if (!hasFile) return;
 
   ui.page = Math.min(Math.max(1, ui.page), s.file.pages);
-  $("fileChip").innerHTML = `<span class="cz-file-name">${escapeHTML(s.file.name)}</span>
-    <span class="cz-meta">${formatBytes(s.file.size)} · ${s.file.pages} ${s.file.pages === 1 ? "PAGE" : "PAGES"}</span>`;
+  const pages = `${s.file.pages} ${s.file.pages === 1 ? "PAGE" : "PAGES"}`;
+  $("fileChip").innerHTML = s.source
+    ? `<span class="cz-file-name">${escapeHTML(s.source.name)}</span><span class="cz-meta">WORD → PDF · ${pages}</span>`
+    : `<span class="cz-file-name">${escapeHTML(s.file.name)}</span><span class="cz-meta">${formatBytes(s.file.size)} · ${pages}</span>`;
   $("pageLabel").textContent = `${ui.page} / ${s.file.pages}`;
 
   renderNotice(s);
@@ -105,8 +110,40 @@ function render() {
   renderAllLevels(s);
 }
 
+// A Word document still converting, or one that couldn't be read.
+function renderConversion(source) {
+  $("emptyState").hidden = true;
+  $("results").hidden = false;
+  $("fileChip").hidden = false;
+  $("pager").hidden = true;
+  $("allLevels").hidden = true;
+  $("fileChip").innerHTML = `<span class="cz-file-name">${escapeHTML(source.name)}</span>
+    <span class="cz-meta">${formatBytes(source.size)} · WORD</span>`;
+
+  const notice = $("notice");
+  notice.className = "cz-notice";
+  if (source.state === "failed") {
+    notice.classList.add("cz-notice--error");
+    notice.innerHTML = `${icon("info")}<span><strong>Matter can't open this Word document.</strong>
+      It may be password-protected or damaged. Open it in Word or Pages, save a copy without a password, then drop the copy here.
+      <button class="cz-notice-action" id="chooseAgain">Choose Another File…</button></span>`;
+    notice.title = source.error || "";
+    notice.hidden = false;
+    $("chooseAgain").addEventListener("click", choose);
+    $("cards").innerHTML = "";
+    return;
+  }
+  notice.hidden = true;
+  $("cards").innerHTML = `
+    <div class="cz-card cz-card--original"><div class="cz-preview loading"></div>
+      <div class="cz-body"><span class="cz-meta">CONVERTING TO PDF…</span>
+      <div class="cz-spec">Reading text, header, footer and lists.</div></div></div>`;
+}
+
 function renderNotice(s) {
   const notice = $("notice");
+  notice.className = "cz-notice";
+  notice.title = "";
   let html = "";
   if (s.missingTools.length) {
     html = `Missing <strong>${s.missingTools.join(" and ")}</strong>. Install with <span class="cz-meta">brew install ghostscript qpdf</span>, then reopen the PDF.`;
@@ -115,6 +152,12 @@ function renderNotice(s) {
   } else if (s.targetUnreachable) {
     const smallest = Math.min(...s.presets.filter(p => p.size).map(p => p.size));
     html = `<strong>No level reaches ${escapeHTML(ui.target)} MB.</strong> The smallest is ${formatBytes(smallest)}${ui.gray ? "" : " — try allowing black &amp; white"}.`;
+  }
+  const fonts = s.source?.substitutions || [];
+  if (fonts.length) {
+    const swaps = fonts.map(f => `${escapeHTML(f.from)} isn't installed here, so the text is set in ${escapeHTML(f.to)}`).join("; ");
+    const note = `${swaps}: lines and page breaks can fall differently than in Word.`;
+    html = html ? `${html} ${note}` : `<strong>Converted on this Mac.</strong> ${note}`;
   }
   notice.innerHTML = html;
   notice.hidden = !html;
@@ -131,11 +174,13 @@ function renderCards(s) {
     return;
   }
 
+  // From Word with nothing worth compressing: the converted PDF is the pick.
   const pick = s.cards.find(c => c.fitsTarget)?.presetID
     ?? s.cards.find(c => c.intent === "screen")?.presetID
-    ?? s.cards[0]?.presetID;
+    ?? s.cards[0]?.presetID
+    ?? (s.source ? "original" : undefined);
 
-  host.innerHTML = originalCard(s) + s.cards.map(card => `
+  host.innerHTML = originalCard(s, pick === "original") + s.cards.map(card => `
     <div class="cz-card ${card.presetID === pick ? "cz-card--pick" : ""}">
       ${preview(card.presetID)}
       <div class="cz-body">
@@ -157,7 +202,19 @@ function renderCards(s) {
   wireLoupes();
 }
 
-function originalCard(s) {
+function originalCard(s, pick = false) {
+  if (s.source) {
+    return `
+    <div class="cz-card cz-card--original ${pick ? "cz-card--pick" : ""}">
+      ${preview("original")}
+      <div class="cz-body">
+        <div class="cz-intent"><span class="cz-meta">PDF FROM WORD</span>${pick ? `<span class="cz-badge">RECOMMENDED</span>` : ""}</div>
+        <div class="cz-size-row"><span class="cz-size">${formatBytes(s.file.size)}</span><span class="cz-saving">${s.file.pages} ${s.file.pages === 1 ? "page" : "pages"}</span></div>
+        <div class="cz-spec">As converted, nothing compressed.</div>
+        <button class="cz-save" data-save="original">${icon("download")} Save PDF…</button>
+      </div>
+    </div>`;
+  }
   return `
     <div class="cz-card cz-card--original">
       ${preview("original")}
@@ -339,11 +396,11 @@ window.addEventListener("drop", async (e) => {
   e.preventDefault();
   dragDepth = 0; $("dropOverlay").hidden = true;
   const files = [...(e.dataTransfer?.files || [])];
-  const pdf = files.find(f => f.name.toLowerCase().endsWith(".pdf"));
+  const pdf = files.find(f => /\.(pdf|docx?)$/i.test(f.name));
   const images = files.filter(f => f.type.startsWith("image/") || /\.(heic|heif|avif|webp)$/i.test(f.name));
   const upload = (file, first) => fetch(`/api/compress/upload?name=${encodeURIComponent(file.name)}&first=${first ? 1 : 0}`, { method: "POST", body: file })
     .then(r => r.json()).catch(() => ({}));
-  if (!pdf && !images.length) { showToast("Drop a PDF or images"); return; }
+  if (!pdf && !images.length) { showToast("Drop a PDF, a Word document or images"); return; }
   let error = null;
   if (pdf) {
     error = (await upload(pdf, true)).error;

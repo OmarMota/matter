@@ -87,7 +87,22 @@ nonisolated enum RecordingMicrophoneDeviceProvider {
       return device
     }
 
-    return AVCaptureDevice.default(for: .audio) ?? captureDevices().first
+    return systemDefaultDevice() ?? captureDevices().first
+  }
+
+  /// The default choice is the Mac's own microphone, not macOS's default
+  /// input: opening AirPods' mic puts them in call mode (mono, 24 kHz) and
+  /// the music in them turns muffled and distorted. Another mic (a USB one,
+  /// the headset) is used when picked by name in the list. Macs without a
+  /// built-in mic fall back to the system default.
+  static func systemDefaultDevice() -> AVCaptureDevice? {
+    builtInDevice() ?? AVCaptureDevice.default(for: .audio)
+  }
+
+  static func builtInDevice() -> AVCaptureDevice? {
+    captureDevices().first {
+      $0.transportType == Int32(bitPattern: kAudioDeviceTransportTypeBuiltIn) && $0.isConnected
+    }
   }
 
   static func captureDevices() -> [AVCaptureDevice] {

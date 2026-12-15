@@ -89,7 +89,7 @@ final class WallAPI {
       guard !request.body.isEmpty else { return .badRequest("Empty upload") }
       let name = request.query["name"] ?? "file"
       let error: String?
-      if name.lowercased().hasSuffix(".pdf") {
+      if name.lowercased().hasSuffix(".pdf") || WordDocumentConverter.canConvert(URL(fileURLWithPath: name)) {
         error = PDFCompressionJob.shared.loadUpload(name: name, data: request.body)
       } else {
         error = ImageCompressionJob.shared.addUpload(name: name, data: request.body, startNew: request.query["first"] == "1")
@@ -215,6 +215,8 @@ final class WallAPI {
     case ("GET", "/api/tools/state"):
       let host = WallToolHost.shared
       return .json(["detached": host.detached, "busy": host.busy])
+    case ("GET", "/api/extra-tools"):
+      return .json(Self.extraTools)
     case ("GET", "/api/about"):
       return .json(await AboutDTO.measure())
     case ("POST", "/api/about/reveal"):
@@ -511,6 +513,23 @@ final class WallAPI {
     }
   }
 
+  /// Rail entries only some builds have: the personal tools (MATTER_PERSONAL),
+  /// added by the page above Compress. Empty in the tester build.
+  struct ExtraToolDTO: Encodable {
+    let tool: String
+    let label: String
+    let title: String
+    let icon: String
+  }
+
+  #if MATTER_PERSONAL || DEBUG
+  static let extraTools = [
+    ExtraToolDTO(tool: "download-video", label: "Download Video", title: "Save a video from an Instagram, Pinterest or LinkedIn link", icon: "download"),
+  ]
+  #else
+  static let extraTools: [ExtraToolDTO] = []
+  #endif
+
   /// The Wall's Tools rail — the same entry points as the status bar menu.
   private func openTool(_ tool: String) -> HTTPResponse {
     switch tool {
@@ -525,6 +544,9 @@ final class WallAPI {
     case "video-library": VideoProducerLauncher.open(path: "/motions")
     case "compress-pdf": PDFCompressorWindowController.shared.show()
     case "history": HistoryFloatingManager.shared.toggle()
+    #if MATTER_PERSONAL || DEBUG
+    case "download-video": VideoDownloaderWindowController.shared.show()
+    #endif
     default: return .notFound()
     }
     return .json(OKDTO())
@@ -545,9 +567,9 @@ final class WallAPI {
   private func chooseToCompress() -> HTTPResponse {
     NSApp.activate(ignoringOtherApps: true)
     let panel = NSOpenPanel()
-    panel.allowedContentTypes = [.pdf] + CompressionSession.imageTypes
+    panel.allowedContentTypes = [.pdf] + WordDocumentConverter.types + CompressionSession.imageTypes
     panel.allowsMultipleSelection = true
-    panel.message = "Choose a PDF, or one or more images."
+    panel.message = "Choose a PDF, a Word document, or one or more images."
     guard panel.runModal() == .OK, !panel.urls.isEmpty else { return .json(OKDTO()) }
     let error = PDFCompressorWindowController.load(panel.urls)
     if let error { return .json(ErrorDTO(error: error), status: 422) }

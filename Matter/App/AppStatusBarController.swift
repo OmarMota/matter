@@ -68,6 +68,7 @@ final class AppStatusBarController: ObservableObject {
     syncStatusItemVisibility()
     buildMenu()
     observeRecordingState()
+    MatterWidgetController.shared.start { [weak self] in self?.recordScreenAction() }
 
     // Pre-allocate area selection windows for instant activation (<150ms)
     AreaSelectionController.shared.prepareWindowPool()
@@ -185,6 +186,12 @@ final class AppStatusBarController: ObservableObject {
       // (macOS ⌘⇧5 parity). Right-click still opens the full menu.
       if isMenuBarActingAsStopControl {
         DiagnosticLogger.shared.log(.debug, .ui, "Status bar direct stop (hover bar hidden)")
+        stopRecording()
+        return
+      }
+      // While the screen records, the item is a stop button.
+      if isScreenRecording {
+        DiagnosticLogger.shared.log(.debug, .ui, "Status bar stop button clicked")
         stopRecording()
         return
       }
@@ -323,9 +330,19 @@ final class AppStatusBarController: ObservableObject {
     // control when the hover bar is hidden: a click stops, as with ⌘⇧5).
     // Audio recordings show the same badge, except meeting notes.
     animateRecordingMorph(to: isShowingRecording ? 1 : 0)
-    button.image = recordingMorph > 0
-      ? menuBarIconRenderer.recordingBadge(progress: recordingMorph, paused: recorder.state == .paused)
-      : idleStatusImage
+    if recordingMorph > 0 {
+      // A screen recording turns it into a stop button instead (left click
+      // stops, right click opens the menu): narrow, so it isn't pushed behind
+      // the notch next to macOS's own recording indicator.
+      button.image = isScreenRecording
+        ? menuBarIconRenderer.stopButton(progress: recordingMorph)
+        : menuBarIconRenderer.recordingBadge(progress: recordingMorph, paused: recorder.state == .paused)
+    } else {
+      button.image = idleStatusImage
+    }
+    // The item (stop button included) never shows up in a screen recording,
+    // even when Matter's own windows are let into it.
+    button.window?.sharingType = isScreenRecording ? .none : .readOnly
     button.contentTintColor = nil
     let shown = displayedRecording
     button.attributedTitle = statusItemAttributedTitle(for: shown.state, duration: shown.duration)
@@ -354,7 +371,9 @@ final class AppStatusBarController: ObservableObject {
     let title = Self.menuBarTitleString(
       for: state,
       duration: duration,
-      showTime: showsRecordingTimeOnMenuBar
+      // Not next to the screen recording's stop button: the widget has the
+      // time, and the menu bar has no room for it beside the notch.
+      showTime: showsRecordingTimeOnMenuBar && !isScreenRecording
     )
 
     guard !title.isEmpty else {
@@ -378,7 +397,7 @@ final class AppStatusBarController: ObservableObject {
 
   private func statusItemTooltip(for state: RecordingState, duration: String) -> String {
     // When the menu bar is the stop control, tell the user a click stops the recording.
-    if isMenuBarActingAsStopControl {
+    if isScreenRecording {
       return L10n.RecordingToolbar.clickToStop(recorder.formattedDuration)
     }
     switch state {
@@ -505,6 +524,19 @@ final class AppStatusBarController: ObservableObject {
       groupItems.forEach { menu?.addItem($0) }
       menu?.addItem(NSMenuItem.separator())
     }
+
+    #if MATTER_PERSONAL || DEBUG
+    // Personal tool, never in the tester build (VideoDownloader.swift).
+    let downloadItem = NSMenuItem(
+      title: "Download Video…",
+      action: #selector(downloadVideoAction),
+      keyEquivalent: ""
+    )
+    downloadItem.target = self
+    downloadItem.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)
+    menu?.addItem(downloadItem)
+    menu?.addItem(NSMenuItem.separator())
+    #endif
 
     // Permission (if not granted)
     if !viewModel.hasPermission {
@@ -946,6 +978,10 @@ final class AppStatusBarController: ObservableObject {
       (.captureArea, MenuPanelItem(
         action: .captureArea, icon: .area, title: L10n.MenuPanel.captureArea, detail: L10n.MenuPanelHelp.captureArea,
         keys: keys(.area), isEnabled: canCapture)),
+    ])
+    // Capture Area stays on top; the rest of the captures, these three first,
+    // open under More captures, so the panel stays short.
+    content.moreCaptures = visible([
       (.captureAreaAnnotate, MenuPanelItem(
         action: .captureAreaAnnotate, icon: .markup, title: L10n.MenuPanel.captureMarkup, detail: L10n.MenuPanelHelp.captureMarkup,
         keys: keys(.areaAnnotate), isEnabled: canCapture)),
@@ -955,8 +991,6 @@ final class AppStatusBarController: ObservableObject {
       (.captureOCR, MenuPanelItem(
         action: .captureOCR, icon: .text, title: L10n.MenuPanel.textFromScreen, detail: L10n.MenuPanelHelp.textFromScreen,
         keys: keys(.ocr), isEnabled: canCapture)),
-    ])
-    content.moreCaptures = visible([
       (.captureActiveWindow, MenuPanelItem(
         action: .captureActiveWindow, icon: .full, title: L10n.MenuPanel.activeWindow, detail: L10n.MenuPanelHelp.activeWindow,
         keys: keys(.activeWindow), isEnabled: canCapture)),
@@ -1012,9 +1046,11 @@ final class AppStatusBarController: ObservableObject {
       (.openHistory, MenuPanelItem(action: .history, icon: .history, title: L10n.MenuPanel.history, detail: L10n.MenuPanelHelp.history, keys: keys(.history))),
     ]) + [
       MenuPanelItem(action: .clipboard, icon: .clip, title: L10n.MenuPanel.clipboard, detail: L10n.MenuPanelHelp.clipboard, keys: keys(.clipboardHistory)),
-    ] + visible([
-      (.compressPDF, MenuPanelItem(action: .compress, icon: .compress, title: L10n.MenuPanel.compress, detail: L10n.MenuPanelHelp.compress)),
-    ])
+    ]
+    #if MATTER_PERSONAL || DEBUG
+    content.library.append(MenuPanelItem(
+      action: .downloadVideo, icon: .download, title: "Downloader", detail: "Save a video from an Instagram, Pinterest or LinkedIn link."))
+    #endif
 
     if !viewModel.hasPermission {
       content.extras.append(MenuPanelItem(action: .grantPermission, icon: .settings, title: L10n.Menu.grantPermission))
@@ -1099,6 +1135,9 @@ final class AppStatusBarController: ObservableObject {
       logMenuAction("openClipboardHistory")
       ClipboardHistoryPicker.shared.toggle()
     case .compress: compressPDFAction()
+    #if MATTER_PERSONAL || DEBUG
+    case .downloadVideo: downloadVideoAction()
+    #endif
     case .grantPermission: grantPermissionAction()
     case .whatsNew: showPendingFeatureIntroAction()
     case .settings: openPreferencesAction()
@@ -1260,6 +1299,13 @@ final class AppStatusBarController: ObservableObject {
     logMenuAction("compressPDF")
     PDFCompressorWindowController.shared.show()
   }
+
+  #if MATTER_PERSONAL || DEBUG
+  @objc private func downloadVideoAction() {
+    logMenuAction("downloadVideo")
+    VideoDownloaderWindowController.shared.show()
+  }
+  #endif
 
   @objc private func openBaseAction() {
     logMenuAction("openBase")

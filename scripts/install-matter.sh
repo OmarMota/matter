@@ -5,6 +5,9 @@
 #
 # Swift's optimizer currently hangs on this target (SILPerformanceInliner),
 # so the Swift code is built at -Onone; MLX/C++ dependencies stay optimized.
+#
+# MATTER_PERSONAL compiles the tools meant for this Mac only (Download Video);
+# package-friends.sh builds without it.
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DD=$(mktemp -d)/dd
@@ -18,7 +21,8 @@ xcodebuild -project "$ROOT/Matter.xcodeproj" -scheme Matter -configuration Relea
   -destination 'platform=macOS,arch=arm64' -derivedDataPath "$DD" \
   SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=incremental \
   CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_IDENTITY="$IDENTITY" \
-  PROVISIONING_PROFILE_SPECIFIER= build -quiet
+  PROVISIONING_PROFILE_SPECIFIER= SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) MATTER_PERSONAL' \
+  build -quiet
 
 APP="$DD/Build/Products/Release/Matter.app"
 codesign --verify --deep --strict "$APP"

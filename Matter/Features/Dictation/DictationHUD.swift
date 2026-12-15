@@ -12,7 +12,9 @@
 //    small status block with a label, so the state can be read, then it
 //    goes back to the handle.
 //  Drag it to any edge and along it; it follows the pointer to the screen
-//  you are working on, at the same edge and spot. It never takes focus — the
+//  you are working on, at the same edge and spot. While the Matter widget is
+//  on (the default) this panel stays closed and the Matter widget shows the
+//  model's states instead. It never takes focus — the
 //  text field you were in stays the paste target — and it is excluded from
 //  screen sharing and recordings.
 //
@@ -91,6 +93,8 @@ final class DictationHUDModel: ObservableObject {
   @Published var edge: DictationDock.Edge = .left
   /// Paste on the no-field card found no field: the card says so.
   @Published var pasteRefused = false
+  /// Dictation is on, with its model ready: the widget offers Dictate.
+  @Published var available = true
   var onStop: () -> Void = {}
   var onAcceptMeeting: () -> Void = {}
   var onDismissMeeting: () -> Void = {}
@@ -143,7 +147,10 @@ final class DictationHUDController {
 
   /// The resting handle stays on screen between dictations.
   var showsWhenIdle = true {
-    didSet { if model.phase == .idle { showsWhenIdle ? showIdle() : conceal() } }
+    didSet {
+      model.available = showsWhenIdle
+      if model.phase == .idle { showsWhenIdle ? showIdle() : conceal() }
+    }
   }
 
   /// What the widget returns to after a dictation: idle, or a meeting being
@@ -236,6 +243,9 @@ final class DictationHUDController {
   // MARK: - Panel
 
   private func present() {
+    // The Matter widget draws the dictation states itself: this panel stays
+    // closed, the model still drives what the widget shows.
+    guard !MatterWidgetController.isEnabled else { return }
     let panel = ensurePanel()
     layout(panel)
     panel.orderFrontRegardless()
@@ -756,17 +766,31 @@ private extension View {
   }
 }
 
-/// A key, as printed on the keyboard.
-private struct Keycap: View {
+/// A key, as shadcn's Kbd draws it: a small muted chip, 20 high and at
+/// least 20 wide, rounded, 12-point medium text, no border. The muted fill
+/// is a touch lighter than shadcn's dark one so it reads on the widget.
+struct Keycap: View {
   let key: String
   init(_ key: String) { self.key = key }
   var body: some View {
     Text(key)
-      .font(Voice.mono(10.5))
-      .foregroundStyle(Voice.ink(0.8))
-      .padding(.horizontal, 5)
-      .frame(minWidth: 18, minHeight: 18)
-      .overlay(Rectangle().strokeBorder(Voice.ink(0.25), lineWidth: 1))
+      .font(.system(size: 12, weight: .medium))
+      .foregroundStyle(Color.white.opacity(0.62))
+      .lineLimit(1)
+      .padding(.horizontal, 4)
+      .frame(minWidth: 20, minHeight: 20, maxHeight: 20)
+      .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.white.opacity(0.12)))
+      .fixedSize()
+      .accessibilityLabel(key)
+  }
+}
+
+/// shadcn's KbdGroup: keys side by side, 4 points apart.
+struct KeycapGroup: View {
+  let keys: [String]
+  init(_ keys: String...) { self.keys = keys }
+  var body: some View {
+    HStack(spacing: 4) { ForEach(keys, id: \.self) { Keycap($0) } }
   }
 }
 
@@ -845,7 +869,7 @@ private struct Working: View {
 }
 
 /// m:ss under an hour; past it hours and minutes, no seconds ("1h 42m").
-private struct ElapsedTime: View {
+struct ElapsedTime: View {
   let since: Date
   var ink = 0.5
   var body: some View {
@@ -869,7 +893,7 @@ private struct ElapsedTime: View {
 /// The text of a dictation that had nowhere to go: read it, copy it, or
 /// click into a field and Paste — the card never takes the focus, so the
 /// field you clicked keeps it.
-private struct TranscriptCard: View {
+struct TranscriptCard: View {
   let text: String
   /// Paste found no field: the hint is spelled out.
   let refused: Bool

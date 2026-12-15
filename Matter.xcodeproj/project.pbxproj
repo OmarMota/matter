@@ -552,7 +552,7 @@
 				CODE_SIGN_ENTITLEMENTS = Matter/Matter.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 199;
+				CURRENT_PROJECT_VERSION = 200;
 				DEVELOPMENT_TEAM = XMHV5GH2Z7;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -570,7 +570,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = "2.1.0-beta.3";
+				MARKETING_VERSION = "2.1.0-beta.4";
 				MATTER_BUNDLE_NAME = "Matter Debug";
 				PRODUCT_BUNDLE_IDENTIFIER = com.omarmootamri.matter.debug;
 				PRODUCT_MODULE_NAME = Matter;
@@ -594,7 +594,7 @@
 				CODE_SIGN_ENTITLEMENTS = Matter/Matter.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 199;
+				CURRENT_PROJECT_VERSION = 200;
 				DEVELOPMENT_TEAM = XMHV5GH2Z7;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -611,7 +611,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = "2.1.0-beta.3";
+				MARKETING_VERSION = "2.1.0-beta.4";
 				MATTER_BUNDLE_NAME = Matter;
 				PRODUCT_BUNDLE_IDENTIFIER = com.omarmootamri.matter;
 				PRODUCT_NAME = "$(TARGET_NAME)";

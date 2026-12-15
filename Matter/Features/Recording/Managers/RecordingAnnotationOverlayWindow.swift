@@ -11,7 +11,8 @@ import AppKit
 import Combine
 
 @MainActor
-final class RecordingAnnotationOverlayWindow: NSWindow {
+/// Non-activating, like the recording bar: drawing must not bring Matter forward.
+final class RecordingAnnotationOverlayWindow: NSPanel {
 
   let annotationState: RecordingAnnotationState
   private let canvasView: RecordingAnnotationCanvasView
@@ -33,7 +34,7 @@ final class RecordingAnnotationOverlayWindow: NSWindow {
 
     super.init(
       contentRect: recordingRect,
-      styleMask: [.borderless],
+      styleMask: [.borderless, .nonactivatingPanel],
       backing: .buffered,
       defer: false
     )
@@ -67,6 +68,7 @@ final class RecordingAnnotationOverlayWindow: NSWindow {
   // MARK: - Configuration
 
   private func configureWindow() {
+    hidesOnDeactivate = false
     isOpaque = false
     backgroundColor = .clear
     hasShadow = false

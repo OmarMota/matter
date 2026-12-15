@@ -14,6 +14,9 @@ import SwiftUI
 enum DotIconName: String, CaseIterable {
   case area, markup, full, text, more, rec, app, browser, camera, sound, film, producer, motion
   case history, clip, compress, voice, settings, quit, keys
+  #if MATTER_PERSONAL || DEBUG
+  case download
+  #endif
 
   /// Nine rows of nine cells; "#" is a dot.
   var rows: [String] {
@@ -38,6 +41,9 @@ enum DotIconName: String, CaseIterable {
     case .settings: return ["...#.#...", ".#.###.#.", "..#...#..", "###...###", "..#...#..", "###...###", "..#...#..", ".#.###.#.", "...#.#..."]
     case .quit: return ["....#....", "..#.#.#..", ".#..#..#.", "#...#...#", "#.......#", "#.......#", ".#.....#.", "..#####..", "........."]
     case .keys: return [".........", "#########", "#.#.#.#.#", "#########", "#.#.#.#.#", "#########", "#..###..#", "#########", "........."]
+    #if MATTER_PERSONAL || DEBUG
+    case .download: return ["....#....", "....#....", "....#....", "..#.#.#..", "...###...", "....#....", ".........", "#.......#", "#########"]
+    #endif
     }
   }
 

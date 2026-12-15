@@ -991,7 +991,7 @@ nonisolated enum L10n {
     )
     static let videoEditor = string(
       "menu.panel.video-editor",
-      defaultValue: "Video",
+      defaultValue: "Editor",
       comment: "Menu bar panel: tile that opens the video editor"
     )
     static let videoProducer = string(
@@ -5000,8 +5000,8 @@ nonisolated enum L10n {
     )
     static let systemDefault = string(
       "microphone.system-default",
-      defaultValue: "System Default Microphone",
-      comment: "Microphone picker option for the current macOS default input device"
+      defaultValue: "Mac Microphone",
+      comment: "Microphone picker option for the default input: the Mac's built-in microphone"
     )
     static let unavailable = string(
       "microphone.unavailable",

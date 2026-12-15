@@ -114,10 +114,10 @@ struct ShortcutConfig: Equatable, Codable {
     modifiers: UInt32(cmdKey | shiftKey)
   )
 
-  /// Option + Cmd + V
+  /// Option + V (not ⌥⌘V: Figma uses that to paste properties)
   static let defaultClipboardHistory = ShortcutConfig(
     keyCode: UInt32(kVK_ANSI_V),
-    modifiers: UInt32(optionKey | cmdKey)
+    modifiers: UInt32(optionKey)
   )
 
   var displayString: String {

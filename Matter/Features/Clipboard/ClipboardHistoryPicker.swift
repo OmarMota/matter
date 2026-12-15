@@ -2,7 +2,7 @@
 //  ClipboardHistoryPicker.swift
 //  Matter
 //
-//  ⌥⌘V: the clipboard history next to the pointer. Arrows and Return (or
+//  ⌥V: the clipboard history next to the pointer. Arrows and Return (or
 //  1–9) paste the chosen item into the app you were in; Esc closes. Every
 //  row says what it is (text, link, image, files) and where it came from,
 //  so you know what you are about to paste.
@@ -73,7 +73,8 @@ final class ClipboardHistoryPicker {
     }
     panel.setFrame(NSRect(origin: origin, size: size), display: true)
     self.panel = panel
-    NSApp.activate(ignoringOtherApps: true)
+    // Only the panel takes the keys: Matter stays in the background, so its
+    // windows don't come forward and the app you were in keeps the focus.
     panel.makeKeyAndOrderFront(nil)
   }
 
@@ -88,7 +89,6 @@ final class ClipboardHistoryPicker {
     switch Int(event.keyCode) {
     case kVK_Escape:
       close()
-      previousApp?.activate()
     case kVK_DownArrow:
       model.selection = min(model.selection + 1, max(0, count - 1))
     case kVK_UpArrow:
@@ -105,7 +105,7 @@ final class ClipboardHistoryPicker {
     return true
   }
 
-  /// Back to the app you were in, then paste the chosen item there.
+  /// Paste the chosen item into the app you were in (still frontmost).
   private func paste(_ index: Int) {
     let entries = ClipboardHistory.shared.entries
     guard entries.indices.contains(index) else { return }

@@ -128,6 +128,12 @@ enum RecordingToolbarPreferences {
     defaults.object(forKey: PreferencesKeys.recordingHoverBarVisible) as? Bool ?? true
   }
 
+  /// Whether the floating bar actually appears: not while the Recorder widget
+  /// is on, since the widget carries the same controls.
+  static func floatingBarVisible(defaults: UserDefaults = .standard) -> Bool {
+    hoverBarVisible(defaults: defaults) && !MatterWidgetController.isEnabled
+  }
+
   /// Whether the elapsed recording time is shown next to the menu bar icon. Defaults to `true`.
   static func showTimeOnMenuBar(defaults: UserDefaults = .standard) -> Bool {
     defaults.object(forKey: PreferencesKeys.recordingShowTimeOnMenuBar) as? Bool ?? true
@@ -210,7 +216,10 @@ final class RecordingToolbarState: ObservableObject {
 // MARK: - Toolbar Window
 
 @MainActor
-final class RecordingToolbarWindow: NSWindow {
+/// A non-activating panel: clicking Record, Stop or an option must not bring
+/// Matter forward, or its other windows (the Wall, the studios) would jump
+/// in front of what is being recorded.
+final class RecordingToolbarWindow: NSPanel {
   private var anchorRect: CGRect
   private var mode: RecordingToolbarMode = .preRecord
   private var hostingView: NSHostingView<AnyView>?
@@ -312,7 +321,7 @@ final class RecordingToolbarWindow: NSWindow {
 
     super.init(
       contentRect: .zero,
-      styleMask: [.borderless],
+      styleMask: [.borderless, .nonactivatingPanel],
       backing: .buffered,
       defer: false
     )
@@ -326,6 +335,7 @@ final class RecordingToolbarWindow: NSWindow {
   }
 
   private func configureWindow() {
+    hidesOnDeactivate = false
     isOpaque = false
     backgroundColor = .clear
     sharingType = .none
@@ -396,7 +406,7 @@ final class RecordingToolbarWindow: NSWindow {
 
   @objc private func hoverBarVisibilityPreferenceChanged() {
     guard mode == .recording else { return }
-    applyRecordingBarVisibility(RecordingToolbarPreferences.hoverBarVisible())
+    applyRecordingBarVisibility(RecordingToolbarPreferences.floatingBarVisible())
   }
 
   /// Show or hide the recording bar without rebuilding content. Idempotent so repeated

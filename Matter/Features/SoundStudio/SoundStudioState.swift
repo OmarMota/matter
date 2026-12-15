@@ -98,6 +98,7 @@ final class SoundStudioState: ObservableObject {
     recorded = []
     let engine = AVAudioEngine()
     let input = engine.inputNode
+    Self.useMacMicrophone(input)
     let format = input.outputFormat(forBus: 0)
     guard format.sampleRate > 0,
           let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: SoundDSP.rate, channels: 1, interleaved: false),
@@ -136,6 +137,32 @@ final class SoundStudioState: ObservableObject {
     stopTimer = Timer.scheduledTimer(withTimeInterval: Self.maxSeconds, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated { self?.stopRecording() }
     }
+  }
+
+  /// Records from the Mac's own microphone, like the rest of Matter: the
+  /// AirPods mic would put them in call mode and distort the music in them.
+  private static func useMacMicrophone(_ input: AVAudioInputNode) {
+    guard let uid = RecordingMicrophoneDeviceProvider.builtInDevice()?.uniqueID,
+          let unit = input.audioUnit else { return }
+    var cfUID = uid as CFString
+    var device = AudioDeviceID(0)
+    var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+    var address = AudioObjectPropertyAddress(
+      mSelector: kAudioHardwarePropertyTranslateUIDToDevice,
+      mScope: kAudioObjectPropertyScopeGlobal,
+      mElement: kAudioObjectPropertyElementMain
+    )
+    let status = withUnsafeMutablePointer(to: &cfUID) { uidPointer in
+      AudioObjectGetPropertyData(
+        AudioObjectID(kAudioObjectSystemObject), &address,
+        UInt32(MemoryLayout<CFString>.size), uidPointer, &size, &device
+      )
+    }
+    guard status == noErr, device != kAudioObjectUnknown else { return }
+    AudioUnitSetProperty(
+      unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
+      &device, UInt32(MemoryLayout<AudioDeviceID>.size)
+    )
   }
 
   func stopRecording() {
