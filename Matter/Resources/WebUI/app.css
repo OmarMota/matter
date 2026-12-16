@@ -22,6 +22,8 @@
   --accent: #ff5a1f;          /* Matter's orange: selection, focus rings, check marks */
   --accent-bg: rgba(255, 90, 31, 0.14);
   --accent-border: rgba(255, 90, 31, 0.5);
+  --focus: rgba(255, 255, 255, 0.7);      /* focus rings and focused inputs: ink, never the accent */
+  --focus-bg: rgba(255, 255, 255, 0.14);
   --favorite: #ffffff;
   --danger: #ff6b6b;
   --ok: #33d778;              /* working, ready */
@@ -39,6 +41,8 @@
 
 [data-theme="light"] {
   /* Clearo, Umbra's light twin. */
+  --focus: rgba(0, 0, 0, 0.7);
+  --focus-bg: rgba(0, 0, 0, 0.1);
   --canvas: #ffffff;
   --bg: #fafafa;
   --bg-elevated: #ffffff;
@@ -248,7 +252,7 @@ input, select { cursor: text; }
   width: 200px; background: var(--bg-elevated); border: 1px solid var(--border);
   border-radius: var(--radius-full); padding: 6px 12px; color: var(--text);
 }
-.search-input:focus { border-color: var(--accent-border); outline: none; }
+.search-input:focus { border-color: var(--focus); outline: none; }
 .search-input::placeholder { color: var(--text-tertiary); }
 
 .ai-pill {
@@ -434,7 +438,7 @@ input, select { cursor: text; }
   width: 100%; background: rgba(255,255,255,0.06); border: 1px solid transparent; border-radius: var(--radius);
   padding: 8px; color: rgba(255,255,255,0.92); font-size: 13px; font-family: inherit;
 }
-.field-input:focus, .field-textarea:focus { outline: none; border-color: var(--accent-border); background: rgba(255,255,255,0.08); }
+.field-input:focus, .field-textarea:focus { outline: none; border-color: var(--focus); background: rgba(255,255,255,0.08); }
 .field-textarea { min-height: 100px; resize: vertical; }
 .tag-editor { display: flex; flex-direction: column; gap: 6px; }
 .tag-add-row { display: flex; gap: 6px; }
@@ -528,7 +532,7 @@ input, select { cursor: text; }
   background: var(--glass); border: 1px solid var(--border-strong); border-radius: var(--radius-full);
   padding: 6px 32px 6px 14px; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
 }
-.search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+.search-input:focus { border-color: var(--focus); box-shadow: 0 0 0 3px var(--focus-bg); }
 
 .segmented {
   padding: 3px; gap: 2px; border-radius: var(--radius-full);
@@ -599,9 +603,9 @@ input, select { cursor: text; }
   background: var(--invert-bg); color: var(--invert-text); border-radius: var(--radius-full); font-weight: 500; box-shadow: none;
 }
 .modal-btn { border-radius: var(--radius-full); }
-.field-input:focus, .field-textarea:focus { border-color: var(--accent); }
+.field-input:focus, .field-textarea:focus { border-color: var(--focus); }
 .drop-overlay { border: 1px solid var(--accent); border-radius: var(--radius-lg); box-shadow: inset 0 0 0 3px var(--accent-bg); }
-.toast { border-radius: var(--radius-full); background: rgba(0,0,0,0.7); border-color: var(--border-strong); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.toast { border-radius: var(--radius-full); background: #ffffff; color: #0a0a0a; font-weight: 500; border-color: rgba(0,0,0,0.12); box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
 
 /* ---------- Collections: folders with a fanned stack, after Shelf ---------- */
 
@@ -706,7 +710,7 @@ input, select { cursor: text; }
 }
 .switch:checked { background: var(--invert-bg); border-color: var(--invert-bg); }
 .switch:checked::after { transform: translateX(10px); background: var(--invert-text); }
-.switch:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-bg); }
+.switch:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-bg); }
 
 .menu-group { padding: 8px 8px 6px; border-top: 1px solid var(--border); margin-top: 4px; }
 .switch-row + .menu-group { margin-top: 6px; }
@@ -751,7 +755,7 @@ input, select { cursor: text; }
 #content, #content * { -webkit-user-select: none; user-select: none; }
 #content img { -webkit-user-drag: none; }
 ::selection { background: transparent; }
-input::selection, textarea::selection { background: var(--accent-bg); }
+input::selection, textarea::selection { background: var(--focus-bg); }
 
 /* ---------- Dictation ---------- */
 
@@ -793,11 +797,11 @@ input::selection, textarea::selection { background: var(--accent-bg); }
   font-size: 14px; line-height: 1.5; color: var(--text-strong); white-space: pre-wrap; outline: none;
   border-radius: 6px; margin: 0 -4px; padding: 2px 4px; -webkit-user-select: text; user-select: text; cursor: text;
 }
-.dict-text:focus { background: var(--bg-hover); box-shadow: 0 0 0 1px var(--accent-border); }
+.dict-text:focus { background: var(--bg-hover); box-shadow: 0 0 0 1px var(--focus); }
 .dict-raw { margin-top: 8px; font-size: 12px; color: var(--text-tertiary); line-height: 1.45; }
 .dict-raw summary { cursor: default; font: 400 10.5px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; }
 .dict-empty { padding: 40px 10px; text-align: center; color: var(--text-caption); font-size: 13px; }
-.dictation-view ::selection { background: var(--accent-bg); }
+.dictation-view ::selection { background: var(--focus-bg); }
 
 /* ---------- Voice: tabs, history, insights, profile ---------- */
 
