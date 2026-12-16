@@ -11,7 +11,7 @@ all run locally (WhisperKit, Apple Vision, MLX): no account, no subscription, no
 <p align="center">
   <a href="https://github.com/OmarMota/matter/releases/latest/download/Matter.dmg"><img alt="Download Matter for Mac" src="https://img.shields.io/badge/Download%20for%20Mac-Matter.dmg-ffffff?style=for-the-badge&logo=apple&logoColor=000000&labelColor=ffffff&color=ff5a1f"></a>
 </p>
-<p align="center"><sub>Version 2.1.0-beta.4 · macOS 14 or later · Apple silicon (M1 and later)</sub></p>
+<p align="center"><sub>Version 2.1.0-beta.5 · macOS 14 or later · Apple silicon (M1 and later)</sub></p>
 
 ![Matter preview](docs/preview.gif)
 
@@ -43,7 +43,9 @@ all run locally (WhisperKit, Apple Vision, MLX): no account, no subscription, no
    **Open Anyway** next to Matter. Open it again and the setup guide starts.
 
 To update, download the new DMG and replace the app: your library, dictations, meetings and settings
-live outside it, in `~/Library/Application Support/Matter`.
+live outside it, in `~/Library/Application Support/Matter`. From 2.1.0-beta.5 every build is signed
+with the same certificate, so the permissions you gave (Screen Recording, Accessibility, Microphone)
+stay across updates. Coming from beta.4 or earlier, macOS asks for them one last time.
 
 ## Getting started
 
