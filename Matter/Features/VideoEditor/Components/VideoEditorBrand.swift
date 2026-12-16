@@ -146,13 +146,19 @@ struct EditorPlayButtonStyle: ButtonStyle {
 
 /// The primary action (Export, Add): a chalk pill with dark text and its keycap.
 struct EditorSlabButtonStyle: ButtonStyle {
+  /// Chalk by default; another fill (with its ink) for a second strong action.
+  var fill: Color = EditorBrand.chalk
+  var ink: Color = EditorBrand.chalkInk
+
   func makeBody(configuration: Configuration) -> some View {
-    EditorSlabBody(configuration: configuration)
+    EditorSlabBody(configuration: configuration, fill: fill, ink: ink)
   }
 }
 
 private struct EditorSlabBody: View {
   let configuration: ButtonStyle.Configuration
+  let fill: Color
+  let ink: Color
   @Environment(\.isEnabled) private var isEnabled
   @State private var isHovered = false
 
@@ -160,12 +166,13 @@ private struct EditorSlabBody: View {
     let shape = Radius.controlRect(forHeight: EditorBrand.rowHeight)
     configuration.label
       .font(EditorBrand.label(13))
-      .foregroundStyle(EditorBrand.chalkInk)
+      .foregroundStyle(ink)
       .lineLimit(1)
       .fixedSize()
       .padding(.horizontal, 14)
       .frame(height: EditorBrand.rowHeight)
-      .background(isHovered && isEnabled ? Color.white : EditorBrand.chalk, in: shape)
+      .background(fill, in: shape)
+      .brightness(isHovered && isEnabled ? 0.08 : 0)
       .opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
       .contentShape(shape)
       .onHover { isHovered = $0 }

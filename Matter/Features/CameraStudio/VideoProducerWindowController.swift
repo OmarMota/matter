@@ -58,7 +58,8 @@ final class VideoProducerWindowController: NSWindowController, NSWindowDelegate,
 
   /// Shows the window on `url`, reloading only when it is somewhere else.
   func show(_ url: URL) {
-    if webView.url != url { webView.load(URLRequest(url: url)) }
+    // The same page again (a new version sent for review): reload it, so it shows.
+    if webView.url != url { webView.load(URLRequest(url: url)) } else { webView.reload() }
     NSApp.activate(ignoringOtherApps: true)
     showWindow(nil)
     window?.makeKeyAndOrderFront(nil)

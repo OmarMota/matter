@@ -157,7 +157,8 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
       state: state,
       primaryActionTitle: primaryActionTitle,
       onSave: { [weak self] in self?.showSaveConfirmation() },
-      onCancel: { [weak self] in self?.handleCancel() }
+      onCancel: { [weak self] in self?.handleCancel() },
+      onOpenInVideoProducer: { [weak self] in self?.openInVideoProducer() }
     )
     if state.project != nil {
       // A project saves itself: no edited dot, no "save changes?" on close.
@@ -720,6 +721,45 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
         NSWorkspace.shared.activateFileViewerSelecting([outputURL])
       } catch {
         DiagnosticLogger.shared.logError(.export, error, "Video save as copy failed")
+        state.isExporting = false
+        showExportError(error)
+      }
+    }
+  }
+
+  /// The edit as it is (cuts, zooms, speed, background), exported to a temp file
+  /// and handed to a Video Producer review project, which then opens to comment on it.
+  private func openInVideoProducer() {
+    guard let state, !state.isExporting, VideoProducerLocation.url != nil else { return }
+    let fileExtension = state.exportSettings.format.fileExtension(sourceExtension: state.fileExtension)
+    let tempURL = FileManager.default.temporaryDirectory
+      .appendingPathComponent("matter-review-\(UUID().uuidString).\(fileExtension)")
+
+    state.progressOperation = .exportVideo
+    state.isExporting = true
+    state.exportProgress = 0
+    state.exportStatusMessage = VideoEditorProgressOperation.exportVideo.initialStatusMessage
+
+    Task {
+      do {
+        try await VideoEditorExporter.exportTrimmed(state: state, to: tempURL) { [weak self] progress in
+          Task { @MainActor in
+            self?.state?.exportProgress = progress
+            self?.state?.exportStatusMessage = self?.progressMessage(for: progress)
+              ?? VideoEditorProgressOperation.exportVideo.initialStatusMessage
+          }
+        }
+        let id = try VideoProducerReview.add(
+          video: tempURL,
+          title: state.displayTitle,
+          sourceURL: state.originalURL,
+          size: state.outputCanvasSize
+        )
+        state.isExporting = false
+        VideoProducerLauncher.open(path: "/p/\(id)/")
+      } catch {
+        try? FileManager.default.removeItem(at: tempURL)
+        DiagnosticLogger.shared.logError(.export, error, "Open in Video Producer failed")
         state.isExporting = false
         showExportError(error)
       }

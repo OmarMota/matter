@@ -17,6 +17,8 @@ struct VideoEditorBottomBar: View {
   var primaryActionTitle: String = L10n.VideoEditor.convert
   var onCancel: () -> Void
   var onConvert: () -> Void
+  /// Shown only when a Video Producer folder is linked (Settings › Packages).
+  var onOpenInVideoProducer: (() -> Void)? = nil
 
   /// The four formats in the bar, mapped onto `ExportFormat`.
   enum FormatChoice: Hashable {
@@ -78,6 +80,14 @@ struct VideoEditorBottomBar: View {
       Button(L10n.Common.cancel, action: onCancel)
         .buttonStyle(EditorRowButtonStyle())
 
+      if let onOpenInVideoProducer, VideoProducerLocation.url != nil {
+        // The full name when the bar has room, the short one in a narrow window.
+        ViewThatFits(in: .horizontal) {
+          videoProducerButton(L10n.VideoEditor.openInVideoProducer, action: onOpenInVideoProducer)
+          videoProducerButton(L10n.VideoEditor.openInVideoProducerShort, action: onOpenInVideoProducer)
+        }
+      }
+
       Button(action: onConvert) {
         HStack(spacing: 10) {
           Text(primaryActionTitle)
@@ -93,6 +103,15 @@ struct VideoEditorBottomBar: View {
     .editorPanel()
     .padding(.horizontal, VideoEditorMainView.gutter)
     .padding(.bottom, VideoEditorMainView.gutter)
+  }
+
+  /// Orange: the edit goes to Video Producer to be commented on. A video only.
+  private func videoProducerButton(_ title: String, action: @escaping () -> Void) -> some View {
+    let needsVideo = isAudio || state.isMakingGIF || state.isGIF
+    return Button(title, action: action)
+      .buttonStyle(EditorSlabButtonStyle(fill: EditorBrand.selection, ink: .white))
+      .disabled(needsVideo || state.isExporting)
+      .help(needsVideo ? L10n.VideoEditor.openInVideoProducerNeedsVideoHint : L10n.VideoEditor.openInVideoProducerHint)
   }
 
   private func option<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

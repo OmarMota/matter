@@ -7383,6 +7383,26 @@ nonisolated enum L10n {
       defaultValue: "Convert",
       comment: "Primary action title for converting an existing video editor session"
     )
+    static let openInVideoProducer = string(
+      "video-editor.open-in-video-producer",
+      defaultValue: "Open in Video Producer",
+      comment: "Orange button beside Convert: exports the edit and opens it in Video Producer to comment on"
+    )
+    static let openInVideoProducerShort = string(
+      "video-editor.open-in-video-producer-short",
+      defaultValue: "Video Producer ↗",
+      comment: "Short title of Open in Video Producer, used when the bar is narrow"
+    )
+    static let openInVideoProducerHint = string(
+      "video-editor.open-in-video-producer-hint",
+      defaultValue: "Exports the video as it is here (cuts, zooms, speed) and opens it in Video Producer, where you can leave comments at any moment of it",
+      comment: "Tooltip of Open in Video Producer"
+    )
+    static let openInVideoProducerNeedsVideoHint = string(
+      "video-editor.open-in-video-producer-needs-video-hint",
+      defaultValue: "Video Producer reviews videos: choose MP4 or MOV in Format first",
+      comment: "Tooltip of Open in Video Producer when the format is Audio or GIF"
+    )
     static let unsavedChangesTitle = string(
       "video-editor.unsaved-changes-title",
       defaultValue: "Unsaved Changes",

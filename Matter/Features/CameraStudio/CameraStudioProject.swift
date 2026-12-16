@@ -280,7 +280,7 @@ final class CameraStudioProjectStore {
     (try? documentURL.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
   }
 
-  private static func slugify(_ title: String) -> String {
+  static func slugify(_ title: String) -> String {
     let folded = title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).lowercased()
     let slug = folded.map { $0.isLetter || $0.isNumber ? String($0) : "-" }.joined()
       .split(separator: "-").joined(separator: "-")

@@ -20,6 +20,7 @@ struct VideoEditorMainView: View {
   var primaryActionTitle: String = "Convert"
   var onSave: (() -> Void)?
   var onCancel: (() -> Void)?
+  var onOpenInVideoProducer: (() -> Void)?
 
   /// The timeline's height, set by the divider above it and kept across windows.
   @AppStorage("videoEditor.studioTimelineHeight") private var timelineHeight: Double = 400
@@ -61,7 +62,8 @@ struct VideoEditorMainView: View {
         state: state,
         primaryActionTitle: primaryActionTitle,
         onCancel: { onCancel?() },
-        onConvert: { onSave?() }
+        onConvert: { onSave?() },
+        onOpenInVideoProducer: onOpenInVideoProducer
       )
     }
     .background(EditorRoomBackground())
