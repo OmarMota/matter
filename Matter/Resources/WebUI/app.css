@@ -1044,3 +1044,10 @@ button.part-head:hover { background: var(--bg-hover); }
 .rail-ext { display: inline-flex; color: var(--text-tertiary); }
 .rail-ext .icon { width: 13px; height: 13px; }
 .rail-item:hover .rail-ext { color: var(--text-secondary); }
+
+/* Filters button: a dot while "Only favorites" or "Only unorganized" is on. */
+#filtersBtn { position: relative; }
+#filtersBtn.is-filtered::after {
+  content: ""; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--accent);
+}

@@ -5,12 +5,14 @@ const state = {
   items: [],
   collections: [],
   membership: {},       // collectionID -> [assetID]
-  scope: { kind: "all" }, // {kind:"all"|"favorites"|"unorganized"} or {kind:"collection", id}
+  scope: { kind: "all" }, // {kind:"all"} or {kind:"collection", id}
   kindFilter: "",
   sourceFilter: "",
   sort: "newest",
   dateFilter: "any",
   showArchived: false,
+  onlyFavorites: false,
+  onlyUnorganized: false,
   query: "",
   cardWidth: 200,
   theme: localStorage.getItem("matter.theme") || "dark",
@@ -155,13 +157,14 @@ setInterval(loadAIStatus, 8000);
 
 // ---------- Filtering / sorting ----------
 
+// No tags and in no collection: what still needs sorting.
+const isUnorganized = (item) =>
+  !item.hasTags && !Object.values(state.membership).some(ids => ids.includes(item.id));
+
 function visibleItems() {
   const inScope = (item) => {
     switch (state.scope.kind) {
       case "all": return true;
-      case "favorites": return item.isFavorite;
-      case "unorganized":
-        return !item.hasTags && !Object.values(state.membership).some(ids => ids.includes(item.id));
       case "collection":
         return (state.membership[state.scope.id] || []).includes(item.id);
       default: return true;
@@ -190,6 +193,8 @@ function visibleItems() {
   let list = state.items.filter(item =>
     inScope(item)
     && (state.showArchived || !item.isArchived)
+    && (!state.onlyFavorites || item.isFavorite)
+    && (!state.onlyUnorganized || isUnorganized(item))
     && matchesKind(item.kind)
     && (!state.sourceFilter || item.sourceDomain === state.sourceFilter)
     && matchesDate(item.importedAt)
@@ -1369,6 +1374,19 @@ wireChips("dateChips", "dateFilter");
 wireChips("sourceChips", "sourceFilter");
 document.getElementById("archivedToggle").addEventListener("change", (e) => {
   state.showArchived = e.target.checked;
+  renderGrid();
+});
+// A dot on the Filters button while a toggle hides part of the library.
+const markFiltered = () => document.getElementById("filtersBtn")
+  .classList.toggle("is-filtered", state.onlyFavorites || state.onlyUnorganized);
+document.getElementById("favoritesToggle").addEventListener("change", (e) => {
+  state.onlyFavorites = e.target.checked;
+  markFiltered();
+  renderGrid();
+});
+document.getElementById("unorganizedToggle").addEventListener("change", (e) => {
+  state.onlyUnorganized = e.target.checked;
+  markFiltered();
   renderGrid();
 });
 document.getElementById("cardSize").addEventListener("input", (e) => {

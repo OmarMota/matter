@@ -15,8 +15,6 @@
     </div>
     <div class="rail-section">
       <button class="rail-item" data-scope="all" title="All"><span class="rail-icon" data-icon="grid-3x3"></span><span class="rail-label">All</span></button>
-      <button class="rail-item" data-scope="favorites" title="Favorites"><span class="rail-icon" data-icon="star"></span><span class="rail-label">Favorites</span></button>
-      <button class="rail-item" data-scope="unorganized" title="Unorganized"><span class="rail-icon" data-icon="shapes"></span><span class="rail-label">Unorganized</span></button>
       <button class="rail-item" data-scope="collections" title="Collections"><span class="rail-icon" data-icon="folder-open"></span><span class="rail-label">Collections</span></button>
       <button class="rail-item" data-scope="dictation" title="Voice"><span class="rail-icon" data-icon="mic"></span><span class="rail-label">Voice</span></button>
     </div>
@@ -58,6 +56,8 @@
         <div class="menu menu--filters" id="filtersPopover" hidden>
           <label class="switch-row"><span>Show Matter in screenshots</span><input type="checkbox" class="switch" id="capturableCheck"></label>
           <label class="switch-row"><span>Show archived</span><input type="checkbox" class="switch" id="archivedToggle"></label>
+          <label class="switch-row"><span>Only favorites</span><input type="checkbox" class="switch" id="favoritesToggle"></label>
+          <label class="switch-row"><span>Only unorganized</span><input type="checkbox" class="switch" id="unorganizedToggle"></label>
           <div class="menu-group">
             <div class="menu-eyebrow">Sort</div>
             <div class="segmented segmented--labels segmented--menu" id="sortChips">
