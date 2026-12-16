@@ -236,7 +236,9 @@ final class MatterSetupUpgradeTests: XCTestCase {
     XCTAssertNil(reopened.installPlan)
     XCTAssertEqual(reopened.launchFlow(), .afterUpdate)
     reopened.begin(.afterUpdate)
-    XCTAssertEqual(reopened.steps, [.updated, .packages, .done])
+    // The permissions come too when macOS took the update for a new app and asks again.
+    let permissions: [MatterSetupModel.Step] = reopened.essentialPermissionsMissing ? [.permissions] : []
+    XCTAssertEqual(reopened.steps, [.updated, .packages] + permissions + [.done])
     XCTAssertEqual(reopened.updatedFrom, "1.0")
     let inventory = try XCTUnwrap(reopened.inventory)
     let saved = try XCTUnwrap(reopened.inventoryBefore)

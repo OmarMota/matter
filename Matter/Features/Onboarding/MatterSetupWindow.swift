@@ -198,14 +198,20 @@ final class MatterSetupModel: ObservableObject {
     switch flow {
     case .firstRun: steps = [.welcome] + (installPlan == nil ? [] : [.install]) + [.packages, .permissions, .tryIt, .done]
     case .update: steps = [.install]
-    case .afterUpdate: steps = [.updated] + (packages.hasChosen ? [] : [.packages]) + [.done]
+    case .afterUpdate:
+      // macOS can take an update for a new app (beta.4 and earlier were signed
+      // ad hoc) and ask again: then the update shows the permissions too.
+      let resumingPermissions = defaults.string(forKey: MatterSetupWindowController.stepKey) == Step.permissions.rawValue
+      steps = [.updated] + (packages.hasChosen ? [] : [.packages])
+        + (essentialPermissionsMissing || resumingPermissions ? [.permissions] : []) + [.done]
     case .review: steps = [.packages, .done]
     case .reopened: steps = [.packages, .permissions, .tryIt, .done]
     }
-    // A first run picks up where it stopped (it restarts after the move to
-    // Applications and after Screen Recording is allowed).
+    // A first run, or an update asking for permissions, picks up where it
+    // stopped (it restarts after the move to Applications and after Screen
+    // Recording is allowed).
     let saved = defaults.string(forKey: MatterSetupWindowController.stepKey).flatMap(Step.init(rawValue:))
-    step = (flow == .firstRun ? saved : nil).flatMap { steps.contains($0) ? $0 : nil } ?? steps[0]
+    step = (resumes ? saved : nil).flatMap { steps.contains($0) ? $0 : nil } ?? steps[0]
     installPhase = .idle
     drag = .zero
     if steps.contains(.updated) {
@@ -233,7 +239,16 @@ final class MatterSetupModel: ObservableObject {
 
   private func go(to next: Step) {
     step = next
-    if flow == .firstRun { defaults.set(next.rawValue, forKey: MatterSetupWindowController.stepKey) }
+    if resumes { defaults.set(next.rawValue, forKey: MatterSetupWindowController.stepKey) }
+  }
+
+  /// The flows that come back to their step after a relaunch.
+  private var resumes: Bool { flow == .firstRun || flow == .afterUpdate }
+
+  /// Screen Recording, Accessibility or the microphone isn't allowed (the camera is optional).
+  var essentialPermissionsMissing: Bool {
+    refreshPermissions()
+    return screen != .granted || accessibility != .granted || microphone != .granted
   }
 
   func markFinished() {
@@ -534,7 +549,9 @@ struct MatterSetupView: View {
         Group {
           switch model.installPhase {
           case .idle:
-            Text("Stays as it is: dictations, meetings, projects, the library, settings, shortcuts, linked folders, permissions and the packages already downloaded.")
+            Text(MatterInstaller.isSignedAdHoc(plan.destination)
+              ? "Stays as it is: dictations, meetings, projects, the library, settings, shortcuts, linked folders and the packages already downloaded. macOS asks for the permissions once more: the next page shows which."
+              : "Stays as it is: dictations, meetings, projects, the library, settings, shortcuts, linked folders, permissions and the packages already downloaded.")
               .foregroundStyle(.white.opacity(0.45))
           case .working:
             Text(plan.isUpdate ? "Replacing Matter \(plan.installedVersion ?? "") in Applications…" : "Copying Matter to Applications…")
@@ -734,7 +751,13 @@ struct MatterSetupView: View {
 
   private var permissions: some View {
     VStack(alignment: .leading, spacing: 0) {
-      title("Permissions", "Let Matter see, hear and type", "macOS asks for each one separately. Click Allow, switch Matter on in the pane that opens, then come back — this page updates by itself.")
+      title(
+        "Permissions",
+        model.flow == .afterUpdate ? "Allow Matter once more" : "Let Matter see, hear and type",
+        model.flow == .afterUpdate
+          ? "macOS asks again after this update, one last time: from now on updates keep them. Click Allow and switch Matter on in the pane that opens. If Matter already looks on there, switch it off and on again. This page updates by itself."
+          : "macOS asks for each one separately. Click Allow, switch Matter on in the pane that opens, then come back — this page updates by itself."
+      )
       card {
         permissionRow("rectangle.dashed", "Screen Recording", "Screenshots and recordings", model.screen, action: model.requestScreen)
         if model.screen != .granted && model.screenAskedOnce {

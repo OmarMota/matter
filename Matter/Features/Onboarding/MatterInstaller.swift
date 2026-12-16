@@ -12,6 +12,7 @@
 
 import AppKit
 import Foundation
+import Security
 
 struct MatterInstallPlan: Equatable, Sendable {
   /// The Matter.app that is running, somewhere outside Applications.
@@ -37,6 +38,18 @@ enum MatterInstaller {
   static func version(of app: URL) -> String? {
     let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
     return info?["CFBundleShortVersionString"] as? String
+  }
+
+  /// The copy at `app` is signed ad hoc (tester builds up to 2.1.0-beta.4): macOS
+  /// keyed its permissions to that exact binary, so they don't carry over to this one.
+  static func isSignedAdHoc(_ app: URL) -> Bool {
+    var code: SecStaticCode?
+    guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code else { return false }
+    var info: CFDictionary?
+    guard SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+          let flags = (info as? [String: Any])?[kSecCodeInfoFlags as String] as? UInt32
+    else { return false }
+    return flags & SecCodeSignatureFlags.adhoc.rawValue != 0
   }
 
   /// Nil when this copy already runs from Applications.
