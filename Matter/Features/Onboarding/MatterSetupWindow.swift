@@ -349,12 +349,19 @@ final class MatterSetupModel: ObservableObject {
 
   func requestScreen() {
     screenAskedOnce = true
-    if !CGRequestScreenCaptureAccess() {
-      NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+    Task {
+      // Switched on but not yet active needs only the restart; anything else
+      // may be an older build's entry, cleared so macOS lists this build afresh.
+      if await ScreenCaptureManager.shared.probeScreenCapturePermission() { return }
+      StalePrivacyGrant.clear(.screenCapture)
+      if !CGRequestScreenCaptureAccess() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+      }
     }
   }
 
   func requestAccessibility() {
+    if !AXIsProcessTrusted() { StalePrivacyGrant.clear(.accessibility) }
     DictationController.shared.requestAccessibility()
     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
   }
@@ -755,7 +762,7 @@ struct MatterSetupView: View {
         "Permissions",
         model.flow == .afterUpdate ? "Allow Matter once more" : "Let Matter see, hear and type",
         model.flow == .afterUpdate
-          ? "macOS asks again after this update, one last time: from now on updates keep them. Click Allow and switch Matter on in the pane that opens. If Matter already looks on there, switch it off and on again. This page updates by itself."
+          ? "macOS asks again after this update, one last time: from now on updates keep them. Click Allow and switch Matter on in the pane that opens. Matter clears the old entry first, so the switch starts off: turn it on. This page updates by itself."
           : "macOS asks for each one separately. Click Allow, switch Matter on in the pane that opens, then come back — this page updates by itself."
       )
       card {

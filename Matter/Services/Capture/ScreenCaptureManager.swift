@@ -236,6 +236,10 @@ final class ScreenCaptureManager: ObservableObject {
         return hasPermission
       }
 
+      // Refused even though the switch may be on: an entry from an older build's
+      // signature. Clear it so the request below writes one for this build.
+      StalePrivacyGrant.clear(.screenCapture)
+
       // Fallback: CGRequestScreenCaptureAccess opens System Settings on macOS 15+.
       let granted = CGRequestScreenCaptureAccess()
       if !granted {

@@ -11,7 +11,7 @@ all run locally (WhisperKit, Apple Vision, MLX): no account, no subscription, no
 <p align="center">
   <a href="https://github.com/OmarMota/matter/releases/latest/download/Matter.dmg"><img alt="Download Matter for Mac" src="https://img.shields.io/badge/Download%20for%20Mac-Matter.dmg-ffffff?style=for-the-badge&logo=apple&logoColor=000000&labelColor=ffffff&color=ff5a1f"></a>
 </p>
-<p align="center"><sub>Version 2.1.0-beta.6 · macOS 14 or later · Apple silicon (M1 and later)</sub></p>
+<p align="center"><sub>Version 2.1.0-beta.7 · macOS 14 or later · Apple silicon (M1 and later)</sub></p>
 
 ![Matter preview](docs/preview.gif)
 

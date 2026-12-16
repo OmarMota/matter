@@ -53,5 +53,6 @@ ti mostra che ci sono ancora, poi ti chiede quali pacchetti vuoi tenere.
 Dalla 2.1.0-beta.5 ogni build è firmata con lo stesso certificato: i
 permessi (schermo, Accessibilità, microfono) restano dopo ogni
 aggiornamento. Se arrivi dalla beta.4 o prima, macOS te li chiede
-un'ultima volta: la configurazione ti mostra quali riattivare. Se in
-Impostazioni Matter risulta già attiva, spegnila e riaccendila.
+un'ultima volta: la configurazione ti mostra quali riattivare. Matter
+cancella da sé la vecchia voce, che risultava attiva ma non valeva
+più: quando la vedi spenta, accendila.
