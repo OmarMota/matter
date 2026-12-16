@@ -44,6 +44,8 @@ struct Meeting: Codable, Identifiable {
 
   var id: String
   var title: String
+  /// Renamed in the Wall: the summary no longer replaces the title.
+  var titleIsCustom: Bool?
   var app: String?
   var startedAt: Date
   var endedAt: Date?

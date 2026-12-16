@@ -956,6 +956,9 @@ input::selection, textarea::selection { background: var(--focus-bg); }
 .meeting-detail { position: sticky; top: 0; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; display: flex; flex-direction: column; gap: 18px; max-height: calc(100vh - 160px); overflow-y: auto; }
 .meeting-detail-empty { color: var(--text-caption); font-size: 13px; padding: 30px 6px; text-align: center; }
 .meeting-detail-title { font-size: 20px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; }
+.meeting-detail-title[contenteditable] { margin: -2px -6px; padding: 2px 6px; border-radius: 6px; outline: none; cursor: text; }
+.meeting-detail-title[contenteditable]:hover { background: var(--bg-hover); }
+.meeting-detail-title[contenteditable]:focus { background: var(--bg-hover); box-shadow: 0 0 0 1px var(--focus); }
 .meeting-detail-meta { font-size: 13px; color: var(--text-caption); margin-top: 4px; }
 .meeting-detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; }
 .meeting-detail-actions .icon-btn { margin-left: auto; }

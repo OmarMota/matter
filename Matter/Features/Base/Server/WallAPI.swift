@@ -430,8 +430,11 @@ final class WallAPI {
       NSPasteboard.general.clearContents()
       NSPasteboard.general.setString(text, forType: .string)
     case "rename":
-      if let title: String = decode(body, key: "title"), !title.isEmpty {
-        notetaker.store.update(id) { $0.title = title }
+      let title = (decode(body, key: "title") as String?)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      guard !title.isEmpty else { return .badRequest() }
+      notetaker.store.update(id) {
+        $0.title = title
+        $0.titleIsCustom = true
       }
     default:
       return .notFound()

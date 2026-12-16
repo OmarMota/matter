@@ -712,7 +712,7 @@ function meetingDetailHTML() {
   const transcript = meetingTranscriptHTML(md);
 
   return `<div class="meeting-detail-head">
-      <div class="meeting-detail-title">${escapeHTML(md.title)}</div>
+      <div class="meeting-detail-title" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-label="Meeting title" title="Click to rename" data-meet-title>${escapeHTML(md.title)}</div>
       <div class="meeting-detail-meta">${when.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} · ${when.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })} · ${duration((ended - when) / 1000)}</div>
       <div class="meeting-detail-actions">
         ${n ? `<button class="pill" data-meet="copy-notes">${icon("copy")} Notes</button>` : ""}
@@ -769,6 +769,22 @@ function wireMeetings(host) {
     openParts.has(start) ? openParts.delete(start) : openParts.add(start);
     voiceSignature = ""; renderDictation();
   }));
+  // The title is renamed in place: Enter saves, Esc puts it back, an empty title is not saved.
+  host.querySelectorAll("[data-meet-title]").forEach(el => {
+    const original = el.textContent;
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); el.blur(); }
+      if (e.key === "Escape") { el.textContent = original; el.blur(); }
+    });
+    el.addEventListener("blur", async () => {
+      const title = el.textContent.replace(/\s+/g, " ").trim();
+      if (!title) { el.textContent = original; showToast("A meeting needs a title — kept the old one"); return; }
+      if (title === original) return;
+      await api.post(`/api/meetings/${state.meetingID}/rename`, { title });
+      showToast("Meeting renamed");
+      await reload();
+    });
+  });
   host.querySelectorAll("[data-meet-setting]").forEach(input => input.addEventListener("change", async () => {
     state.meetings = await api.post("/api/meetings/settings", { suggest: input.checked });
     input.blur(); voiceSignature = ""; renderDictation();

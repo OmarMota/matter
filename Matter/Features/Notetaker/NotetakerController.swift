@@ -392,7 +392,8 @@ final class NotetakerController {
     let language = meeting.language ?? DictationController.shared.languages[0]
     if let result = await MeetingSummarizer.summarize(meeting.segments, dictated: dictated, language: language, app: meeting.app) {
       store.update(id) {
-        $0.title = result.title
+        // A title written by hand stays when the notes are rewritten.
+        if $0.titleIsCustom != true { $0.title = result.title }
         $0.notes = result.notes
         $0.prompt = result.prompt
         $0.status = .ready
