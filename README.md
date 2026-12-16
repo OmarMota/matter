@@ -11,7 +11,7 @@ all run locally (WhisperKit, Apple Vision, MLX): no account, no subscription, no
 <p align="center">
   <a href="https://github.com/OmarMota/matter/releases/latest/download/Matter.dmg"><img alt="Download Matter for Mac" src="https://img.shields.io/badge/Download%20for%20Mac-Matter.dmg-ffffff?style=for-the-badge&logo=apple&logoColor=000000&labelColor=ffffff&color=ff5a1f"></a>
 </p>
-<p align="center"><sub>Version 2.1.0-beta.7 · macOS 14 or later · Apple silicon (M1 and later)</sub></p>
+<p align="center"><sub>Version 2.1.0-beta.8 · macOS 14 or later · Apple silicon (M1 and later)</sub></p>
 
 ![Matter preview](docs/preview.gif)
 
@@ -89,7 +89,7 @@ You can reopen the guide any time from the Wall's **···** menu → **Setup**,
 |---|---|
 | **Take a screenshot** | Press `⇧⌘4` and drag over the screen. A card appears in the corner: click it to annotate, drag it into any app, or let it go: it's saved in the Wall. |
 | **Record the screen** | Click the Matter icon in the menu bar → **Record Screen** (or `⇧⌘5`), drag the area or pick a display, wait for the countdown. To stop, click the time on the Matter widget or the red stop button in the menu bar. The video lands in a card: click it to open the editor. |
-| **Dictate** | Click in any text field (Mail, Notes, Slack…), hold `Ctrl`, talk, let go. The text is typed where the cursor is. Double-tap `Ctrl` to talk hands-free, `Esc` to cancel. |
+| **Dictate** | Click in any text field (Mail, Notes, Slack…), hold `Ctrl`, talk, let go. The text is typed where the cursor is. Double-tap `Ctrl` to talk hands-free, `Esc` to cancel. Past 8 minutes a dictation goes on as meeting notes. |
 | **Take meeting notes** | Join a call (Meet, Zoom…): Matter offers to take notes. Or open the Wall → **Voice → Meetings → Start notes**. Notes and transcript are ready when the call ends. |
 | **Find something again** | Open the Wall from the menu bar or the Dock and type in **Search**: it also finds the words *inside* your screenshots. |
 | **Point at anything** | In the menu bar panel, hover any item to read what it does before you click. |

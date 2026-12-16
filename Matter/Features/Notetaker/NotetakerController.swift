@@ -87,7 +87,16 @@ final class NotetakerController {
 
   // MARK: - Recording
 
-  func start(app: String? = nil) {
+  /// What a dictation already heard when it ran long and became a meeting.
+  struct Carryover {
+    let samples: [Float]
+    let startedAt: Date
+  }
+
+  /// `carrying`: a dictation that ran long goes on as these notes. Its audio
+  /// opens the Me track, no start sound plays, and only the microphone is
+  /// recorded: one person thinking aloud, not a call.
+  func start(app: String? = nil, carrying carryover: Carryover? = nil) {
     guard !isRecording else { return }
     guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
       AVCaptureDevice.requestAccess(for: .audio) { _ in }
@@ -95,7 +104,7 @@ final class NotetakerController {
       return
     }
     let id = UUID().uuidString
-    let startedAt = Date()
+    let startedAt = carryover?.startedAt ?? Date()
     do {
       micWriter = try StreamingWAVWriter(url: MeetingStore.micURL(id))
       systemWriter = try StreamingWAVWriter(url: MeetingStore.systemURL(id))
@@ -106,10 +115,17 @@ final class NotetakerController {
 
     // The start sound plays first and the mic writes nothing until it has
     // finished, so the notes never open with Matter's own chime.
-    let quietUntil = Date().addingTimeInterval(SoundManager.playTimed(.notesStart) + 0.15)
+    let quietUntil = carryover == nil ? Date().addingTimeInterval(SoundManager.playTimed(.notesStart) + 0.15) : Date()
     let recorder = DictationAudioRecorder()
     recorder.keepsSamples = false
     let micWriter = self.micWriter
+    // The moment between the dictation's microphone closing and this one
+    // opening becomes silence, so the track keeps real time.
+    let gap = CarryoverGap()
+    if let carryover {
+      micWriter?.append(carryover.samples, startedAt: carryover.startedAt)
+      gap.endedAt = Date()
+    }
     // The level is RMS × 8 (see DictationAudioRecorder): back to dBFS for
     // the menu panel's mic row.
     recorder.onLevel = { level in
@@ -117,6 +133,10 @@ final class NotetakerController {
     }
     recorder.onSamples = { samples in
       guard Date() >= quietUntil else { return }
+      if let endedAt = gap.take() {
+        let chunk = Double(samples.count) / DictationAudioRecorder.sampleRate
+        micWriter?.appendSilence(seconds: Date().timeIntervalSince(endedAt) - chunk)
+      }
       micWriter?.append(samples)
     }
     do {
@@ -127,21 +147,24 @@ final class NotetakerController {
     }
     mic = recorder
 
-    let capturer = SystemAudioCapturer()
-    let systemWriter = self.systemWriter
-    system = capturer
-    Task {
-      do {
-        try await capturer.start { systemWriter?.append($0) }
-      } catch {
-        // Notes still work from the microphone alone.
-        DiagnosticLogger.shared.logError(.recording, error, "Notetaker couldn't capture system audio")
+    if carryover == nil {
+      let capturer = SystemAudioCapturer()
+      let systemWriter = self.systemWriter
+      system = capturer
+      Task {
+        do {
+          try await capturer.start { systemWriter?.append($0) }
+        } catch {
+          // Notes still work from the microphone alone.
+          DiagnosticLogger.shared.logError(.recording, error, "Notetaker couldn't capture system audio")
+        }
       }
     }
 
     activeMeetingID = id
+    let title = carryover != nil ? "Long dictation" : app.map { "Meeting in \($0)" } ?? "Meeting"
     store.upsert(Meeting(
-      id: id, title: app.map { "Meeting in \($0)" } ?? "Meeting", app: app, startedAt: startedAt,
+      id: id, title: title, app: app, startedAt: startedAt,
       endedAt: nil, status: .recording, error: nil, language: nil, segments: [], notes: nil, parts: []
     ))
     liveParts = Task { [weak self] in
@@ -492,5 +515,19 @@ final class NotetakerController {
   private static func fileDuration(_ url: URL) -> Double {
     let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
     return Double(max(0, size - 44)) / 32_000
+  }
+}
+
+/// When a carried-over dictation ended, handed once to the capture queue.
+private nonisolated final class CarryoverGap: @unchecked Sendable {
+  private let lock = NSLock()
+  var endedAt: Date?
+
+  func take() -> Date? {
+    lock.lock()
+    defer { lock.unlock() }
+    let value = endedAt
+    endedAt = nil
+    return value
   }
 }

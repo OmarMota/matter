@@ -47,6 +47,7 @@ final class DictationController {
   private(set) var isRecording = false
   private var isProcessing = false
   private var startedAt = Date()
+  private var recordingSession: UUID?
   /// The app in front when dictation began: the paste goes there or nowhere.
   private var startedIn: pid_t?
 
@@ -236,6 +237,9 @@ final class DictationController {
     }
     isRecording = true
     startedAt = Date()
+    let recording = UUID()
+    recordingSession = recording
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.meetingAfter) { [weak self] in self?.becomeMeeting(recording) }
     startedIn = NSWorkspace.shared.frontmostApplication?.processIdentifier
     if refineEnabled { DictationRefiner.prewarm() }
     hud.model.locked = false
@@ -244,6 +248,26 @@ final class DictationController {
   }
 
   private var listeningSession: UUID?
+
+  /// A dictation this long goes on as meeting notes: transcribed in parts
+  /// while it runs instead of all at once at the end, so a long session never
+  /// waits minutes to be written.
+  static var meetingAfter: TimeInterval {
+    let custom = UserDefaults.standard.double(forKey: "dictation.meetingAfterSeconds")
+    return custom > 0 ? custom : 8 * 60
+  }
+
+  private func becomeMeeting(_ session: UUID) {
+    guard isRecording, recordingSession == session, !NotetakerController.shared.isRecording else { return }
+    let (samples, _) = recorder.stop()
+    DictationDucker.shared.restore()
+    isRecording = false
+    listeningSession = nil
+    hud.model.locked = false
+    hotkeys.endLockedSession()
+    NotetakerController.shared.start(carrying: .init(samples: samples, startedAt: startedAt))
+    hud.show(.message("Past \(Int(Self.meetingAfter / 60)) minutes: it goes on as meeting notes"), autoHideAfter: 3.5)
+  }
 
   /// Once per dictation: on the first real sound, or after a second at most.
   private func announceListening(_ session: UUID) {

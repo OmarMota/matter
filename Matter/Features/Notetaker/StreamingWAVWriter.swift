@@ -30,7 +30,9 @@ nonisolated final class StreamingWAVWriter: @unchecked Sendable {
     handle.seekToEndOfFile()
   }
 
-  func append(_ samples: [Float]) {
+  /// `startedAt`: when the first of these samples was heard, for audio
+  /// recorded before the file existed (a dictation that became a meeting).
+  func append(_ samples: [Float], startedAt: Date? = nil) {
     guard !samples.isEmpty else { return }
     var data = Data(capacity: samples.count * 2)
     for s in samples {
@@ -40,7 +42,7 @@ nonisolated final class StreamingWAVWriter: @unchecked Sendable {
     lock.lock()
     defer { lock.unlock() }
     guard !closed else { return }
-    if firstSampleAt == nil { firstSampleAt = Date() }
+    if firstSampleAt == nil { firstSampleAt = startedAt ?? Date() }
     handle.write(data)
     dataBytes &+= UInt32(data.count)
     pendingSinceFlush += samples.count
