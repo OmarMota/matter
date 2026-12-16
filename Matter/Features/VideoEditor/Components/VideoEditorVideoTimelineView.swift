@@ -133,20 +133,10 @@ struct VideoTimelineView: View {
         timelineBody(laneLayout)
       }
       .scrollIndicators(.visible)
-      .overlay(alignment: .topTrailing) { zoomControl }
     } else {
       timelineBody(laneLayout)
         .frame(maxHeight: .infinity, alignment: .top)
-        .overlay(alignment: .topTrailing) { zoomControl }
     }
-  }
-
-  // MARK: - Zoom (the ruler's right end)
-
-  private var zoomControl: some View {
-    VideoEditorTimelineZoomSlider(state: state)
-      .padding(.trailing, 8)
-      .padding(.top, 5)
   }
 
   private func timelineBody(_ laneLayout: [(lane: Lane, y: CGFloat, height: CGFloat)]) -> some View {
@@ -542,13 +532,9 @@ struct VideoEditorTimelineZoomSlider: View {
         .font(.system(size: 11, weight: .medium))
         .foregroundStyle(EditorBrand.quiet)
       Button(L10n.VideoEditorTimeline.fit) { viewport.fit() }
-        .buttonStyle(EditorRowButtonStyle(isOn: !viewport.isFit, height: 22))
+        .buttonStyle(EditorRowButtonStyle(isOn: !viewport.isFit))
         .disabled(viewport.isFit)
     }
-    .padding(.leading, 10)
-    .padding(.trailing, 2)
-    .frame(height: 26)
-    .background(EditorBrand.surface, in: Capsule())
-    .overlay(Capsule().strokeBorder(EditorBrand.hairline, lineWidth: 1))
+    .padding(.leading, 8)
   }
 }

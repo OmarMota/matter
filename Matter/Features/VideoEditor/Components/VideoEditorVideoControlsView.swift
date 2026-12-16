@@ -5,7 +5,7 @@
 //  The transport under the picture, as the studio's: panels of 34 pt rows.
 //  Play with the frame and 5 s steps, a progress line to scrub and the time;
 //  then history, add and Delete; then the two timeline tools (Select, Cut)
-//  and the safe-area guides. The zoom lives on the timeline's ruler.
+//  and the safe-area guides; last the timeline's zoom.
 //
 
 import AppKit
@@ -40,6 +40,10 @@ struct VideoControlsView: View {
 
       if !state.isGIF {
         tools
+          .editorRowPanel()
+
+        // The timeline's zoom: a place of its own, off the ruler.
+        VideoEditorTimelineZoomSlider(state: state)
           .editorRowPanel()
       }
     }
