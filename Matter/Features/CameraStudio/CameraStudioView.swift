@@ -455,7 +455,7 @@ struct CameraStudioView: View {
   }
 
   private func sliderRow(_ label: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
-    MatterSlider(label: label, value: value, range: range)
+    MatterSlider(label: label, value: value, range: range, rounded: true)
   }
 
   // MARK: - Footer and shortcuts

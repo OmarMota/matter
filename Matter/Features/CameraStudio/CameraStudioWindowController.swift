@@ -199,9 +199,9 @@ private struct TeleprompterView: View {
   /// is over it (never while recording).
   private var controls: some View {
     HStack(spacing: 6) {
-      MatterSlider(label: "Size", value: $state.prompterFontSize, range: 18...56, height: 26)
-      MatterSlider(label: "Lines", value: $state.prompterLines, range: 2...12, height: 26)
-      MatterSlider(label: "Speed", value: $state.prompterSpeed, range: 10...140, height: 26)
+      MatterSlider(label: "Size", value: $state.prompterFontSize, range: 18...56, height: 26, rounded: true)
+      MatterSlider(label: "Lines", value: $state.prompterLines, range: 2...12, height: 26, rounded: true)
+      MatterSlider(label: "Speed", value: $state.prompterSpeed, range: 10...140, height: 26, rounded: true)
     }
     .padding(.horizontal, 12)
     .padding(.trailing, 18)

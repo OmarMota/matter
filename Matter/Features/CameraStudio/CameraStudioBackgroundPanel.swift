@@ -145,7 +145,7 @@ struct CameraStudioBackgroundPanel: View {
     case .none:
       note("The room as the camera sees it.")
     case .blur:
-      MatterSlider(label: "Amount", value: $state.blurAmount, range: 8...60, height: 34)
+      MatterSlider(label: "Amount", value: $state.blurAmount, range: 8...60, height: 34, rounded: true)
       note("The room stays, softly out of focus. Uses the AI cutout.")
     case .color:
       FigmaColorPicker(
