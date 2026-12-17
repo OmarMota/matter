@@ -344,6 +344,20 @@ final class VideoDownloadModel: ObservableObject {
     return "\(safe) [\(id)].%(ext)s"
   }
 
+  /// An Instagram carousel mixes videos and photos, and yt-dlp stops at the
+  /// first photo with "No video formats found" (December 2026). A link opened
+  /// on one slide (?img_index=9) saves only that slide; otherwise every video
+  /// is saved and the photos are skipped.
+  private static func carouselArguments(for link: String) -> [String] {
+    guard let components = URLComponents(string: link),
+          let host = components.host?.lowercased(), host == "instagram.com" || host.hasSuffix(".instagram.com")
+    else { return [] }
+    if let index = components.queryItems?.first(where: { $0.name == "img_index" })?.value.flatMap(Int.init), index > 0 {
+      return ["--playlist-items", String(index)]
+    }
+    return ["--ignore-errors"]
+  }
+
   private func launch(_ binary: URL, link: String, name: String = "%(title).80B [%(id)s].%(ext)s", login: Bool = true) throws {
     var arguments = [
       "--newline", "--no-playlist", "--no-mtime", "--progress",
@@ -361,6 +375,7 @@ final class VideoDownloadModel: ObservableObject {
     } else {
       arguments += ["-f", "b[ext=mp4]/b"]
     }
+    arguments += Self.carouselArguments(for: link)
     if let cookiesFile {
       arguments += ["--cookies", cookiesFile.path]
     } else if login, cookies != .none {
@@ -390,7 +405,8 @@ final class VideoDownloadModel: ObservableObject {
     self.process = process
   }
 
-  private var pendingFile: URL?
+  /// The files saved so far: a carousel saves one per video.
+  private var pendingFiles: [URL] = []
 
   private func read(_ text: String) {
     for line in text.split(whereSeparator: \.isNewline).map(String.init) {
@@ -403,7 +419,7 @@ final class VideoDownloadModel: ObservableObject {
       } else if line.hasPrefix("MATTER_TITLE ") {
         if title == nil { title = String(line.dropFirst(13)) }
       } else if line.hasPrefix("MATTER_FILE ") {
-        pendingFile = URL(fileURLWithPath: String(line.dropFirst(12)))
+        pendingFiles.append(URL(fileURLWithPath: String(line.dropFirst(12))))
       } else {
         if line.contains("[Merger]") || line.contains("[VideoConvertor]") { phase = .working("Joining audio and video…") }
         if line.contains("[ExtractAudio]") { phase = .working("Making the \(runningFormat.badge)…") }
@@ -417,14 +433,18 @@ final class VideoDownloadModel: ObservableObject {
     removeCookiesFile()
     let retry = loginRetry
     loginRetry = nil
-    defer { pendingFile = nil }
+    defer { pendingFiles = [] }
     if reason == .uncaughtSignal {
       phase = .idle
       progress = nil
       return
     }
-    if status == 0, let file = pendingFile {
-      history.add(link: runningLink, title: title, file: file, format: runningFormat)
+    // With --ignore-errors a carousel ends with an error for its photos even
+    // when its videos were saved.
+    if status == 0 || !pendingFiles.isEmpty, let file = pendingFiles.last {
+      for file in pendingFiles {
+        history.add(link: runningLink, title: title, file: file, format: runningFormat)
+      }
       phase = .done(file)
       link = ""
       return
@@ -465,6 +485,9 @@ final class VideoDownloadModel: ObservableObject {
     // in Italy in November 2026): yt-dlp then gets a 404 for the pin.
     if lower.contains("[pinterest]"), lower.contains("404"), cookies == .none {
       return "\(error)\n\nPinterest now shows pins only when you're signed in: choose the browser you use Pinterest in and try again."
+    }
+    if lower.contains("no video formats found") {
+      return "\(error)\n\nThis post or slide is a photo: only videos can be saved."
     }
     if lower.contains("unsupported url") {
       return "\(error)\n\nThis site isn't supported, or the link isn't a post with a video."
